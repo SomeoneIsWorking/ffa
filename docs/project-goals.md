@@ -36,8 +36,8 @@ Success conditions:
 
 Constraints and non-goals:
 
-- FFA is the gameplay, story, presentation and layout authority. AoM is an authority for nothing. The
-  rooms drafted from it stay only until hand-designed ones replace them.
+- FFA is the gameplay, story, presentation and layout authority. AoM is an authority for nothing, and
+  nothing in the repository comes from its files.
 - Exact Game Boy hardware timing is not required in the native product, but observable game feel
   must be measured rather than guessed.
 - Authored geometry retains explicit ownership, bounds, and validation denominators. New geometry is

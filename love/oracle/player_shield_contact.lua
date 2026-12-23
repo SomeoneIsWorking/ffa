@@ -26,7 +26,7 @@ local PRODUCER = "love-native-shield-contact"
 local GUEST_PRODUCER = "sameboy-byte-identical-guest"
 local CASE_COUNT = 8
 local ROM_PATH = "third_party/FFA-Disassembly/rom.gb"
-local TERRAIN_ROOT = "data/diorama/terrain"
+local TERRAIN_ROOT = "tests/fixtures/terrain_push_yard"
 local RABITE_ACTOR_ID = 0x11
 local ROOM_LIMIT_X, ROOM_LIMIT_Z = 16, 16
 local ROOM_WIDTH, ROOM_HEIGHT = 10, 8
@@ -333,17 +333,18 @@ end
 -- ------------------------------------------------------------ authored world
 
 -- The guest fixture is a pair of in-RAM objects with the three pushObject gates stubbed, so it can
--- force either verdict at one position. The LÖVE leg instead walks every authored room: one
--- candidate contact per authored metatile, with the player standing the guest's contact distance
+-- force either verdict at one position. The LÖVE leg instead walks a small open yard: one
+-- candidate contact per half metatile, with the player standing the guest's contact distance
 -- behind the target. A candidate is accepted when the push that the reaction performs is not
 -- blocked (or is blocked) exactly as the guest case reports, and a clear push must complete as a
 -- forward step so the target's $90 object direction byte is the one the guest recorded. Which gate
 -- blocks is reported per case; the reaction is the same either way, and the scan reports how many
 -- authored positions it looked at.
+-- Half metatiles too, so a push of a few pixels can reach the yard's edge whichever way it goes.
 local function candidate_metatiles()
     local offsets = {}
-    for metatile_z = 0, ROOM_HEIGHT - 1 do
-        for metatile_x = 0, ROOM_WIDTH - 1 do
+    for metatile_z = 0, ROOM_HEIGHT - 0.5, 0.5 do
+        for metatile_x = 0, ROOM_WIDTH - 0.5, 0.5 do
             offsets[#offsets + 1] = { x = metatile_x, z = metatile_z }
         end
     end

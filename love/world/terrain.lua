@@ -11,7 +11,7 @@ local ROOM_HEIGHT = 8
 local VOXEL_SIZE = 1 / 16
 -- A level-row token `x<level>` is a blocked cell: it has a floor for presentation but no ground.
 local BLOCKED_PREFIX = "x"
--- AoM's surface classes per cell (tools/aom_surfaces.py): a top and face class, and the class FFA's
+-- AoM's surface classes per cell: a top and face class, and the class FFA's
 -- picture of the cell shows, `-face` when it shows an upright surface, and the corner whose triangle
 -- stands high when AoM cuts the cell diagonally; `.` is none. Presentation only.
 local SURFACE_RECORDS = { ["top-row"] = "top", ["face-row"] = "face", ["seen-row"] = "seen",
@@ -136,7 +136,7 @@ function Terrain:_parse_room(room_x, room_z, text, path)
         if next(surfaces[field]) then
             for z = 1, ROOM_HEIGHT do
                 surfaces[field][z] = surfaces[field][z] or error(string.format(
-                    "%s lacks %s %d; tools/room_draft.py surfaces writes it", path, record, z - 1))
+                    "%s lacks %s %d", path, record, z - 1))
             end
         else
             for z = 1, ROOM_HEIGHT do surfaces[field][z] = {} end

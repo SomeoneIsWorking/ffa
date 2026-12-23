@@ -1,0 +1,9 @@
+# An open yard with a wall to the south for the shield-push comparison: clear in the middle, blocked at the edges.
+level-row 0  0 0 0 0 0 0 0 0 0 0
+level-row 1  0 0 0 0 0 0 0 0 0 0
+level-row 2  0 0 0 0 0 0 0 0 0 0
+level-row 3  0 0 0 0 0 0 0 0 0 0
+level-row 4  0 0 0 0 0 0 0 0 0 0
+level-row 5  0 0 0 0 0 0 0 0 0 0
+level-row 6  0 0 0 0 0 0 0 0 0 0
+level-row 7  x0 x0 x0 x0 x0 x0 x0 x0 x0 x0

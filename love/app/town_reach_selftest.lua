@@ -1,4 +1,4 @@
--- The rooms of map $0E, and those drafted from AoM (docs/aom-correspondence.md), through the App: each route
+-- The rooms of map $0E, and those the story enters from it, through the App: each route
 -- places the player where FFA's own `$F4` lands it and walks the authored ground from there.
 local Activation = require("love.app.room_story_activation_selftest")
 local Reach = require("love.game.navigation_reach")
@@ -6,7 +6,7 @@ local RoomLoad = require("love.app.room_load")
 
 local Selftest = {}
 
--- `from` is the touch whose load lands at `cell` (tools/aom_correspondence_probe.lua); `rooms` must
+-- `from` is the touch whose load lands at `cell`; `rooms` must
 -- all be walked into from the landing. `tile` is the `$F4`'s own tile in place of the cell, and `exits` are picture cells of
 -- the map whose touch leads on: the walk must come beside each.
 local ROUTES = {

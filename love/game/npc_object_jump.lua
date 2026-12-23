@@ -1,5 +1,5 @@
 local NpcCollisionAdapter = require("love.game.npc_collision_adapter")
-local EncodedProfiles = require("love.game.npc_object_jump_profiles")
+local MotionTables = require("love.assets.npc_motion_tables")
 
 local NpcObjectJump = {}
 NpcObjectJump.VOXEL_SIZE = 1 / 16
@@ -21,31 +21,13 @@ local function valid_direction(direction)
         or direction == NpcObjectJump.DIRECTION_NORTH or direction == NpcObjectJump.DIRECTION_SOUTH
 end
 
-local function decode(encoded)
-    local profile = {}
-    for token in encoded:gmatch("[^;]+") do
-        if token == "T" then
-            profile[#profile + 1] = { terminal = true }
-        else
-            local x, z = token:match("^(-?%d+),(-?%d+)$")
-            assert(x and z, "malformed encoded NPC profile entry")
-            profile[#profile + 1] = { x = tonumber(x), z = tonumber(z) }
-        end
-    end
-    return profile
-end
-
-local profiles = {}
-for argument, encoded in pairs(EncodedProfiles) do
-    profiles[argument] = decode(encoded)
-end
-
 function NpcObjectJump.is_action(action)
     return type(action) == "number" and action == math.floor(action)
         and ((action >= 0x20 and action <= 0x3F) or (action >= 0x44 and action <= 0x5F))
 end
 
 function NpcObjectJump.profile_for_action(argument)
+    local profiles = MotionTables.current().profiles
     if profiles[argument] then
         return profiles[argument]
     end

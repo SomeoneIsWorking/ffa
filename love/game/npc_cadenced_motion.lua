@@ -1,3 +1,4 @@
+local MotionTables = require("love.assets.npc_motion_tables")
 local NpcCollisionAdapter = require("love.game.npc_collision_adapter")
 local NpcObjectJump = require("love.game.npc_object_jump")
 
@@ -5,13 +6,12 @@ local CadencedMotion = {}
 CadencedMotion.FIRST = 0x90
 CadencedMotion.LAST = 0x9F
 
--- bank03 data_03_52b4, the exact 68 bytes $52b4-$52f7. call_03_52f8 ($5341-$534b) adds its computed
+-- The delays are bank03 data_03_52b4, 68 bytes $52b4-$52f7. call_03_52f8 ($5341-$534b) adds its computed
 -- index to this window's low byte, so the index is measured from the window base rather than from
 -- the table's own zero. The window is 256 bytes wide ($52b4-$53b3) and a reachable (phase, counter)
 -- pair never leaves the 68 named bytes: phase 1..34 decodes to bases 0..66 and the terminal phase
 -- 0 saturates to $42 = 66, so the largest index read is 67.
-local DELAYS = {} -- taken out of the history: it was the ROM's
-
+--
 -- bank03 $533a-$533f: `dec C / sla C / jr NC / ld C, $42`. The carry `sla C` takes comes from bit 7
 -- of C-1, so phase 0 (C-1 = $ff) and every phase from $81 up saturate to $42 = 66, and phases 1-34
 -- decode to 2*(phase-1). This is the base the delay index is added to, and it is the PHASE the
@@ -72,7 +72,7 @@ local function cadence_level(counter, speed, phase)
         following = 0
     end
     local index = (delay_base(phase) + parity) % 256
-    local value = DELAYS[index + 1]
+    local value = MotionTables.current().delays[index + 1]
     if value == nil then
         return failure(string.format(
             "cadence phase %d at counter parity %d indexes delay byte %d, past the 68 bytes the "

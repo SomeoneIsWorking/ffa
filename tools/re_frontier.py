@@ -138,7 +138,7 @@ def load():
     # "OK: no unknown deps, no cycles, every re-verified step cites evidence" — a green result over
     # NOTHING. That is the worst failure mode a validator can have, and it is easy to hit because the
     # default ROADMAP assumes the tool lives at <repo>/tools/, which is false when it runs from a
-    # global skill dir: it resolved to a docs/re-frontier.md outside every repository, a path that never exists.
+    # global skill dir: it then resolved outside every repository, to a path that never exists.
     # Observed in the wild — a project cited `check` for a whole session while it validated nothing.
     if not os.path.isfile(ROADMAP):
         sys.exit(f"re-frontier: no roadmap at {ROADMAP}\n"

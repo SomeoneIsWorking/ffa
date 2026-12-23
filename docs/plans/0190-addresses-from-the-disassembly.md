@@ -12,8 +12,7 @@ On 2026-12-23 the user asked which ports have not split their reverse-engineerin
 that moving. For this port: fork the disassembly, move our notes and names there, pin the fork, and plan the generated addresses.
 
 The first part is done: `third_party/FFA-Disassembly` is `SomeoneIsWorking/ffa-disassembly`, at upstream's `fadd270` plus our notes and one label.
-It rebuilds the user's ROM byte for byte with rgbds 1.0.4. What concerns Adventures of Mana stays here (`docs/aom-correspondence.md`,
-`docs/prior-art.md`, `docs/port-frontier.md`), because it is another game's data.
+It rebuilds the user's ROM byte for byte with rgbds 1.0.4. What concerns Adventures of Mana stays here (`docs/prior-art.md`, `docs/port-frontier.md`), because it is another game's data.
 
 ## Design
 

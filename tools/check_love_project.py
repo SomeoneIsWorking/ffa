@@ -50,7 +50,6 @@ LUA_FILES = (
     "love/app/world_map_install.lua",
     "love/app/room_session_selftest.lua",
     "love/app/room_story_activation_selftest.lua",
-    "love/app/authored_reach_pilot_walkable.lua",
     "love/app/authored_reach_selftest.lua",
     "love/app/hillside_walk_selftest.lua",
     "love/app/stage_design_selftest.lua",
@@ -247,7 +246,7 @@ LUA_FILES = (
 
     "love/game/npc_action.lua",
     "love/game/npc_collision_adapter.lua",
-    "love/game/npc_object_jump_profiles.lua",
+    "love/assets/npc_motion_tables.lua",
     "love/game/npc_object_jump.lua",
     "love/game/npc_object_jump_handler.lua",
     "love/game/npc_cadenced_motion.lua",

@@ -11,6 +11,7 @@ local VendorInventories = require("love.assets.vendor_inventories")
 local MapArt = require("love.assets.map_art")
 local MapCollision = require("love.assets.map_collision")
 local Npc = require("love.assets.npc")
+local NpcMotionTables = require("love.assets.npc_motion_tables")
 local Player = require("love.assets.player")
 local ProgressionAssets = require("love.assets.progression")
 local ProjectileAssets = require("love.assets.projectile")
@@ -50,6 +51,8 @@ local function decode_rom_assets(rom)
     local behavior, behavior_error = guarded("the NPC behaviour table",
         function() return Npc.decode_behavior_table(rom) end)
     if not behavior then return nil, behavior_error end
+    local motion, motion_error = guarded("the movement tables", function() return NpcMotionTables.load(rom) end)
+    if not motion then return nil, motion_error end
     local projectiles, projectile_error = guarded("the projectile definitions",
         function() return ProjectileAssets.decode_definitions(rom) end)
     if not projectiles then return nil, projectile_error end

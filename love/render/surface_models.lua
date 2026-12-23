@@ -1,4 +1,4 @@
--- The voxel trees standing where AoM has a tree (a cell whose AoM top is `tree`, tools/aom_surfaces.py),
+-- The voxel trees standing where AoM has a tree (a cell whose AoM top is `tree`),
 -- one mesh built on cell (0,0) and drawn at each such cell's level in the tree palette.
 local SurfaceModels = {}
 

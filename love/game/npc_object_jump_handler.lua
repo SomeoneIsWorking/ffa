@@ -1,12 +1,9 @@
+local MotionTables = require("love.assets.npc_motion_tables")
 local NpcObjectJump = require("love.game.npc_object_jump")
 
 local Handler = {}
 Handler.FIRST = 0x64
 Handler.LAST = 0x7F
-
-local SECONDARY_792F = {} -- taken out of the history: it was the ROM's
-local SECONDARY_7941 = {} -- taken out of the history: it was the ROM's
-local SECONDARY_795A = {} -- taken out of the history: it was the ROM's
 
 -- The jumper's height in pixels after a dispatch. The guest has no height: it takes the secondary profile from the
 -- object's Y, so position.z holds it and the drawing gives it back (love/render/diorama.lua).
@@ -19,16 +16,6 @@ local function failure(message)
     return { ok = false, error = message }
 end
 
-local function secondary_profile(profile_index)
-    local low = profile_index % 0x20
-    if low >= 4 and low <= 7 then
-        return SECONDARY_792F
-    elseif low >= 8 and low <= 15 then
-        return SECONDARY_7941
-    end
-    return SECONDARY_795A
-end
-
 function Handler.is_action(action)
     return type(action) == "number" and action == math.floor(action)
         and action >= Handler.FIRST and action <= Handler.LAST
@@ -36,8 +23,7 @@ end
 
 -- The height one phase adds, nil when the profile holds no more.
 function Handler.rise(action, phase)
-    local value = secondary_profile(action - 0x20)[phase + 1]
-    return value ~= 0x80 and value or nil
+    return MotionTables.current().heights[action % 0x20][phase + 1]
 end
 
 function Handler.dispatch(action, phase, direction, position, floor_query, context)

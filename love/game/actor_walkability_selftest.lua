@@ -13,10 +13,10 @@ local Walkability = require("love.world.walkability")
 
 local Selftest = {}
 
--- Room (0,0) at level 0 with one blocked cell `x0` at (2,0), on the level its neighbours walk.
-local function fixture_world(row_zero)
-    local rows = { "level-row 0 " .. row_zero }
-    for z = 1, 7 do rows[#rows + 1] = "level-row " .. z .. " 0 0 0 0 0 0 0 0 0 0" end
+-- Room (0,0) at level 0 but for the rows given, as row 0 with one blocked cell `x0` at (2,0) on the level its neighbours walk.
+local function fixture_world(given)
+    local rows = {}
+    for z = 0, 7 do rows[#rows + 1] = "level-row " .. z .. " " .. (given[z] or "0 0 0 0 0 0 0 0 0 0") end
     local files = {
         ["fixture/00-00-00.terrain"] = table.concat(rows, "\n") .. "\n",
     }
@@ -28,7 +28,7 @@ local function fixture_world(row_zero)
 end
 
 local function check_marker()
-    local world = fixture_world("0 0 x0 0 0 0 0 0 0 0")
+    local world = fixture_world({ [0] = "0 0 x0 0 0 0 0 0 0 0" })
     assert(world:floor_at({ x = 2.5, z = 0.5 }) == 0 and world:ground_at({ x = 2.5, z = 0.5 }) == nil
         and world:ground_at({ x = 1.5, z = 0.5 }) == 0,
         "a blocked cell keeps its floor for presentation and has no ground")
@@ -37,46 +37,43 @@ local function check_marker()
         "a step into blocked ground is refused even on the level it shares")
     assert(world:cell_walkable(2, 0) == false and world:cell_walkable(1, 0) == true
         and world:cell_walkable(20, 0) == nil)
-    local refused = pcall(fixture_world, "0 0 x. 0 0 0 0 0 0 0")
+    local refused = pcall(fixture_world, { [0] = "0 0 x. 0 0 0 0 0 0 0" })
     assert(not refused, "a blocked marker on a cell with no floor is refused")
 end
 
--- (7,5): tile (2,9) puts the feet inside AoM's row-5 water strip; tile (2,8) puts them on the strip's
--- north edge, and checkNpcPotentialPlacement 03:449D probes its 8px row 9, metatile row 4, open land
--- on AoM ground; (2,2) is AoM ground FFA closes.
-local function check_placement(filesystem, rom)
-    local world = Terrain.from_filesystem(filesystem, "data/diorama/terrain", 0x00)
-    local props = PropCollision.new(Props.from_filesystem(filesystem, "data/diorama/props/00.props",
-        "data/diorama/voxels"))
+-- Water in cells 1 and 2 of row 5: 8px tile (2,9) puts the feet inside it, tile (2,8) on its north edge, whose 8px probe row
+-- (checkNpcPotentialPlacement 03:449D) is still land.
+local function check_placement(rom)
+    local world, props = fixture_world({ [5] = "0 x-0.5 x-0.5 0 0 0 0 0 0 0" }), PropCollision.new({ entries = {} })
     local definition = assert(Npc.decode_actor_definition(rom, 0x10))
     assert(definition.collision_byte % 8 == 1, "NPC $10 collides as land")
-    local placement = Placement.new(world, props, { [0x10] = definition }, { x = 7, z = 5 })
+    local placement = Placement.new(world, props, { [0x10] = definition }, { x = 0, z = 0 })
     local far = { x = -100, y = -100 }
     local water = placement:allow(0x10, { x = 2, y = 9 }, far)
     assert(water.ok and not water.allowed and water.reason == "authored_ground",
-        "a spawn standing in AoM's water is refused")
+        "a spawn standing in the water is refused")
     local shore = placement:allow(0x10, { x = 2, y = 8 }, far)
     assert(shore.ok and shore.allowed, "a spawn whose feet touch the water's edge stands on the land north of it")
     local ground = placement:allow(0x10, { x = 2, y = 2 }, far)
-    assert(ground.ok and ground.allowed, "a spawn on AoM ground is accepted where FFA's tiles refuse it")
-    local free = Placement.new(world, props, { [0x10] = { collision_byte = 0x80 } }, { x = 7, z = 5 })
+    assert(ground.ok and ground.allowed, "a spawn on the authored ground is accepted")
+    local free = Placement.new(world, props, { [0x10] = { collision_byte = 0x80 } }, { x = 0, z = 0 })
     assert(free:allow(0x10, { x = 2, y = 9 }, far).allowed, "collision mode 0 ignores the world")
 
-    -- NPC $10 in (7,5) column 1, grid-aligned. From source y 72 a south step reaches the water strip's
+    -- NPC $10 in column 1, grid-aligned. From source y 72 a south step reaches the water strip's
     -- north edge (y 80; FFA probes 8px row 9, metatile row 4); from there the next south step would put
     -- the feet inside the strip (FFA probes row 10, metatile row 5) and is refused.
     local function step(direction, z, y)
-        return NpcMotion.dispatch({ direction = direction, phase = 0, position = { x = 71.5, y = 0, z = z },
+        return NpcMotion.dispatch({ direction = direction, phase = 0, position = { x = 1.5, y = 0, z = z },
             source = { x = 24, y = y }, object_speed = 8, collision_flags = definition.collision_byte,
             floor_query = Walkability.step_query(world, props) })
     end
-    local shore, south, north = step(8, 44.5, 72), step(8, 45, 80), step(4, 44.5, 72)
-    assert(shore.ok and shore.position.z == 45 and south.ok and south.movement == "authored_obstruction"
-        and north.ok and north.position.z == 44)
+    local shore, south, north = step(8, 4.5, 72), step(8, 5, 80), step(4, 4.5, 72)
+    assert(shore.ok and shore.position.z == 5 and south.ok and south.movement == "authored_obstruction"
+        and north.ok and north.position.z == 4)
 end
 
 local function check_mutation()
-    local world = fixture_world("0 0 x0 0 0 0 0 0 0 0")
+    local world = fixture_world({ [0] = "0 0 x0 0 0 0 0 0 0 0" })
     local rooms = {}
     for index = 1, 256 do
         rooms[index] = {}
@@ -117,7 +114,7 @@ end
 
 function Selftest.run(filesystem, rom)
     check_marker()
-    check_placement(filesystem, rom)
+    check_placement(rom)
     check_mutation()
     check_narrow_map_mutation(filesystem, rom)
     print("actor walkability: blocked marker, AoM spawn placement in (7,5), NPC steps and story tile "

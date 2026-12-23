@@ -23,6 +23,20 @@ local function assert_beside_walls()
     assert(x(1, 4.5) == 1 and x(9, 4.5) == 8.4375, "a doorway is walked through")
 end
 
+-- A climber is nearer the camera than the leaves (9 px off the rock) and where it was on the screen.
+local function assert_before_leaves()
+    local hang = 3 / 16
+    local stage = { covers = function() return true end,
+        lift = function() return { x = 2.5, y = 1, z = 4 + hang, climbing = true, on_vine = true } end }
+    local drawn, hung = Diorama.jump_anchors({}, { position = { x = 2.5, y = 3, z = 1 } }, stage)
+    local projection = Projection.new({ x = 2, y = 1, z = 4 }, 800, 600, 20)
+    local x, y = projection:screen(drawn)
+    local hung_x, hung_y = projection:screen(hung)
+    assert(math.abs(x - hung_x) < 1e-6 and math.abs(y - hung_y) < 1e-6, "a climber moves on the screen")
+    -- The leaf on the same line of sight.
+    assert(drawn.z - 4 > 9 / 16, "a climber hangs behind the vine's leaves")
+end
+
 function Selftest.run()
     local world = {
         cells = { { x = 0, z = 0, level = 0 } },
@@ -176,6 +190,7 @@ function Selftest.run()
     assert(feet.x == 8.5 and feet.y == 0.5 and feet.z == 63,
         "a sprite stands on its feet: FFA's object x is its centre and y its feet line, with no cell offset")
     assert_beside_walls()
+    assert_before_leaves()
     return true
 end
 

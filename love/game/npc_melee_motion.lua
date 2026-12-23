@@ -1,11 +1,10 @@
+local MotionTables = require("love.assets.npc_motion_tables")
 local NpcCollisionAdapter = require("love.game.npc_collision_adapter")
 local NpcObjectJump = require("love.game.npc_object_jump")
 
 local MeleeMotion = {}
 MeleeMotion.FIRST = 0xB0
 MeleeMotion.LAST = 0xBF
-
-local POSE_STATES = {} -- taken out of the history: it was the ROM's
 
 local function failure(message)
     return { ok = false, error = message }
@@ -45,7 +44,7 @@ function MeleeMotion.dispatch(action, phase, collision_flags, direction, positio
         return profile
     end
     local next_phase = profile.action_result
-    local pose_state = POSE_STATES[next_phase + 1]
+    local pose_state = MotionTables.current().poses[next_phase + 1]
     if pose_state == nil then
         return failure(string.format("melee profile phase %d indexes past source pose table", next_phase))
     end

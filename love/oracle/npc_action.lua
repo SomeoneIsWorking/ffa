@@ -265,6 +265,7 @@ local function load_rom()
     local bytes = file:read("*a")
     file:close()
     if type(bytes) ~= "string" or #bytes == 0 then fail(ROM_PATH .. " could not be read as bytes") end
+    require("love.assets.npc_motion_tables").load(bytes)
     return bytes
 end
 

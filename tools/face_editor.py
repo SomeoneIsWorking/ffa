@@ -17,6 +17,7 @@ import argparse
 import functools
 import http.server
 import json
+import os
 import pathlib
 import re
 import sys
@@ -26,10 +27,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools" / "extract"))
 
-from aom_room_reference import load_rom                                 # noqa: E402
 from contact_sheet import room_grid                                     # noqa: E402
 from dump_room import png_bytes, render_room                            # noqa: E402
-from ffa_rom import MAP_COUNT, read_map_headers, read_map_rooms, read_metatiles  # noqa: E402
+from ffa_rom import MAP_COUNT, Rom, read_map_headers, read_map_rooms, read_metatiles  # noqa: E402
 
 FACES_DIR = ROOT / "data/diorama/faces"
 PAGE = ROOT / "tools/face_editor.html"
@@ -41,6 +41,13 @@ HEADER = ("# Hand-authored vertical faces of FFA map ${map:02x}: `face X Z` for 
 FACE_LINE = re.compile(r"^face (\d+) (\d+)(?: (nw|ne|sw|se))?$")
 WHOLE = "v"
 KINDS = {WHOLE, "nw", "ne", "sw", "se"}
+
+
+def load_rom(explicit: str | None) -> Rom:
+    path = pathlib.Path(explicit or os.environ.get("FFA_ROM") or ROOT / "third_party/FFA-Disassembly/rom.gb")
+    if not path.is_file():
+        raise SystemExit(f"no FFA ROM at {path}; pass --rom or set FFA_ROM")
+    return Rom(path.read_bytes())
 
 
 class FaceFile:

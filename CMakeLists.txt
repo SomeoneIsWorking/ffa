@@ -116,8 +116,6 @@ add_custom_target(shaders DEPENDS ${SHADER_HEADERS})
 
 # ── world + render: the diorama ────────────────────────────────────────────────────────────────
 add_library(ffa_world STATIC
-    src/world/aom_world_geometry.cpp
-    src/world/aom_world_render_mesh.cpp
     src/world/authored_world_geometry.cpp
     src/world/actor_terrain.cpp
     src/world/cliff_height_calibration.cpp
@@ -243,14 +241,6 @@ target_include_directories(ffa_app PUBLIC src PRIVATE ${rmlui_SOURCE_DIR}/Backen
 target_compile_definitions(ffa_app PRIVATE RMLUI_SDL_VERSION_MAJOR=3)
 target_link_libraries(ffa_app PUBLIC ffa_game ffa_input ffa_render ffa_native_assets SDL3::SDL3 RmlUi::Core)
 
-add_library(ffa_native_authored_world STATIC src/app/native_authored_world.cpp)
-target_include_directories(ffa_native_authored_world PUBLIC src)
-target_link_libraries(ffa_native_authored_world PUBLIC ffa_native_session ffa_native_presentation ffa_native_assets)
-
-add_library(ffa_native_window STATIC src/app/native_world_window.cpp)
-target_include_directories(ffa_native_window PUBLIC src)
-target_link_libraries(ffa_native_window PUBLIC ffa_input ffa_native_session ffa_native_presentation ffa_native_authored_world)
-
 # Runtime UI data is copied next to the binary. The font comes from RmlUi's own MIT-licensed sample
 # assets; keeping one configured copy avoids committing a binary font to this source tree.
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/data/ui)
@@ -260,11 +250,6 @@ configure_file(${rmlui_SOURCE_DIR}/Samples/assets/LatoLatin-Regular.ttf
 
 add_executable(ffa src/main.cpp)
 target_link_libraries(ffa PRIVATE ffa_app ffa_hooks ffa_probe)
-
-# Guest-independent visual proof of the native world path. This remains a diagnostic until the
-# native session owns enough FFA rules, actors, and UI to replace the default launcher honestly.
-add_executable(ffa-native-world src/app/native_world_probe_main.cpp)
-target_link_libraries(ffa-native-world PRIVATE ffa_native_authored_world ffa_native_window)
 
 add_executable(ffa-npc-action-oracle src/app/npc_action_oracle_main.cpp)
 target_link_libraries(ffa-npc-action-oracle PRIVATE ffa_npc_action_oracle)
@@ -348,11 +333,6 @@ add_test(NAME native_player_presentation COMMAND ffa_native_player_presentation_
 add_executable(ffa_native_reference_palette_tests tests/native_reference_palette_tests.cpp)
 target_link_libraries(ffa_native_reference_palette_tests PRIVATE ffa_native_presentation)
 add_test(NAME native_reference_palette COMMAND ffa_native_reference_palette_tests)
-
-add_executable(ffa_aom_world_geometry_tests tests/aom_world_geometry_tests.cpp)
-target_link_libraries(ffa_aom_world_geometry_tests PRIVATE ffa_world ffa_native_session)
-add_test(NAME aom_world_geometry COMMAND ffa_aom_world_geometry_tests)
-set_tests_properties(aom_world_geometry PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_executable(ffa_authored_world_geometry_tests tests/authored_world_geometry_tests.cpp)
 target_link_libraries(ffa_authored_world_geometry_tests PRIVATE ffa_world ffa_native_session)
@@ -548,22 +528,18 @@ add_test(NAME tidy_native_player_presentation
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_player_presentation.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/native_player_presentation_tests.cpp)
-add_test(NAME tidy_native_window
+add_test(NAME tidy_player_input
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
-                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_world_window.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/player_input.cpp)
 add_test(NAME tidy_core_provisioning
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/core/dmg_palette.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rom_source.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests/core_tests.cpp)
-add_test(NAME tidy_aom_world_geometry
+add_test(NAME tidy_native_session
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_game_session.cpp
-                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_world_navigation.cpp
-                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/aom_world_geometry.cpp
-                 ${CMAKE_CURRENT_SOURCE_DIR}/src/world/aom_world_render_mesh.cpp
-                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/aom_world_geometry_tests.cpp)
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/native_world_navigation.cpp)
 
 # The product's own Lua suite. tools/check_love_project.py runs it too, but only the full gate gets
 # there, so a product regression invisible to the C++ tests hid in the fast loop until this entry
@@ -600,8 +576,6 @@ set(FORMATTED_SOURCES
     src/app/native_game_session.cpp src/app/native_game_session.h
     src/app/native_player_presentation.cpp src/app/native_player_presentation.h
     src/app/native_reference_palette.cpp src/app/native_reference_palette.h
-    src/app/native_world_window.cpp src/app/native_world_window.h
-    src/app/native_world_probe_main.cpp
     src/app/new_game_state_oracle_main.cpp
     src/app/player_attack_oracle_main.cpp
     src/app/npc_damage_recovery_oracle_main.cpp
@@ -630,8 +604,6 @@ set(FORMATTED_SOURCES
     src/render/shadow_map.cpp src/render/shadow_map.h
     src/render/sprite_gpu_cache.cpp src/render/sprite_gpu_cache.h
     src/render/terrain_texture_upload.cpp src/render/terrain_texture_upload.h
-    src/world/aom_world_geometry.cpp src/world/aom_world_geometry.h
-    src/world/aom_world_render_mesh.cpp src/world/aom_world_render_mesh.h
     src/world/diorama_mesh.cpp src/world/diorama_mesh.h
     src/world/cliff_embedding.cpp src/world/cliff_embedding.h
     src/world/metatile_shapes.cpp src/world/metatile_shapes.h
@@ -649,7 +621,7 @@ set(FORMATTED_SOURCES
     src/world/terrain_support_geometry.cpp src/world/terrain_support_geometry.h
     src/world/terrain_wall_geometry.cpp src/world/terrain_wall_geometry.h
     src/world/vox_model.h src/world/voxel_surface_mesh.cpp src/world/voxel_surface_mesh.h
-    tests/aom_world_geometry_tests.cpp tests/app_tests.cpp tests/authored_terrain_tests.cpp tests/core_tests.cpp
+    tests/app_tests.cpp tests/authored_terrain_tests.cpp tests/core_tests.cpp
     tests/gb_tests.cpp
     tests/native_renderer_checkpoint_tests.cpp
     tests/native_attack_tests.cpp tests/native_combat_tests.cpp tests/native_player_presentation_tests.cpp tests/native_reference_palette_tests.cpp tests/native_simulation_tests.cpp
@@ -659,35 +631,3 @@ add_test(NAME format COMMAND ${CLANG_FORMAT_EXE} --dry-run --Werror ${FORMATTED_
 set_tests_properties(format PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME structure COMMAND ${Python3_EXECUTABLE}
          ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_structure.py)
-# The authored plateau heights' cache-free invariants: every anchor resolves to a decoded FFA
-# horizontal component and every height is inside the authored span. The AoM cross-check that
-# measures the heights against the private cache is a maintainer command, not a gate entry.
-add_test(NAME plateau_heights_selftest
-         COMMAND ${Python3_EXECUTABLE}
-                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_plateau_heights.py --selftest)
-set_tests_properties(plateau_heights_selftest
-                     PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-# The AoM cache decode, floor sampling, per-room draft and compare on synthetic caches; the real
-# measurements need the private cache and stay maintainer commands.
-add_test(NAME aom_plateau_measurement_selftest
-         COMMAND ${Python3_EXECUTABLE}
-                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/measure_plateau_heights.py --selftest)
-add_test(NAME aom_room_reference_selftest
-         COMMAND ${Python3_EXECUTABLE}
-                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/aom_room_reference.py --selftest)
-# The archive import's LH, SCol, clipping and sparse-cache rules without an archive.
-add_test(NAME aom_world_import_selftest
-         COMMAND ${Python3_EXECUTABLE}
-                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/aom_world_import.py --selftest)
-# The Smd3 model decoder and the per-cell AoM surface classes on synthetic models and rooms.
-add_test(NAME aom_smdl_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/aom_smdl.py --selftest)
-add_test(NAME aom_surfaces_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/aom_surfaces.py --selftest)
-# Every room-draft rule (levels, climbs, seams, corridor touch, local reach) on synthetic rooms,
-# checked through the shipping Lua owners under luajit.
-add_test(NAME room_draft_selftest
-         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/room_draft.py --selftest)
-set_tests_properties(aom_plateau_measurement_selftest aom_room_reference_selftest aom_world_import_selftest
-                     aom_smdl_selftest aom_surfaces_selftest room_draft_selftest
-                     PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

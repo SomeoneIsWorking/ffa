@@ -42,12 +42,16 @@ echo "=== harvest grid corpus ==="
 # The DX image, when one can be produced: harvest rows come from runs on EITHER image and the patch
 # relocates some room data to banks the base ROM lacks (issue #47), so a DX row scored against the
 # base reports a difference that is neither image being wrong.
-DXIMG="${WORK}/dx-image.gb"
-"${FFA}" --dx --headless --dump-image "${DXIMG}" --frames 1 >/dev/null 2>&1 || DXIMG=""
-python3 "${REPO_DIR}/tools/extract/check_harvest_grids.py" --rom "${ROM}" \
-    ${DXIMG:+--dx-image "${DXIMG}"} \
-    --harvest "${REPO_DIR}/scratch/harvest" --harvest "${REPO_DIR}/tests/fixtures" \
-    || die "the harvest grid check refused to run — see above"
+# The corpus holds the game's own rooms, so it is never committed: ./scripts/explore.sh records one as you play.
+if compgen -G "${REPO_DIR}/scratch/harvest/*.txt" >/dev/null; then
+    DXIMG="${WORK}/dx-image.gb"
+    "${FFA}" --dx --headless --dump-image "${DXIMG}" --frames 1 >/dev/null 2>&1 || DXIMG=""
+    python3 "${REPO_DIR}/tools/extract/check_harvest_grids.py" --rom "${ROM}" \
+        ${DXIMG:+--dx-image "${DXIMG}"} --harvest "${REPO_DIR}/scratch/harvest" \
+        || die "the harvest grid check refused to run — see above"
+else
+    echo "  no corpus in scratch/harvest — CHECKED NOTHING here; ./scripts/explore.sh records one"
+fi
 
 for fixture in "${REPO_DIR}"/tests/fixtures/*.log; do
     name="$(basename "${fixture}" .log)"

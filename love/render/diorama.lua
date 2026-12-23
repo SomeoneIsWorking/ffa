@@ -60,6 +60,14 @@ function Diorama.sprite_anchor(world, position, stage)
     return { x = projected.x, y = projected.y, z = projected.z }
 end
 
+-- A climber is drawn in front of the leaves, which stand out farther from the rock than it hangs: nearer by this much along the
+-- camera's line of sight, so it does not move on the screen.
+local BEFORE_LEAVES = 0.85
+local function before_leaves(anchor)
+    local forward = Projection.FORWARD
+    return { x = anchor.x, y = anchor.y - forward[2] * BEFORE_LEAVES, z = anchor.z - forward[3] * BEFORE_LEAVES, climbing = true }
+end
+
 -- Where a jumper's sprite stands and the ground under it. FFA draws a jump as a smaller Y, so the height comes off
 -- the position's z first. With the map's live `art` it stands beside an indoor wall, not half in it.
 function Diorama.jump_anchors(world, item, stage, art)
@@ -69,7 +77,7 @@ function Diorama.jump_anchors(world, item, stage, art)
     end
     if height == 0 then
         local anchor = Diorama.sprite_anchor(world, position, stage)
-        return anchor, anchor
+        return anchor and anchor.on_vine and before_leaves(anchor) or anchor, anchor
     end
     local ground = Diorama.sprite_anchor(world, { x = position.x, y = position.y, z = position.z + height }, stage)
     if not ground then return nil end

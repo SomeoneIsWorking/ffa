@@ -556,6 +556,7 @@ end
 
 function Selftest.run()
     local rom = read_rom()
+    require("love.assets.npc_motion_tables").load(rom)
     check_jump_profiles_against_rom(rom)
     local targets = check_family_table_against_rom(rom)
     local behavior = assert(Npc.decode_behavior_table(rom))
@@ -564,7 +565,7 @@ function Selftest.run()
     check_ported_family_transitions()
     local random = assert(Random.from_rom(rom, 0, 0))
     local decoded_speed = check_decoded_stat_speed_reaches_the_motion(rom, random, behavior)
-    local world = assert(Terrain.from_filesystem({
+    local filesystem = {
         read = function(_, path)
             local file = io.open(path, "rb")
             if not file then return nil end
@@ -586,7 +587,9 @@ function Selftest.run()
             end
             return names
         end,
-    }, Selftest.TERRAIN_ROOT, 0x00))
+    }
+    local world = assert(Terrain.from_filesystem(filesystem, Selftest.TERRAIN_ROOT, 0x00,
+        require("love.world.stage").from_filesystem(filesystem, "data/diorama/stages", 0x00)))
     local types, types_with_high = check_every_source_npc_type_selects_only_ported_families(rom,
         behavior.rows)
     local roster, dispatched = check_roster_selects_high_families(rom, behavior.rows, world,

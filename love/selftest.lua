@@ -1,4 +1,9 @@
 package.path = "./?.lua;./?/init.lua;" .. package.path
+do
+    local file = assert(io.open("third_party/FFA-Disassembly/rom.gb", "rb"), "the selftest needs your ROM at third_party/FFA-Disassembly/rom.gb")
+    require("love.assets.npc_motion_tables").load(file:read("*a"))
+    file:close()
+end
 local Input = require("love.input"); local Terrain = require("love.world.terrain")
 local SupportGeometrySelftest = require("love.world.support_geometry_selftest")
 local DioramaSelftest = require("love.render.diorama_selftest")

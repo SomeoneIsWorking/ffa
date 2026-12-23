@@ -380,7 +380,7 @@ function Stage:lift(position)
     local climb = walked.climb
     if climb then
         local down, drop = position.z - climb.first_row, climb.top.level - climb.bottom.level
-        return { x = position.x, y = climb.top.level - down, climbing = true,
+        return { x = position.x, y = climb.top.level - down, climbing = true, on_vine = climb.kind == "vine" or nil,
             z = climb.z + 1 + (climb.kind == "vine" and CLIMB_GAP * math.min(1, 2 * down, 2 * (drop - down))
                 or climb.run * down / drop) }
     end
@@ -388,7 +388,8 @@ function Stage:lift(position)
         return { x = position.x, y = walked.perch.y, z = walked.perch.z + (position.z - walked.perch.row) * walked.perch.deep }
     end
     if walked.creeper then
-        return { x = position.x, y = walked.creeper.high - position.z, z = walked.creeper.z + 1 + CLIMB_GAP, climbing = true }
+        return { x = position.x, y = walked.creeper.high - position.z, z = walked.creeper.z + 1 + CLIMB_GAP, climbing = true,
+            on_vine = true }
     end
     local cell = key(column, math.floor(position.z + walked.area.row))
     return { x = position.x, y = (walked.height or walked.level) + (self.raised[cell] or 0),

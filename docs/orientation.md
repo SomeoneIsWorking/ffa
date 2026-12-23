@@ -231,4 +231,3 @@ neighbouring rule.
     uv run --frozen python tools/check_love_project.py
     uv run --frozen python tools/capture_scene.py [hill-whole hill-hut spawn topple topple-inn cave] [--suffix=-after]
     uv run --frozen python scripts/verify.py
-    uv run --frozen python tools/aom_room_reference.py room 3,7   # needs the private AoM cache

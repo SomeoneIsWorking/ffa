@@ -182,7 +182,7 @@ local function secret_wall(broken)
 end
 
 RenderCapture.SCENES = {
-    ["hill-whole"] = wide(74, 38, 34),
+    ["hill-whole"] = wide(77, 41, 34),
     ["hill-hut"] = hillside(68, 36),
     ["hill-landing"] = hillside(70, 43),
     ["hill-ledges"] = hillside(74, 34),

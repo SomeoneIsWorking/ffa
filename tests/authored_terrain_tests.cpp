@@ -30,44 +30,8 @@ void check(bool cond, std::string_view what) {
 int main() {
     using namespace ffa::world;
 
-    // ── 1. The checked-in map-$00 terrain is AoM's, and its long cliffs keep their topology ─────
+    // ── 1. Hand-made cliffs keep their topology ───────────────────────────────────────────────────
     {
-        TerrainLayoutLibrary terrain_library;
-        std::string terrain_error;
-        check(terrain_library.load("data/diorama/terrain", terrain_error),
-              std::format("authored terrain layouts load: {}", terrain_error));
-        const auto drafted_views = [&](int map, int width, int height) {
-            int drafted = 0;
-            for (int room_y = 0; room_y < height; ++room_y) {
-                for (int room_x = 0; room_x < width; ++room_x) {
-                    const TerrainLayout* view = terrain_library.find(map, room_x, room_y);
-                    drafted += view != nullptr && view->supports().empty() && view->facades().empty() &&
-                               !view->backdrop() && view->owns_all_cell_levels();
-                }
-            }
-            return drafted;
-        };
-        int room_files = 0;
-        for (const auto& entry : std::filesystem::directory_iterator("data/diorama/terrain")) {
-            room_files += entry.path().extension() == ".terrain";
-        }
-        int drafted = 0;
-        for (int map = 0; map < 16; ++map) { drafted += drafted_views(map, 16, 16); }
-        check(room_files > 0 && terrain_library.layout_count() == room_files && drafted == room_files,
-              std::format("every one of the {} authored room files loads as a complete AoM draft without supports, "
-                          "facades or backdrops ({} layouts, {} drafted views)",
-                          room_files, terrain_library.layout_count(), drafted));
-        const TerrainLayout* start_room = terrain_library.find(0x00, 7, 5);
-        check(start_room != nullptr && start_room->cell_level(0, 0) == 4.0f && start_room->cell_level(5, 0) == 5.0f &&
-                  start_room->cell_level(7, 4) == 3.0f && start_room->cell_level(0, 2) == 0.0f &&
-                  start_room->cell_level(0, 5) == -0.5f && start_room->climbs().size() == 3,
-              "room (7,5) is AoM's 4/5 terraces, level-3 plateau and river with its three vine channels");
-        const TerrainLayout* drafted_cliff = terrain_library.find(0x00, 7, 4);
-        check(drafted_cliff != nullptr && drafted_cliff->supports().empty() && drafted_cliff->facades().empty() &&
-                  !drafted_cliff->backdrop() && drafted_cliff->climbs().empty() &&
-                  drafted_cliff->cell_level(0, 0) == 11.0f && drafted_cliff->cell_level(3, 7) == 6.0f &&
-                  drafted_cliff->cell_level(9, 0) == 10.5f,
-              "room (7,4) is AoM's cliff at 11 with its level-6 shelf, without supports, facades or climbs");
         TerrainLayoutLibrary backdrop_library;
         std::string backdrop_error;
         check(backdrop_library.load("tests/fixtures/terrain_cliff_backdrop", backdrop_error),
@@ -88,7 +52,7 @@ int main() {
                       std::ranges::none_of(islands->supports(), &TerrainSupport::close_unfacaded_edges),
                   "the backdrop fixture owns one source-projected cliff backdrop and refuses generic pillar closure");
 
-            const std::array<std::uint8_t, kRoomW * kRoomH> island_tiles = {} /* taken out of the history: it was the ROM's */;
+            const std::array<std::uint8_t, kRoomW * kRoomH> island_tiles{};
             std::vector<CellArt> island_art(kRoomW * kRoomH);
             std::vector<Vertex> island_vertices;
             const TerrainFacadeGeometryStats backdrop_stats =
@@ -100,15 +64,6 @@ int main() {
                       island_skirts.vertices == 0,
                   "the FFA cliff picture becomes 50 backdrop cells plus three short ledge lips, never support towers");
         }
-        const TerrainLayout* slab_room  = terrain_library.find(0x00, 6, 4);
-        const TerrainLayout* shelf_room = terrain_library.find(0x00, 8, 4);
-        const TerrainLayout* tower_room = terrain_library.find(0x00, 6, 5);
-        check(slab_room != nullptr && shelf_room != nullptr && tower_room != nullptr &&
-                  slab_room->cell_level(0, 0) == 11.0f && shelf_room->cell_level(0, 0) == 7.0f &&
-                  shelf_room->cell_level(2, 0) == 6.0f && tower_room->cell_level(1, 0) == 11.0f &&
-                  tower_room->cell_level(9, 7) == 0.0f && tower_room->climbs().empty(),
-              "neighbor views keep AoM's quantized levels; the tower's vine has no walkable top, so no climb");
-
         // FFA-staged rooms (6,5) (6,6) (7,5) (7,6) (8,5) (8,6) and their supports, kept as a fixture.
         TerrainLayoutLibrary staged_library;
         std::string staged_error;
@@ -160,7 +115,9 @@ int main() {
                       std::abs(midpoint->y - 2.0f) < 0.001f && std::abs(midpoint->z - 2.5f) < 0.001f,
                   "guest movement through the long vine maps vertically at its fixed world cliff plane");
 
-            const std::array<std::uint8_t, kRoomW * kRoomH> tiles = {} /* taken out of the history: it was the ROM's */;
+            // Open ground with one vine down the western cliff.
+            std::array<std::uint8_t, kRoomW * kRoomH> tiles{};
+            tiles[2] = tiles[12]    = 0x0b;
             const RoomScene pattern = synthesize_room_scene(0x00, 7, 5, tiles);
             std::vector<Metatile> metatiles(0x65);
             metatiles[0x0b].attr_b = 0x08;
@@ -258,7 +215,7 @@ int main() {
                           contour_room->support_height_at(9.5f, 1.0f) == 1.0f,
                       "walk support follows both sides of the northwest diagonal and the northeast shelf");
 
-                const std::array<std::uint8_t, kRoomW * kRoomH> contour_tiles = {} /* taken out of the history: it was the ROM's */;
+                const std::array<std::uint8_t, kRoomW * kRoomH> contour_tiles{};
                 const RoomScene contour_pattern = synthesize_room_scene(0x00, 7, 6, contour_tiles);
                 const RoomMesh contour_mesh =
                     build_room_mesh(contour_tiles, metatiles, art, nullptr, 0x00, {}, 0.0f, &terrain_models,

@@ -1,5 +1,5 @@
 -- What each FFA metatile picture shows, learned from AoM where the map's authored cells draw it
--- (tools/aom_surfaces.py's `top` and `seen` per cell): its class is the AoM surface shown there most
+-- (the room files' `top-row` and `seen-row`): its class is the AoM surface shown there most
 -- often, counting the cell's top and what FFA's camera sees, and it is upright (`rock-face`,
 -- `house-face`) when the camera most often sees that same surface upright there. A picture no
 -- authored cell shows has no class. The map's face picture of a class is the upright picture of that
@@ -11,7 +11,7 @@ local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 local PictureClasses = {}
 
 local FACE = "-face"
--- Classes that stand on a cell rather than being its ground (tools/aom_surfaces.py OBJECTS).
+-- Classes that stand on a cell rather than being its ground.
 PictureClasses.OBJECTS = { tree = true, bush = true, boulder = true, house = true, fixture = true }
 
 -- `house-face` -> `house`.
