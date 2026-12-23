@@ -26,6 +26,10 @@ local GATE = { high = 2.7, frieze = 1.0, bars = 1.75, raised = 0.42 }
 local TOWER = { rise = 1.15, corbel = 0.12, foot = 0.07, roof = 1.9, sides = 16, merlons = 12 }
 local HALL = { high = 1.5, roof = 1.05, depth = 1.0 }
 
+-- `bell=1`: the gable over the gate, and how far its banners hang. The bell takes the class of FFA's frieze over brick.
+local BELFRY = { half = 0.95, high = 1.45, rise = 0.6, spring = 0.95, opening = 0.42, banner = 2.5 }
+local BELL = 0x5A
+
 local painted, polygon, scaled, chance = StageModels.painted, StageModels.polygon, StageModels.scaled, StageModels.chance
 
 local function plate(builder, id, number, light, x0, y0, x1, y1, z)
@@ -323,6 +327,64 @@ local function banners(builder, castle, front, top)
     end
 end
 
+-- A bell in an open gable over the gate, and a banner on the wall at either side of it: a town of faith, not a fortress.
+local function belfry(builder, castle, front, top)
+    local middle, half, foot = (castle.door0 + castle.door1 + 1) / 2, BELFRY.half, top + 0.02
+    local z, light = front + 0.14, builder:light((castle.door0 + castle.door1 + 1) / 2, top + 1.2, front + 0.6)
+    local spring, radius = foot + BELFRY.spring, BELFRY.opening
+    local shoulder = foot + BELFRY.high
+    plate(builder, INK, BLACK, light, middle - half - 0.05, foot, middle + half + 0.05, shoulder, z - 0.01)
+    bricks(builder, middle - half, middle + half, foot, shoulder, z, foot, false)
+    -- The gable's slopes, their coping, and a ball on the peak.
+    local peak = shoulder + BELFRY.rise
+    painted(builder, INK, LIGHT, light, { { middle - half, shoulder, z }, { middle + half, shoulder, z }, { middle, peak, z } })
+    for _, side in ipairs({ -1, 1 }) do
+        local out = middle + side * (half + 0.16)
+        painted(builder, INK, BLACK, light, { { out, shoulder - 0.14, z + 0.03 }, { out, shoulder + 0.12, z + 0.03 }, { middle, peak + 0.24, z + 0.03 }, { middle, peak - 0.06, z + 0.03 } })
+        painted(builder, ROOF, side < 0 and LIGHT or DARK, light, { { out, shoulder - 0.08, z + 0.05 }, { out, shoulder + 0.08, z + 0.05 }, { middle, peak + 0.19, z + 0.05 }, { middle, peak, z + 0.05 } })
+        painted(builder, ROOF, LIGHT, light, { { out, shoulder + 0.08, z + 0.05 }, { middle, peak + 0.19, z + 0.05 }, { middle, peak + 0.19, z - 0.5 }, { out, shoulder + 0.08, z - 0.5 } })
+    end
+    -- The opening: a pale ring of stone round the dark, and the bell hanging in it from its yoke.
+    local function arch(number, out, lift)
+        local points = { { middle - radius - out, spring - 0.75 - out * 0.6, z + lift }, { middle + radius + out, spring - 0.75 - out * 0.6, z + lift } }
+        for step = 0, 10 do
+            local angle = step * math.pi / 10
+            points[#points + 1] = { middle + math.cos(angle) * (radius + out), spring + math.sin(angle) * (radius + out) * TALL, z + lift }
+        end
+        painted(builder, INK, number, light, points)
+    end
+    arch(BLACK, 0.17, 0.02)
+    arch(WHITE, 0.13, 0.03)
+    arch(BLACK, 0, 0.04)
+    plate(builder, INK, DARK, light, middle - radius, spring + 0.1, middle + radius, spring + 0.2, z + 0.05)
+    local rings = { { 0.1, 0.12 }, { 0.17, -0.02 }, { 0.2, -0.28 }, { 0.3, -0.52 }, { 0.33, -0.6 } }
+    for ring = 1, #rings - 1 do
+        local a, b = rings[ring], rings[ring + 1]
+        for band, edges in ipairs({ { -1, -0.35 }, { -0.35, 0.35 }, { 0.35, 1 } }) do
+            painted(builder, BELL, ({ 1, 0, 2 })[band], light, { { middle + edges[1] * b[1], spring + b[2], z + 0.08 }, { middle + edges[2] * b[1], spring + b[2], z + 0.08 },
+                { middle + edges[2] * a[1], spring + a[2], z + 0.08 }, { middle + edges[1] * a[1], spring + a[2], z + 0.08 } })
+        end
+    end
+    plate(builder, BELL, BLACK, light, middle - 0.33, spring - 0.64, middle + 0.33, spring - 0.6, z + 0.09)
+    plate(builder, BELL, LIGHT, light, middle - 0.06, spring - 0.74, middle + 0.06, spring - 0.64, z + 0.09)
+end
+
+local function banner(builder, middle, front, top)
+    local light, half, foot = builder:light(middle, top - 1.4, front + 0.5), 0.36, top - BELFRY.banner
+    local z = front + 0.06
+    plate(builder, INK, BLACK, light, middle - half - 0.12, top - 0.06, middle + half + 0.12, top + 0.02, z + 0.05)
+    for layer, number in ipairs({ BLACK, LIGHT, DARK }) do
+        local inset = ({ 0.03, 0, -0.07 })[layer]
+        local reach, lift = half + inset, z + layer * 0.01
+        local points = { { middle - reach, foot - inset, lift, 0.1 }, { middle, foot + 0.3 - inset * 1.5, lift, 0.1 }, { middle, top - 0.06, lift, 0 }, { middle - reach, top - 0.06, lift, 0 } }
+        painted(builder, ROOF, number, light, points)
+        painted(builder, ROOF, number, light, { points[2], { middle + reach, foot - inset, lift, 0.1 }, { middle + reach, top - 0.06, lift, 0 }, points[3] })
+    end
+    -- The Mana tree's leaf.
+    painted(builder, ROOF, WHITE, light, { { middle, top - 1.5, z + 0.05 }, { middle + 0.17, top - 1.0, z + 0.05 }, { middle, top - 0.45, z + 0.05 }, { middle - 0.17, top - 1.0, z + 0.05 } })
+    painted(builder, ROOF, DARK, light, { { middle - 0.02, top - 1.6, z + 0.06 }, { middle + 0.02, top - 1.6, z + 0.06 }, { middle + 0.02, top - 0.7, z + 0.06 }, { middle - 0.02, top - 0.7, z + 0.06 } })
+end
+
 function StageCastle.castle(builder, castle)
     local ground, front = castle.area.level, castle.z + 1
     local top, back = ground + castle.wall, front - castle.depth
@@ -334,6 +396,10 @@ function StageCastle.castle(builder, castle)
     if castle.gate then gateway(builder, castle, front, top) else doorway(builder, castle, front, top) end
     cornice(builder, x0 - 0.05, x1 + 0.05, top, front)
     battlements(builder, x0 + 0.06, x1 - 0.06, top, front + 0.1)
+    if castle.bell then
+        belfry(builder, castle, front, top)
+        for _, side in ipairs({ { x0, castle.door0 }, { castle.door1 + 1, x1 } }) do banner(builder, (side[1] + side[2]) / 2, front, top - 0.45) end
+    end
     local deck = top - MERLON.deck
     for x = castle.x0, castle.x1 do
         for z = back, front - 1 do

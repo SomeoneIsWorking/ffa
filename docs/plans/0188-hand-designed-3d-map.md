@@ -136,6 +136,12 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      The castle has a `style=palace` (`love/render/stage_palace.lua`: glazed domes, banners); what lies on the sands is
      `love/render/stage_sands.lua`. In play the palace and the shop open; the island's cave and shaft and the landing hold the player outside.
      Open: the cave at (27, row 97) that the figure of eight round two palms opens has no mouth in the rock when the story draws it.
+   - Far south-east done 2026-12-23, `00-farsoutheast.stage`, rooms (9..15, 12..15) and (13..15, 11): the fir wood on banks grown with bracken,
+     its trees out of line and of all ages; Wendel (its gate loads $0E(1,7)) on a quay in its moat, with a drawbridge on chains, slate roofs, banners
+     and a bell (`love/render/stage_moat.lua`, `love/render/stage_forest.lua`; records `drawbridge`, `coping`, `grown`, castle option `bell=1`);
+     the crags with their scree and boulders; the beach below the stairs; the range on the world's southern edge.
+     On designed ground a step of up to a half is walked over (`love/world/terrain.lua`): the knoll before the beach stairs and the drawbridge
+     use it. Wendel and the three huts are entered; the cave and the landing hold the player, since what they lead to is not built.
 
 ### Heights across the world (2026-12-23)
 

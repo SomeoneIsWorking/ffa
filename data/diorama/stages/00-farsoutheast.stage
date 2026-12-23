@@ -1,0 +1,347 @@
+# The fir wood, Wendel behind its moat, the crags of the east and the southern bays: map $00, rooms x 9-15, y 12-15 and x 13-15, y 11,
+# designed by hand (docs/plans/0188-hand-designed-3d-map.md, data/diorama/stages/README.md). Edit it as a map.
+#
+# How FFA's picture was read
+# - All of it is low land at -1, picture row = z + 1, with rivers and the sea at -1.25.
+# - The walled building's gate (134-135, row 100) loads map $0E room (1,7), Wendel, the town of the sage Cibba. So it is a town's
+#   gatehouse. The $23 under it (row 102) is the quay's wall, one tile over the moat; $56-$57 is a drawbridge let down over it.
+# - $49 lies here between the crags, never on the shore, and is broken stone fallen from them; $3b among it are boulders.
+# - The cave at (98, row 113) and the huts' doors at (102, row 122) and (135, row 122) are entered by touch. $7b at (134, row 116) is a landing.
+# - The stairs at x 133 count 2, down to a beach that cannot lie below the sea.
+# What was decided
+# - So the ground rises to the head of those stairs: a knoll of half steps from -1 (row 107) to 1 (row 111). A step of a half is walked over.
+# - Wendel stands on a quay at 0. The drawbridge slopes from it to the bank, a quarter for each of FFA's rows. Only the front is built: what
+#   lies behind it is out of the camera's sight. Slate roofs, banners and a bell over the gate part it from the castles.
+# - The wood's trees stand on low banks (-0.5) grown with bracken, so its paths are the green lanes between them; trees off the banks are strays.
+# - Rock right south of a walk is at most one level over it, and rises by at most 1.6 a cell behind that.
+# - Invented: old firs, green shelves and what grows on them, the range behind the southern shore (z 127-130) with its cliff to the sea.
+#
+# Borders, for the next sheets (picture row on low land = z + 1)
+# - North, x 130-159, z 87 (row 88): rock 3 at x 130-140, 2 at x 141, 1 at x 142 (cut south-east); plain -1 at x 143-148; rock 2 at x 149-150 and
+#   1 at x 151-156; sea from x 157. The rock is the southern half of two ridges that FFA begins at rows 84-86. The next sheet ends with z 86;
+#   the marsh and plain north of it are -1, so the ridges' northern edge there should be 0 to 1. x 129 is the south-eastern sheet's (3).
+# - West, x 90: hill 1 to 2 at z 94-96, wood, river at z 108, rock 1 to 2 at z 109-116, 3 at z 119-121, sand, sea from z 123.
+# - South: sea to z 132, the edge of the world, with a range at x 134-157. East: sea to x 169.
+stage farsoutheast map=00 rooms=9,12:15,15+13,11:15,11 origin=90,87 colours=hillside
+
+colour castle $55 $54 $09 $0a $58 $79 $1f $23
+colour slate  $0d
+colour fire   $5a
+colour lawn   $49
+colour rock   $3b
+colour hut-face $29 $7b $56
+colour tree   $7f
+colour bloom  $4a
+colour palm   $47
+
+#    letter name       level  picture row  ground
+area p plain       -1    $00  -1 walk
+area s south-sand  -1    $05  -1 walk
+area x farsoutheast-scree -1 $49 -1 walk growth=scree
+area ~ river       -1.25 $17  -  water
+# The wood's banks, and the knoll before the beach stairs.
+area w farsoutheast-bank -0.5 $00 -1 walk growth=bracken
+area j farsoutheast-knoll-1 -0.5 $00 -1 walk
+area k farsoutheast-knoll-2 0 $00 -1 walk
+area l farsoutheast-knoll-3 0.5 $00 -1 walk
+area m farsoutheast-knoll-4 1 $00 -1 walk
+# Wendel's quay, and the yard behind its front.
+area i farsoutheast-quay 0 $00 -1 walk face=$23
+area u farsoutheast-court 0 $58 - rock face=$23
+area v farsoutheast-yard -1 $00 - rock
+area 0 south-rock-0 0  $41  -  rock
+area 1 south-rock-1 1  $41  -  rock
+area 2 south-rock-2 2  $41  -  rock
+area 3 south-rock-3 3  $41  -  rock
+area c southeast-green-0 0 $00 - rock
+area b south-green-1 1 $00  -  rock
+area d south-green-2 2 $00  -  rock
+area e southeast-green-3 3 $00 - rock
+
+#         x 90        100       110       120       130       140       150       160
+#           |         |         |         |         |         |         |         |
+plan 87   ........................................33333eeee3321pppppp22111111~~~~~~~~~~~~~
+plan 88   ........................................333vvv333321ppppppp221ppppp~~~~~~~~~~~~~
+plan 89   ........................................33ppppppppppppppppppppppppp~~~~~~~~~~~~~
+plan 90   ........................................33ppppppppppppppppppppppppp~~~~~~~~~~~~~
+plan 91   ........................................22ppppppppppp00pppp00ppppp~~~~~~~~~~~~~~
+plan 92   ........................................22pppppppppp222pppp22ppppp~~~~~~~~~~~~~~
+plan 93   ........................................~~~~~~~~~~~~2d2pppp22ppppp~~~~~~~~~~~~~~
+plan 94   ........................................uuuuuuuuuuu~2220pp03300000~~~~~~~~~~~~~~
+plan 95   22bbbb2ddd221ppwwwwwwwwwwwwwwwwwppwwpp~uuuuuuuuuuuu~2221pp13331111~~~~~~~~~~~~~~
+plan 96   22ppp13333332wwwwppppppppppppwwppppppp~uuuuuuuuuuuu~22ppppp3332ppp~~~~~~~~~~~~~~
+plan 97   pppppp333333wwwwwwwwwwwwwwpppwwppppppp~iiiiiiiiiiii~ppppppp333pppp~~~~~~~~~~~~~~
+plan 98   ppppppppppppppwwwwwwwwwwwwwwwppppppppp~iiiiiiiiiiii~pppppppppppppp~~~~~~~~~~~~~~
+plan 99   pppppppppppppppwwwwwwwwwwwwwpppppppppp~iiiiiiiiiiii~ppppppppppppp~~~~~~~~~~~~~~~
+plan 100  pppppppppwwpppppppppppppppwwwwwppppppp~iiiiiiiiiiii~p00pppppppppp~~~~~~~~~~~~~~~
+plan 101  wwpwwwppwwwwpwpwwwwwwwwwppwwwwwwpppppw~~~~~~~~~~~~~~122200ppppppp~~~~~~~~~~~~~~~
+plan 102  wwpwwwppwwwwpwpwwwwwwwwwppwwwwwwppwwww~~~~~~~~~~~~~~2dd211000pppp~~~~~~~~~~~~~~~
+plan 103  wwpwwwppwwwwpwpwwwwwwwwwppwwwwwwppwwww~~~~~~~~~~~~~~333322111pppp~~~~~~~~~~~~~~~
+plan 104  wppppppppwwwppppppwwwwwwppwwwwwwppwwwwwwwwwwppwwww1~3332xx221pppp~~~~~~~~~~~~~~~
+plan 105  wppppppppwwpppppppppppwwppwwwwwwppwwwwwwwwwwppwwww1~pppppxx22ppppp~~~~~~~~~~~~~~
+plan 106  pppppppppppppppppppppppwppwwpppppppppppppppppppppw1~~~~~ppx22ppppp~~~~~~~~~~~~~~
+plan 107  pppppppppppppppppppppppwppwwppppppppppjjjjjjjjjjjj11ppp~ppx211pppp~~~~~~~~~~~~~~
+plan 108  ~~~~~pppp00ppppppppppppwwppwwwwwppwwwwkkkkkkkkkkkk11xpp~ppx222pppp~~~~~~~~~~~~~~
+plan 109  11pp~p1bbb1pppppppppppppwppwwwwwppwwwwl1lllllllll111xxp~px122xxppp~~~~~~~~~~~~~~
+plan 110  11pp~p1bbb1100ppppppppppwppwwwwwppwwww1bb11m1bbbb1110xp~px222xxxpp~~~~~~~~~~~~~~
+plan 111  22pp~p33333222ppppppppppwppwwwwwppwwww22222v222222221xp~px222xxxpp~~~~~~~~~~~~~~
+plan 112  21pp~p33333332pppssspppppppwwwwwpppppp22222v222222221xp~pxxxxxxxpp~~~~~~~~~~~~~~
+plan 113  bppp~pppp3332pppss~~~~pppwwwwwwwppppppp2222sssss2222xxp~pppxxxxppp~~~~~~~~~~~~~~
+plan 114  bppp~pppppppppssss~~~~wwwwwwppppppppppp111~~~ssss111xxp~pppxxxppppp~~~~~~~~~~~~~
+plan 115  bppp~ppppppppssss~~~~~ssspppppppppppss~~~~~~~ssss111xxp~pxx00xxxppp~~~~~~~~~~~~~
+plan 116  bppp~~~~~~~~~~~~~~~~~~~sssspp00pppssss~~~~~~~ss0011xxpp~ppx111xxppp~~~~~~~~~~~~~
+plan 117  11ppppppppppssss~~~~~~~ssssss1b1ssssss~~~~~~0001111xppp~pxx222xxppp~~~~~~~~~~~~~
+plan 118  11100p00cccc000ss~~~~~~sssss01b10000ss~~~~~~1bbbbbb1ppp~pxx22xxpppp~~~~~~~~~~~~~
+plan 119  33311p12dddd221ss~~~~~~sssss23332111ss~~~~~~13333331ppp~pxx22xppppp~~~~~~~~~~~~~
+plan 120  33311p12222vvv1ss~~~~~~sssss23332sssss~~~~~~vvv33331ppp~ppxxxpppppp~~~~~~~~~~~~~
+plan 121  331ppppp222ppppss~~~~~~~sssssssssssss~~~~~~ppppp333pppp~pppppppppp~~~~~~~~~~~~~~
+plan 122  11ssspppppppppsss~~~~~~~~sssssssssss~~~~~~ppppppppppppp~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 123  ~~ssssssssssssss~~~~~~~~~~sssssss~~~~~~~~~0ppppppppppppppppppppppp~~~~~~~~~~~~~~
+plan 124  ~~~~~ssssssssss~~~~~~~~~~~~~~~~~~~~~~~~~~~00ppppppppppppppppppppppp~~~~~~~~~~~~~
+plan 125  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~0pppppp0000pppp0000ppppp~~~~~~~~~~~~~
+plan 126  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ppppp0bbbb0000bbbb000000~~~~~~~~~~~~
+plan 127  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ccccc12222ddd2222dddd221~~~~~~~~~~~~
+plan 128  ~~~~~~~~~~~~~~~~~~~~~~~~~~~0cc0~~~~~~~~~~~~~~01112333322222333322221~~~~~~~~~~~~
+plan 129  ~~~~~~~~~~~~~~~~~~~~~~~~~~0ccc0~~~~~~~~~~~~~~~0112333322222333322221~~~~~~~~~~~~
+plan 130  ~~~~~~~~~~~~~~~~~~~~~~~~~~~000~~~~~~~~~~~~~~~~~~~~~11111111~~011~~~~~~~~~~~~~~~~
+plan 131  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 132  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+# The river's bends, the moat's corners and the shores.
+wedge 94 108 ne p
+wedge 94 116 sw p
+wedge 128 103 sw w
+wedge 141 93 ne p
+wedge 145 106 ne p
+wedge 145 122 sw p
+wedge 108 113 nw s
+wedge 111 113 ne p
+wedge 107 115 nw s
+wedge 112 116 ne s
+wedge 106 117 sw s
+wedge 113 121 ne s
+wedge 114 122 ne s
+wedge 115 123 ne s
+wedge 106 123 nw s
+wedge 91 123 ne s
+wedge 94 124 ne s
+wedge 105 124 nw s
+wedge 123 123 nw s
+wedge 126 122 nw s
+wedge 127 121 nw s
+wedge 132 121 se p
+wedge 128 115 nw s
+wedge 134 114 ne s
+wedge 134 116 se s
+wedge 156 91 nw p
+wedge 155 99 nw p
+wedge 155 104 sw p
+wedge 156 113 sw p
+wedge 156 121 nw p
+wedge 156 123 sw p
+wedge 157 125 sw p
+# The ridges at the northern border and the first crags.
+wedge 142 87 se p
+wedge 141 88 se p
+wedge 131 92 se p
+wedge 156 87 se p
+wedge 149 88 sw p
+wedge 151 88 se p
+wedge 143 91 nw p
+wedge 144 91 ne p
+wedge 142 92 nw p
+wedge 145 94 ne p
+wedge 145 95 se p
+wedge 142 96 sw p
+wedge 143 96 se p
+wedge 149 91 nw p
+wedge 150 91 ne p
+wedge 148 94 nw p
+wedge 148 95 sw p
+wedge 155 94 ne p
+wedge 155 95 se p
+wedge 152 96 se p
+wedge 149 97 sw p
+wedge 151 97 se p
+# The broken crags of the east.
+wedge 143 100 nw p
+wedge 144 100 ne p
+wedge 142 101 nw p
+wedge 147 101 ne p
+wedge 150 102 ne p
+wedge 142 104 sw p
+wedge 145 104 se p
+wedge 148 104 sw x
+wedge 150 104 se p
+wedge 150 105 ne p
+wedge 151 107 ne p
+wedge 151 108 se x
+wedge 148 109 nw x
+wedge 150 109 se x
+wedge 150 110 ne x
+wedge 148 111 sw x
+wedge 150 111 se x
+wedge 149 115 nw x
+wedge 150 115 ne x
+wedge 151 116 ne x
+wedge 151 117 se x
+wedge 149 119 sw x
+wedge 150 119 se p
+wedge 140 104 ne ~
+wedge 140 105 se ~
+wedge 140 106 ne ~
+wedge 141 107 ne p
+wedge 141 108 se x
+# The headland over the beach.
+wedge 129 109 nw k
+wedge 128 110 nw w
+wedge 128 112 sw p
+wedge 132 113 se s
+wedge 129 114 sw p
+wedge 131 114 se ~
+wedge 141 109 ne x
+wedge 142 110 ne x
+wedge 142 112 se x
+wedge 138 113 sw s
+wedge 141 113 se x
+wedge 139 115 sw s
+wedge 141 115 se x
+wedge 137 116 nw s
+wedge 140 116 se x
+wedge 140 117 ne x
+wedge 134 117 nw ~
+wedge 141 118 ne p
+wedge 141 120 se p
+wedge 138 121 sw p
+wedge 140 121 se p
+# The hill on the middle headland.
+wedge 119 116 nw p
+wedge 120 116 ne p
+wedge 121 117 ne s
+wedge 118 118 nw s
+wedge 125 118 ne s
+wedge 125 119 se s
+wedge 118 120 sw s
+wedge 122 120 se s
+# The hills of the west.
+wedge 90 96 sw p
+wedge 91 96 se p
+wedge 95 96 sw p
+wedge 102 96 se p
+wedge 96 97 sw p
+wedge 101 97 se p
+wedge 99 108 nw p
+wedge 100 108 ne p
+wedge 96 109 nw p
+wedge 103 110 ne p
+wedge 96 112 sw p
+wedge 103 112 se p
+wedge 99 113 sw p
+wedge 102 113 se p
+wedge 91 109 ne p
+wedge 91 112 se p
+wedge 91 117 ne p
+wedge 94 118 ne p
+wedge 94 120 se p
+wedge 92 121 se p
+wedge 91 122 se s
+wedge 96 118 nw p
+wedge 104 118 ne s
+wedge 96 120 sw p
+wedge 98 121 sw p
+wedge 104 120 se s
+# The southern range and its cliff.
+wedge 132 124 sw ~
+wedge 133 125 sw ~
+wedge 140 125 nw p
+wedge 143 125 ne p
+wedge 148 125 nw p
+wedge 151 125 ne p
+wedge 134 127 sw ~
+wedge 157 126 ne ~
+wedge 157 127 se ~
+wedge 157 129 se ~
+wedge 139 129 sw 1
+wedge 135 128 sw ~
+wedge 136 129 sw ~
+wedge 141 130 sw ~
+wedge 148 130 se ~
+wedge 151 130 sw ~
+wedge 117 128 nw ~
+wedge 120 128 ne ~
+wedge 116 129 sw ~
+wedge 120 129 se ~
+wedge 117 130 sw ~
+wedge 119 130 se ~
+wedge 153 130 se ~
+# The corners of the wood's banks.
+wedge 105 95 nw p
+wedge 121 95 ne p
+
+castle 129 140 99 i 134-135 gate=open towers=3 bell=1
+drawbridge 134 135 101 103 i p
+coping 132 133 100
+coping 136 137 100
+climb stairs 133 110 m s depth=2    # 2 tiles
+bridge 143 106 106 p p 107
+footbridge 134 134 115 s jetty
+cave 98 112
+hut 101 103 121 p 102
+hut 133 135 89 p 134
+hut 134 136 121 p 135
+
+decided 102 122 the hut's door is its front
+decided 134 90 the hut's door is its front
+decided 135 122 the hut's door is its front
+decided 98 113 the cave is entered by touching its mouth
+decided 133 113 the stairs run out as far as they fall, a longer step than a flat one
+
+# FFA's own plants, where FFA draws them.
+tree 105 95  106 95  107 95  108 95  109 95  110 95  111 95  112 95  113 95  114 95  115 95  116 95  117 95  118 95  119 95  120 95
+tree 121 95  124 95  125 95  119 96  120 96  105 97  106 97  107 97  108 97  109 97  110 97  111 97  112 97  113 97  114 97  115 97
+tree 119 97  120 97  105 98  106 98  107 98  108 98  109 98  110 98  111 98  112 98  113 98  114 98  115 98  116 98  117 98  105 99
+tree 106 99  107 99  108 99  109 99  110 99  111 99  112 99  113 99  114 99  115 99  116 99  117 99  99 100  100 100  116 100  117 100
+tree 118 100  119 100  120 100  90 101  91 101  93 101  94 101  95 101  98 101  99 101  100 101  101 101  103 101  105 101  106 101  107 101
+tree 108 101  109 101  110 101  111 101  112 101  113 101  116 101  117 101  118 101  119 101  120 101  121 101  127 101  90 102  91 102  93 102
+tree 94 102  95 102  98 102  99 102  100 102  101 102  103 102  105 102  106 102  107 102  108 102  109 102  110 102  111 102  112 102  113 102
+tree 116 102  117 102  118 102  119 102  120 102  121 102  124 102  125 102  126 102  127 102  90 103  91 103  93 103  94 103  95 103  98 103
+tree 99 103  100 103  101 103  103 103  105 103  106 103  107 103  108 103  109 103  110 103  111 103  112 103  113 103  116 103  117 103  118 103
+tree 119 103  120 103  121 103  124 103  125 103  126 103  127 103  90 104  99 104  100 104  101 104  108 104  109 104  110 104  111 104  112 104
+tree 113 104  116 104  117 104  118 104  119 104  120 104  121 104  124 104  125 104  126 104  127 104  128 104  129 104  130 104  131 104  132 104
+tree 133 104  136 104  137 104  138 104  139 104  90 105  99 105  100 105  112 105  113 105  116 105  117 105  118 105  119 105  120 105  121 105
+tree 124 105  125 105  126 105  127 105  128 105  129 105  130 105  131 105  132 105  133 105  136 105  137 105  138 105  139 105  102 106  104 106
+tree 106 106  108 106  113 106  139 106  113 107  139 107  102 108  104 108  106 108  108 108  113 108  114 108  117 108  118 108  119 108  120 108
+tree 121 108  124 108  125 108  126 108  127 108  128 108  129 108  130 108  139 108  114 109  117 109  118 109  119 109  120 109  121 109  124 109
+tree 125 109  126 109  127 109  128 109  130 109  131 109  135 109  136 109  137 109  138 109  106 110  107 110  109 110  110 110  114 110  117 110
+tree 118 110  119 110  120 110  121 110  124 110  125 110  126 110  127 110  106 111  107 111  109 111  110 111  114 111  117 111  118 111  119 111
+tree 120 111  121 111  124 111  125 111  126 111  127 111  119 112  120 112  121 112  119 113  120 113  121 113  113 114  114 114  115 115  116 115
+fellable 103 96  104 96  105 96  106 96  102 97  103 97  104 97  104 98  118 98  116 106  117 106  116 107  117 107  117 112  118 112  115 113
+fellable 116 113  117 113  118 113  112 114  115 114  116 114  117 114
+bush 132 89  132 90  133 90  136 91  137 91
+boulder 148 88  147 89  142 90  145 90  147 90  152 90  146 91  154 92  153 97  144 98  147 98  148 98  146 99  145 100  152 100  153 105
+boulder 151 106  152 106  146 107  153 107  155 107  147 108  154 108  147 112  142 113  146 113  152 113  143 114  143 115  147 115  155 115  144 116
+boulder 154 116  153 120  142 121  142 122  137 123  143 123  155 123  135 124  144 124  146 124  153 124
+post 93 109  105 115
+
+# Old firs in the heart of the wood, and young ones where a path runs behind them.
+grown 108 95 1.35  113 95 1.3  106 98 1.4  110 98 1.45  114 98 1.35  108 99 1.5  112 99 1.4  116 99 1.3
+grown 107 103 1.4  110 103 1.5  113 103 1.35  111 104 1.3  116 103 1.4  118 104 1.5  121 105 1.3  119 103 1.3
+grown 125 104 1.4  127 105 1.3  130 105 1.3  118 111 1.5  120 110 1.35  121 112 1.3  125 110 1.4  126 111 1.3
+grown 99 103 1.4  100 104 1.3  91 103 1.3  94 103 1.3  104 106 1.2  108 108 1.25  137 105 1.25
+grown 106 97 0.7  109 97 0.75  113 97 0.65  117 95 0.75  107 101 0.7  112 101 0.65  109 101 0.75  118 100 0.7
+grown 120 100 0.65  124 102 0.7  126 102 0.75  118 108 0.7  121 108 0.65  124 108 0.75  102 106 0.7  106 108 0.75
+grown 106 110 0.8  101 101 0.7  95 101 0.7  93 102 0.75  131 104 0.75  137 104 0.7  129 108 0.7  135 109 0.75
+
+# Invented: firs, shrubs and stones on the hills' green shelves, palms toward the sand, and flowers in the glades.
+tree 97 95  99 95  93 95  98 109   99 119  136 87  138 87  143 93  143 102  135 110  138 110
+tree 145 127  152 127  137 127  129 110  141 126
+bush 97 110  97 109  100 119  130 110  136 110  144 102  95 95  90 113  90 115  98 95  144 127  153 127  136 127  150 126  137 87
+palm 120 117  120 118  118 129  119 128
+stone 142.6 94.5 0.6  149.5 95.6 0.7  150.6 96.4 0.45  154.4 95.5 0.4  143.5 103.6 0.7  145.4 103.5 0.4  149.6 106.4 0.6  149.5 110.4 0.7  150.5 118.5 0.5
+stone 129.6 112.4 0.6  131.4 111.6 0.5  139.5 112.5 0.7  137.4 112.4 0.4  136.5 119.6 0.6  139.4 120.4 0.7  120.4 119.6 0.6  123.5 119.5 0.4  97.4 112.3 0.5  100.5 112.5 0.7
+stone 90.6 119.6 0.7  92.5 120.4 0.4  100.6 97.4 0.6  97.6 96.4 0.5  141.5 128.6 0.8  142.6 129.3 0.5  151.4 128.6 0.7  146.5 128.5 0.5  155.4 128.6 0.6  131.4 88.6 0.7
+stone 110.5 121.6 0.6  111.2 122.2 0.4  129.6 119.5 0.6  104.6 127.4 0.6  124.4 128.5 0.5  159.4 97.5 0.7  160.3 98.2 0.45  158.6 110.5 0.6  161.5 121.5 0.7  137.4 130.6 0.6  158.8 128.4 0.6
+ivy 143 104 2.8 0.6
+ivy 136 112 1.9 0
+flowers 104 107  105 107  107 107  105 106  103 107  117 96  118 97  124 99  125 99  125 100  124 100  122 98  112 112  113 112  97 99  98 98  104 117  132 107  131 107
+flowers 139 91  140 91  153 100  152 99  153 114  154 115

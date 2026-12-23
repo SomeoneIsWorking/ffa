@@ -41,6 +41,7 @@ area g southeast-garden -1 $24 -1 walk growth=rank
 area m southeast-marsh -1 $24 -1 walk growth=sedge
 area e southeast-scree -1 $49 -1 walk growth=scree
 area ~ river    -1.25  $17  -  water
+area i farsoutheast-court 0 $58 - rock face=$23
 area b southeast-yard -1 $00 - rock
 area v south-trough -1 $00  -  rock
 area 0 south-rock-0 0  $41  -  rock
@@ -86,7 +87,7 @@ plan 90  33eeeepppppppppppppppppp~mmmmmmmmmmmmmm3
 plan 91  2eeepppppppppppppppppppp~~~~~~~~~~~~~~~2
 plan 92  aeeppppppppppppppppppppppppppppppppppp~2
 plan 93  a1ppppppp11ppppppppppppppppppppppppppp~~
-plan 94  11cccc0001aa1ppppppppppppppppppppppppp~0
+plan 94  11cccc0001aa1ppppppppppppppppppppppppp~i
 
 # The river's bends and the banks.
 wedge 122 63 sw p

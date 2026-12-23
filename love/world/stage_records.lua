@@ -180,6 +180,42 @@ function Parser.footbridge(stage, row, where)
     stage.footbridges[#stage.footbridges + 1] = bridge
 end
 
+-- A drawbridge let down from a castle's gate: its cells x0..x1, z0..z1 lie over the moat, and it slopes evenly from the
+-- quay north of it to the bank south of it, a low step for each row.
+function Parser.drawbridge(stage, row, where)
+    local bridge = { kind = "drawbridge", x0 = tonumber(row[2]), x1 = tonumber(row[3]), z0 = tonumber(row[4]), z1 = tonumber(row[5]) + 1,
+        north = assert(stage.areas[row[6]], where), south = assert(stage.areas[row[7]], where) }
+    bridge.x = bridge.x0
+    function bridge:height(z)
+        return self.north.level + (self.south.level - self.north.level) * (z - self.z0) / (self.z1 - self.z0)
+    end
+    assert(bridge.north.row == bridge.south.row, where .. ": the drawbridge's banks have another picture row")
+    for x = bridge.x0, bridge.x1 do
+        assert(stage:area_at(x, bridge.z0 - 1) == bridge.north and stage:area_at(x, bridge.z1) == bridge.south, where .. ": the drawbridge ends on other ground")
+        for z = bridge.z0, bridge.z1 - 1 do assert(stage:area_at(x, z).kind == "water", where .. ": the drawbridge crosses no water") end
+    end
+    stage.moats[#stage.moats + 1] = bridge
+end
+
+-- Coping stones along the southern edge of a quay: x0 x1 z.
+function Parser.coping(stage, row, where)
+    local coping = { kind = "coping", x = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]) }
+    coping.y = assert(stage:area_at(coping.x, coping.z), where .. ": the coping is off the plan").level
+    stage.moats[#stage.moats + 1] = coping
+end
+
+-- Trees much older or younger than the wood round them: x z size, on a tree already planted.
+function Parser.grown(stage, row, where)
+    assert(#row % 3 == 1, where .. ": grown trees are x z size")
+    for index = 2, #row, 3 do
+        local x, z, grown = tonumber(row[index]), tonumber(row[index + 1]), nil
+        for _, plant in ipairs(stage.plants) do
+            if plant.x == x and plant.z == z and plant.kind == "tree" then grown = plant end
+        end
+        assert(grown, where .. ": no tree stands at " .. x .. "," .. z).size = tonumber(row[index + 2])
+    end
+end
+
 -- A cave mouth in the south face of (x, z), or of `width=N` cells from x on, or with a `skull` over it. FFA enters it by touching its picture.
 function Parser.cave(stage, row, where)
     local cave = { x = tonumber(row[2]), z = tonumber(row[3]), skull = row[4] == "skull", width = 1 }
@@ -269,7 +305,8 @@ function Parser.castle(stage, row, where)
     castle.door1 = tonumber(door1) or castle.door0
     for index = 7, #row do
         local name, value = row[index]:match("^(%l+)=(%S+)$")
-        assert(name == "gate" and (value == "open" or value == "shut") or name == "style" and value == "palace" or (name == "towers" or name == "wall" or name == "depth") and tonumber(value),
+        assert(name == "gate" and (value == "open" or value == "shut") or name == "style" and value == "palace"
+            or (name == "towers" or name == "wall" or name == "depth" or name == "bell") and tonumber(value),
             where .. ": malformed castle option " .. row[index])
         castle[name] = tonumber(value) or value
     end
@@ -392,7 +429,9 @@ local function plants(kind)
             assert(area.top == 0x00 or area.top == 0x25 or area.top == 0x05 or area.kind == "walk", where .. ": plant stands on " .. area.name)
             -- `row` is the plant's own picture row; an invented plant off the walked ground has none.
             stage.plants[#stage.plants + 1] = { kind = kind, x = x, z = z, y = area.level,
-                row = area.row and z - area.row }
+                row = area.row and z - area.row,
+                -- In a wild wood they do not stand in rows.
+                stray = area.growth == "bracken" and 0.44 or nil }
         end
     end
 end
