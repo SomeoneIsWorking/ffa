@@ -178,6 +178,11 @@ where the counts contradict each other, which the climbing bridge already settle
    And the jars (tall narrow vases): FFA's are wide squat pots, pale, stepped up to a broad open mouth, the belly rounding
    in to a small foot (not a cylinder), a dotted band on its front.
 
+### Map $01, place by place (2026-12-23)
+
+- Halls, porch and temple: `01-star-hall`, `01-*-gallery`, `01-cathedral-porch`, `01-temple-front`.
+- Mountain ledges: `01-two-caves`, `01-three-doors`, `01-stair-ledges`, `01-ravine-path`, `01-snow-ledge`, `01-sand-bowl`.
+
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 
 - Enemies started on the river bank with their bodies over the water. Fixed: on a stage a random spawn

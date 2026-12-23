@@ -1,0 +1,104 @@
+# The ledge of three doors: map $01, room (7, 1), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# Three round doors of oak in the rock, all locked with keys, and a stair: each leads into the mines of map $0D.
+#
+# How FFA's picture was read
+# - $4d is a door with a keyhole; $2b and $6b are the stair, two tiles down.
+# What was decided
+# - Doors, not caves: they stand in frames of dressed stone. The stair ends on a landing below, which the player never reaches.
+stage three-doors map=01 rooms=7,1:7,1 origin=59,-3 colours=hillside apart=1
+
+colour castle  $0c $55 $54 $58
+colour cloud   $5c
+colour lawn    $00
+colour path    $49
+colour rock    $33 $41
+
+#    letter name          level picture row ground
+area g three-doors-ledge      0      $49  0   walk
+area o three-doors-landing    -2     $49  -2  walk
+area 1 three-doors-rock9      9      $41  -   rock growth=scree
+area 2 three-doors-rock7h5    7.5    $00  -   rock growth=bracken
+area 3 three-doors-rock5      5      $00  -   rock growth=bracken
+area 4 three-doors-rock3      3      $41  -   rock growth=scree
+area 5 three-doors-rock7      7      $41  -   rock growth=scree
+area 6 three-doors-rockm2     -2     $41  -   rock growth=scree
+area 7 three-doors-rockm3     -3     $00  -   rock growth=bracken
+area 8 three-doors-rockm3h5   -3.5   $00  -   rock growth=bracken
+area 9 three-doors-rockm1     -1     $41  -   rock growth=scree
+
+plan -3  11111111111111111111111111111121
+plan -2  21111111111111111111111111111222
+plan -1  22111111111111111111111111111222
+plan 0   22221111111111122111111111112232
+plan 1   22221111112111122111111111122332
+plan 2   33222112222212222212112211222333
+plan 3   33322222222222222222112222222343
+plan 4   33332222222222233222222222223443
+plan 5   44332222333222333222222322233444
+plan 6   44433233333333333333223333333444
+plan 7   44443333333333344333333333334454
+plan 8   44443333444333444333333433344555
+plan 9   55444344444444444444434444444555
+plan 10  55554444444444444444444444455555
+plan 11  555554433344444gg444444335555555
+plan 12  555555533344gggggggg443335555555
+plan 13  555555533344gggggggg443335555555
+plan 14  555555566666669oo966643635666555
+plan 15  555555666666779oo966666665777665
+plan 16  65555667777788888777766666777765
+plan 17  76666677777888888778777766888776
+plan 18  76666788888888888888877777888886
+plan 19  87766788888888888888888877888887
+plan 20  87777888888888888888888888888888
+plan 21  88887888888888888888888888888888
+plan 22  88888888888888888888888888888888
+plan 23  88888888888888888888888888888888
+plan 24  88888888888888888888888888888888
+plan 25  88888888888888888888888888888888
+plan 26  88888888888888888888888888888888
+plan 27  88888888888888888888888888888888
+plan 28  88888888888888888888888888888888
+
+wedge 88 -3 se 2  90 -3 sw 2  60 -2 sw 2  87 -1 se 2  86 0 se 2  88 0 se 3  63 1 sw 2
+wedge 68 1 se 2  73 1 se 2  76 1 sw 2  90 1 sw 3  61 2 sw 3  64 2 sw 2  65 2 se 2
+wedge 71 2 sw 2  77 2 sw 2  83 2 sw 2  84 2 se 2  62 3 sw 3  79 3 sw 2  80 3 se 2
+wedge 87 3 se 3  88 3 se 4  73 4 se 3  61 5 sw 4  63 5 sw 3  66 5 se 3  70 5 sw 3
+wedge 72 5 se 3  81 5 se 3  83 5 sw 3  85 5 se 3  62 6 sw 4  64 6 sw 3  79 6 sw 3
+wedge 80 6 se 3  87 6 se 4  73 7 se 4  63 8 sw 4  70 8 sw 4  72 8 se 4  76 8 sw 4
+wedge 81 8 se 4  83 8 sw 4  85 8 se 4  88 8 nw 4  60 9 ne 4  64 9 sw 4  80 9 sw 4
+wedge 62 10 ne 4  86 10 nw 4  63 11 ne 4  66 11 nw 4  68 11 ne 4  73 11 se g  76 11 sw g
+wedge 70 12 se g  79 12 sw g  81 12 nw 4  70 13 ne g  79 13 nw g  65 14 se 6  80 14 sw 6
+wedge 81 14 se 6  64 15 se 6  70 15 se 7  84 15 sw 6  88 15 sw 7  63 16 se 6  65 16 se 7
+wedge 70 16 se 8  89 16 sw 7  64 17 se 7  69 17 se 8  76 17 sw 8  77 17 se 8  79 17 sw 8
+wedge 83 17 sw 7  88 17 sw 8  80 18 sw 8  62 19 sw 7  63 19 se 7  83 19 sw 8  90 19 sw 8
+wedge 60 20 sw 8  63 21 sw 8
+
+vault 71 11
+vault 74 10
+vault 78 11
+climb stairs 74 13 g o
+steps 74 74 13 drop=2 runs=0.8
+decided 71 11 the door is entered by touching it
+decided 74 10 the door is entered by touching it
+decided 78 11 the door is entered by touching it
+stone 72.5 11.4 0.71  76.5 15.5 0.55  76.7 9.4 0.43  70.7 14.5 0.36  73.6 15.4 0.83  76.3 16.6 0.76  75.4 9.5 0.81  77.4 10.6 0.56  80.6 13.5 0.83  69.3 14.4 0.37
+stone 79.5 15.4 0.69  69.6 10.6 0.56  79.7 14.5 0.62  72.5 14.4 0.52
+tree 59 -2  59 -1  59 0  59 1  59 2  59 3  59 19  59 21  59 22  59 23  59 24  60 -1  60 0  60 19  60 24
+tree 60 25  60 26  61 1  61 22  61 24  61 25  61 26  61 28  62 0  62 2  62 5  62 20  62 22  62 23  62 24
+tree 62 26  62 27  63 2  63 6  63 7  63 20  63 24  63 25  63 26  63 27  63 28  64 18  64 19  64 22  64 26
+tree 64 27  64 28  65 3  65 4  65 6  65 7  65 8  65 17  65 19  65 20  65 21  65 23  65 24  65 25  65 26
+tree 65 27  66 2  66 3  66 4  66 6  66 8  66 16  66 18  66 19  66 20  66 21  66 22  66 23  66 26  66 27
+tree 66 28  67 2  67 3  67 4  67 6  67 7  67 16  67 21  67 22  67 23  67 27  68 12  68 17  68 21  68 23
+tree 68 26  68 27  69 4  69 5  69 7  69 18  69 24  69 26  70 2  70 4  70 6  70 17  70 20  70 21  70 24
+tree 70 27  71 3  71 5  71 6  71 7  71 15  71 16  71 20  71 23  71 25  71 26  71 28  72 3  72 6  72 7
+tree 72 15  72 16  72 20  72 21  72 23  72 25  72 26  72 27  73 2  73 18  73 20  73 22  73 26  73 27  74 0
+tree 74 2  74 3  74 4  74 6  74 17  74 19  74 21  74 22  74 24  74 26  74 27  74 28  75 0  75 6  75 17
+tree 75 22  75 28  76 3  76 7  76 16  76 18  76 22  76 23  76 25  76 26  76 27  76 28  77 6  77 16  77 18
+tree 77 23  77 24  77 25  77 26  78 3  78 4  78 5  78 7  78 19  78 21  78 22  78 23  78 24  78 25  78 26
+tree 78 28  79 25  79 27  79 28  80 4  80 7  80 8  80 20  80 21  80 22  80 23  80 25  80 27  80 28  81 4
+tree 81 7  81 17  81 23  81 27  82 3  82 7  82 12  82 18  82 21  83 6  83 7  83 12  83 18  83 20  83 21
+tree 83 25  84 3  84 7  84 18  84 19  84 20  84 21  84 25  84 26  84 28  85 2  85 7  85 18  85 19  85 20
+tree 85 23  85 25  85 28  86 2  86 4  86 5  86 6  86 15  86 17  86 19  86 20  86 21  86 25  86 26  86 27
+tree 86 28  87 1  87 2  87 5  87 16  87 20  87 22  87 24  87 26  87 27  87 28  88 -2  88 -1  88 16  88 19
+tree 88 20  88 25  89 -2  89 -1  89 0  89 1  89 18  89 22  89 23  89 24  89 25  89 27  90 -2  90 -1  90 3
+tree 90 4  90 21  90 22  90 23  90 27  90 28

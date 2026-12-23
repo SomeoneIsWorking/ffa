@@ -1,0 +1,117 @@
+# The ledges joined by stairs: map $01, rooms (7, 6..7), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# Two caves one over the other on a face of rock, three ledges and two stairs between them. The lower cave leads to $09(4,0). No script or trigger of the game leads here.
+#
+# How FFA's picture was read
+# - The upper stair is two tiles, the lower one four: the ledges lie at 0, 4 and 6.
+# - $05 is the bare sand of the high desert.
+# What was decided
+# - Below the lowest ledge the rock goes on down in terraces to a wood.
+stage stair-ledges map=01 rooms=7,6:7,7 origin=59,38 colours=hillside apart=1
+
+colour castle  $0c $55 $54 $6c $58
+colour cloud   $5c
+colour lawn    $00
+colour path    $49
+colour rock    $33 $41
+
+#    letter name          level picture row ground
+area U stair-ledges-upper     6      $05  5   walk
+area M stair-ledges-middle    4      $05  3   walk
+area L stair-ledges-lower     0      $05  0   walk
+area 1 stair-ledges-rock13    13     $41  -   rock growth=scree
+area 2 stair-ledges-rock11h5  11.5   $41  -   rock growth=scree
+area 3 stair-ledges-rock9     9      $41  -   rock growth=scree
+area 4 stair-ledges-rock7     7      $41  -   rock growth=scree
+area 5 stair-ledges-rock11    11     $00  -   rock growth=bracken
+area 6 stair-ledges-rockm1    -1     $41  -   rock growth=scree
+area 7 stair-ledges-rockm2h5  -2.5   $00  -   rock growth=bracken
+area 8 stair-ledges-rockm3h5  -3.5   $00  -   rock growth=bracken
+area 9 stair-ledges-rock5     5      $00  -   rock growth=bracken
+area A stair-ledges-rock3     3      $41  -   rock growth=scree
+area B stair-ledges-rock15    15     $41  -   rock growth=scree
+area C stair-ledges-rock13h5  13.5   $41  -   rock growth=scree
+area D stair-ledges-rock2h5   2.5    $41  -   rock growth=scree
+area E stair-ledges-rock1h5   1.5    $41  -   rock growth=scree
+area F stair-ledges-rock4     4      $41  -   rock growth=scree
+
+plan 38  1111111111111111BBB1111111111111
+plan 39  1111111111111111BBB1111111111111
+plan 40  1111111111111111BBB1111111111111
+plan 41  2111111111111111BBB1111111111111
+plan 42  2211111111111111BBB1111111111121
+plan 43  2222111111111111BBB1111111111222
+plan 44  2222111111211111BBB1111111111222
+plan 45  3322211222221221CBB1111111112232
+plan 46  3332222222222222CCB1111111122332
+plan 47  3333222222222222CCC2112211222333
+plan 48  4433222233322232CCC2112222222343
+plan 49  44433233333333333333222222223443
+plan 50  44443333333333333333222322233444
+plan 51  44443333444333433333223333333444
+plan 52  55444344444444433333333333334454
+plan 53  55554444444444433333333433344555
+plan 54  55555443334444433333334444444555
+plan 55  555555333444MMM33333444444455555
+plan 56  555555333444MMM9UUU9944333555555
+plan 57  555555333444AMMMMMMM444333555555
+plan 58  55555333444DDADFFFFFF44433355555
+plan 59  444444999AAEEELAAAAAAAA999444444
+plan 60  4444444999AALLLLLLLLAA9994444444
+plan 61  4444444999AALLLLLLLLAA9994444444
+plan 62  4444449666667LLLLL666AA699667444
+plan 63  44444466677777666667766664777764
+plan 64  64444677777787777677766766777774
+plan 65  76666677777888777778777777888776
+plan 66  76666788888888888788877777888887
+plan 67  87777788888888888888888877888887
+plan 68  87777888888888888888888888888888
+plan 69  88887888888888888888888888888888
+plan 70  88888888888888888888888888888888
+plan 71  88888888888888888888888888888888
+plan 72  88888888888888888888888888888888
+plan 73  88888888888888888888888888888888
+plan 74  88888888888888888888888888888888
+plan 75  88888888888888888888888888888888
+plan 76  88888888888888888888888888888888
+
+wedge 60 41 sw 2  61 42 sw 2  88 42 se 2  63 44 sw 2  68 44 se 2  87 44 se 2  61 45 sw 3
+wedge 64 45 sw 2  65 45 se 2  71 45 sw 2  76 45 sw C  86 45 se 2  88 45 se 3  62 46 sw 3
+wedge 77 46 sw C  85 46 se 2  90 46 sw 3  83 47 sw 2  84 47 se 2  61 48 sw 4  63 48 sw 3
+wedge 66 48 se 3  70 48 sw 3  72 48 se 3  74 48 sw 3  80 48 se 2  87 48 se 3  62 49 sw 4
+wedge 90 49 sw 4  85 50 se 3  63 51 sw 4  70 51 sw 4  72 51 se 4  79 51 sw 3  87 51 se 4
+wedge 64 52 sw 4  86 52 se 4  89 52 nw 4  62 53 ne 4  81 53 se 4  83 53 sw 4  85 53 se 4
+wedge 63 54 ne 4  66 54 nw 4  70 55 se M  86 55 nw 4  70 56 ne M  74 56 sw M  78 56 se M
+wedge 82 56 nw 4  64 57 se 3  67 57 se 4  71 57 ne M  79 57 nw M  85 57 sw 3  71 59 sw L
+wedge 72 59 se L  74 59 sw L  65 60 ne 9  68 60 ne A  70 60 ne L  79 60 sw L  81 60 nw A
+wedge 65 61 se 9  79 61 nw L  81 61 sw A  84 61 sw 9  65 62 se 6  71 62 ne L  77 62 nw L
+wedge 80 62 sw 6  83 62 sw 6  86 62 se 7  88 62 sw 7  64 63 se 6  67 63 se 7  72 63 ne L
+wedge 73 63 nw L  74 63 ne L  75 63 nw L  77 63 se 7  84 63 sw 6  89 63 sw 7  60 64 sw 6
+wedge 70 64 se 8  72 64 sw 8  76 64 sw 7  81 64 se 7  83 64 sw 7  84 64 se 7  64 65 se 7
+wedge 69 65 se 8  73 65 sw 8  77 65 se 8  79 65 sw 8  88 65 sw 8  90 65 sw 7  63 66 se 7
+wedge 76 66 sw 8  64 67 se 8  83 67 sw 8  84 67 se 8  90 67 sw 8  60 68 sw 8
+
+cave 76 55
+cave 76 59
+climb stairs 76 56 U M
+steps 76 76 56 drop=2 runs=0.8
+climb stairs 73 57 M L depth=1
+decided 76 50 the cave is entered by touching its mouth
+decided 76 59 the cave is entered by touching its mouth
+stone 74.3 54.4 0.49  76.7 59.6 0.43  80.6 56.4 0.66  69.3 56.3 0.79  79.4 54.4 0.84  74.7 53.4 0.83  69.5 59.6 0.45  71.7 54.6 0.83  70.7 58.4 0.53  77.3 54.4 0.38
+stone 79.4 55.5 0.35  78.6 59.4 0.5  70.7 59.5 0.51  72.5 53.6 0.38  74.7 58.3 0.72  80.7 60.3 0.74  75.4 53.5 0.35  79.3 56.4 0.83
+tree 59 54  59 55  59 56  59 58  59 66  59 68  59 71  59 74  60 52  60 56  60 57  60 69  60 70  60 71  60 73
+tree 60 76  61 54  61 70  61 71  61 73  61 75  62 55  62 57  62 58  62 67  62 68  62 69  62 72  62 74  62 75
+tree 63 56  63 57  63 58  63 67  63 69  63 70  63 72  63 74  64 66  64 71  64 73  64 74  64 76  65 59  65 65
+tree 65 66  65 67  65 69  65 70  65 71  65 73  65 74  66 59  66 60  66 61  66 64  66 65  66 66  66 68  66 72
+tree 66 74  66 75  66 76  67 61  67 64  67 65  67 66  67 67  67 69  67 71  67 74  67 75  68 63  68 66  68 67
+tree 68 68  68 69  68 70  68 73  68 75  68 76  69 64  69 69  69 71  69 76  70 66  70 69  70 71  70 72  70 74
+tree 71 63  71 65  71 67  71 69  71 71  71 72  71 76  72 65  72 66  72 67  72 72  72 73  72 75  73 64  73 66
+tree 73 67  73 68  73 70  73 72  73 73  73 74  73 76  74 64  74 65  74 68  74 69  74 70  74 71  74 75  74 76
+tree 75 64  75 65  75 66  75 73  75 76  76 67  76 68  76 69  76 71  76 73  76 74  76 75  77 66  77 69  77 70
+tree 77 73  77 75  77 76  78 64  78 70  78 71  78 72  78 76  79 63  79 71  79 73  79 74  79 75  80 65  80 68
+tree 80 70  80 71  80 72  80 73  80 74  80 76  81 66  81 67  81 68  81 69  81 71  81 75  81 76  82 59  82 61
+tree 82 64  82 70  82 72  83 59  83 65  83 70  83 71  83 72  83 73  83 75  83 76  84 59  84 62  84 69  84 70
+tree 84 71  85 63  85 64  85 71  85 72  85 73  85 76  86 57  86 64  86 67  86 68  86 69  86 72  86 73  87 55
+tree 87 56  87 58  87 68  87 69  87 71  87 73  87 74  87 75  88 53  88 55  88 57  88 63  88 66  88 67  88 68
+tree 88 71  88 72  88 73  89 53  89 54  89 55  89 65  89 66  89 68  89 71  89 74  90 54  90 56  90 58  90 66
+tree 90 68  90 69  90 70  90 71  90 72  90 76

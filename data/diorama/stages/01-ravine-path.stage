@@ -1,0 +1,93 @@
+# The path over the ravine: map $01, rooms (3..4, 1), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# A path of loose stone from a door in the rock ($0C(4,6)) to a cave ($0B(4,6)), over a rib of rock with black depths on either side.
+#
+# How FFA's picture was read
+# - $0c is the dark: the ravine passes under the path at x 38-42.
+# - $5f is the lip of the path over a drop; $2d a round door, $4c a cave.
+# What was decided
+# - The ravine is eight deep and dark at its bottom. The path crosses it on a rib that is all that is left of the ground.
+stage ravine-path map=01 rooms=3,1:4,1 origin=19,-3 colours=hillside apart=1
+
+colour castle  $0c $55 $54 $6c $58
+colour cloud   $5c
+colour lawn    $00
+colour path    $49
+colour rock    $33 $41
+
+#    letter name          level picture row ground
+area g ravine-path-path       0      $49  0   walk
+area a ravine-path-depth      -9     $41  -   rock
+area 1 ravine-path-rock7h5    7.5    $00  -   rock growth=bracken
+area 2 ravine-path-rock5      5      $41  -   rock growth=scree
+area 3 ravine-path-rock3      3      $41  -   rock growth=scree
+area 4 ravine-path-rock7      7      $41  -   rock growth=scree
+area 5 ravine-path-rockm1h5   -1.5   $41  -   rock growth=scree
+area 6 ravine-path-rockm3     -3     $41  -   rock growth=scree
+area 7 ravine-path-rockm5     -5     $41  -   rock growth=scree
+area 8 ravine-path-rockm6     -6     $41  -   rock growth=scree
+area 9 ravine-path-rock9      9      $41  -   rock growth=scree
+area A ravine-path-rock1      1      $41  -   rock growth=scree
+
+plan -3  199999999999999999999999999999999999999999
+plan -2  119199199999999999999999999999999999999999
+plan -1  111111119999999999999999999999999999999919
+plan 0   111111119999919999999999999999999911119911
+plan 1   221111111999911999999999999999999911111111
+plan 2   222212221199111999999999999999999111111111
+plan 3   222222221111111999199999911199999111111122
+plan 4   332222222111121111122aaaa11111991122221222
+plan 5   333323332211222111122aaaa11111111122222222
+plan 6   333333332221222111222aaaa12111111222222233
+plan 7   44333333322223211123aaaa222221111233332333
+plan 8   44443333332233332223aaaa222222222233333333
+plan 9   44444422333233332233aaaa323222222333333333
+plan 10  4444442223333gg22233aaaa333332222322443344
+plan 11  444444422233ggA333aggggg333333333324444444
+plan 12  444444422233ggA333ggggggg33333333224444444
+plan 13  4444444222355ggggggaaaaggggggg332654444444
+plan 14  54446442225565ggggaaaa65ggggg5555664444444
+plan 15  654665552266655556aaaa66555555566665544444
+plan 16  6656666555666655666aaaa6666556666766654654
+plan 17  6666766655667666667aaaa6666656667776666665
+plan 18  7667776666777766677aaaa7666666677776766665
+plan 19  77777776667777677778aaaa777667777777766766
+plan 20  77777777677777777778aaaa777777777887777776
+plan 21  8778877777788777778aaaa8777777778887777776
+plan 22  8778888777888877888aaaa8787778888888877877
+plan 23  8888888877888888888aaaa8888878888888887887
+plan 24  8888888878888888888aaaa8888888888888888887
+plan 25  8888888888888888888aaaa8888888888888888888
+
+wedge 21 -2 sw 1  23 -2 sw 1  24 -2 se 1  60 -1 sw 1  33 0 sw 1  57 0 sw 1  58 0 se 1
+wedge 21 1 sw 2  28 1 sw 1  31 1 se 1  52 1 se 1  23 2 sw 2  30 2 se 1  27 3 sw 2
+wedge 34 3 sw 1  36 3 se 1  47 3 sw 1  51 3 se 1  58 3 se 2  21 4 sw 3  28 4 sw 2
+wedge 31 4 se 2  49 4 sw 1  50 4 se 1  23 5 sw 3  29 5 sw 2  37 5 se 2  52 5 se 2
+wedge 27 6 sw 3  30 6 sw 2  39 6 se a  44 6 se 2  46 6 sw 2  58 6 se 3  20 7 ne 3
+wedge 28 7 sw 3  33 7 sw 3  36 7 se 2  43 7 nw a  48 7 sw 2  51 7 se 2  57 7 sw 3
+wedge 22 8 ne 3  29 8 sw 3  37 8 se 3  52 8 se 3  26 9 ne 3  30 9 sw 3  44 9 sw 3
+wedge 46 9 sw 3  27 10 ne 3  31 10 se g  34 10 nw g  36 10 se 3  48 10 sw 3  51 10 se 3
+wedge 53 10 nw 3  56 10 ne 3  59 10 nw 3  25 11 ne 2  28 11 ne 3  30 11 se g  33 11 nw g
+wedge 37 11 se g  43 11 sw g  54 11 nw 2  30 12 ne g  33 12 sw g  36 12 se g  44 12 sw g
+wedge 52 12 nw 3  29 13 se 5  31 13 ne g  38 13 nw g  41 13 ne g  49 13 nw g  53 13 sw 6
+wedge 20 14 sw 5  30 14 se 6  32 14 ne g  37 14 nw g  42 14 ne g  48 14 nw g  20 15 sw 6
+wedge 24 15 sw 6  27 15 sw 5  32 15 sw 6  35 15 se 6  41 15 sw a  43 15 sw 6  49 15 se 6
+wedge 54 15 sw 6  56 15 sw 5  21 16 sw 6  26 16 sw 6  34 16 se 6  37 16 ne a  46 16 sw 6
+wedge 51 16 se 7  56 16 sw 6  57 16 se 6  60 16 sw 5  22 17 se 7  24 17 sw 7  27 17 sw 6
+wedge 28 17 se 6  30 17 se 7  32 17 sw 7  36 17 se 7  47 17 sw 6  20 18 sw 7  21 18 se 7
+wedge 25 18 sw 7  35 18 se 7  42 18 sw a  49 18 se 7  54 18 sw 7  60 18 sw 6  26 19 sw 7
+wedge 28 19 se 7  38 19 ne a  46 19 sw 7  47 19 se 7  57 19 se 7  59 19 sw 7  27 20 sw 7
+wedge 37 20 se 8  38 20 se a  51 20 se 8  24 21 sw 8  29 21 se 8  32 21 sw 8  36 21 se 8
+wedge 42 21 nw a  50 21 se 8  54 21 sw 8  60 21 sw 7  20 22 sw 8  26 22 sw 8  33 22 sw 8
+wedge 34 22 se 8  43 22 sw 8  45 22 sw 8  56 22 sw 8  59 22 sw 8  28 23 se 8  47 23 sw 8
+wedge 57 23 sw 8  27 24 sw 8
+
+vault 33 9
+cave 47 12
+decided 33 9 the door is entered by touching it
+decided 47 12 the cave is entered by touching its mouth
+stone 35.5 11.5 0.64  39.7 14.5 0.59  39.6 15.6 0.61  32.5 16.7 0.71  34.6 12.3 0.76  50.4 12.6 0.4  30.3 8.4 0.39  31.7 9.5 0.45  33.7 8.5 0.62  35.3 16.6 0.42
+stone 43.7 16.5 0.64  35.5 8.5 0.78  40.5 13.4 0.65  48.5 12.4 0.53  29.6 12.5 0.66  42.4 9.4 0.49
+tree 19 -3  19 -2  19 0  20 -1  20 0  21 0  22 -1  22 0  23 0  23 1  25 -2  25 0  26 -1  26 0  26 1
+tree 27 1  28 2  29 4  30 4  30 5  31 2  32 1  33 1  33 4  35 4  35 6  36 5  37 3  45 3  48 4
+tree 49 7  50 5  50 7  51 5  51 6  52 2  52 4  53 0  53 1  53 3  55 1  55 3  56 2  56 3  57 1
+tree 57 2  58 1  58 2  59 0
