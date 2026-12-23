@@ -50,15 +50,18 @@ local TRANSITIONS = {}
 -- `end` and `else` are Lua keywords, so those two decoded names reach this table by a bracketed key.
 TRANSITIONS["end"] = function(runner, frame)
     -- scriptOpCodeEND (bank00 $3297) pops the script stack when one is left. A sLOOP frame holds a
-    -- repeat count, and $32E3 decrements it before deciding: at zero the loop is over, otherwise the
-    -- saved body pointer is restored and the body runs again.
-    if frame.loop then
-        frame.loop.remaining = frame.loop.remaining - 1
-        if frame.loop.remaining > 0 then
-            frame.instruction = frame.loop.body
-            return nil
+    -- repeat count, and $32E3 decrements it before deciding: at zero the loop is over and the script
+    -- reads on after this sEND ($32EF), otherwise the saved body pointer is restored and the body runs again.
+    local loop = frame.loops and table.remove(frame.loops)
+    if loop then
+        loop.remaining = loop.remaining - 1
+        if loop.remaining > 0 then
+            frame.loops[#frame.loops + 1] = loop
+            frame.instruction = loop.body
+        else
+            frame.instruction = frame.instruction + 1
         end
-        frame.loop = nil
+        return nil
     end
     runner.frames[#runner.frames] = nil
     if #runner.frames == 0 then runner.state = Runner.COMPLETED end
@@ -117,8 +120,9 @@ end
 function TRANSITIONS.loop(_, frame, instruction)
     -- scriptOpCodeLoop pushes (count, body pointer) and falls straight into the body. `body` is the
     -- instruction index the byte stream lands on after the two operand bytes.
-    frame.loop = { body = frame.instruction + 1, remaining = instruction.operand }
-    frame.instruction = frame.loop.body
+    frame.loops = frame.loops or {}
+    frame.loops[#frame.loops + 1] = { body = frame.instruction + 1, remaining = instruction.operand }
+    frame.instruction = frame.instruction + 1
     return nil
 end
 
