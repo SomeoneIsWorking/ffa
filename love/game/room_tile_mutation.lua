@@ -36,6 +36,28 @@ local function kit_shut(world, word, metatile, cell_x, cell_z)
     return not Mutation.open_land(word) and not KitTiles.passage(kit.tiles, metatile)
 end
 
+-- A door's two cells after it opened or closed: each is shut or not by the metatile now drawn on it.
+function Mutation.set_doorway(metatile_attributes, world, room, cells, metatiles)
+    for index, cell in ipairs(cells) do
+        local cell_x, cell_z = room.x * ROOM_WIDTH + cell % ROOM_WIDTH, room.z * ROOM_HEIGHT + math.floor(cell / ROOM_WIDTH)
+        local shut = kit_shut(world, metatile_attributes[metatiles[index] + 1], metatiles[index], cell_x, cell_z)
+        if shut ~= nil then world:set_cell_closed(cell_x, cell_z, shut) end
+    end
+end
+
+-- FFA opens the door a room is entered through (loadRoomMetaTilesTemplated 00:256F), whatever its own byte says. The rooms
+-- join here, so the far side of an open doorway opens with it. `cells` are this room's, `far` the next one's.
+function Mutation.open_far_side(world, room, cells, next_room, far)
+    if not world:has_room(world.map, next_room) then return end
+    for index, cell in ipairs(cells) do
+        local x, z = room.x * ROOM_WIDTH + cell % ROOM_WIDTH, room.z * ROOM_HEIGHT + math.floor(cell / ROOM_WIDTH)
+        if not world.closed[x .. "," .. z] and world:kit_at(x, z) then
+            world:set_cell_closed(next_room.x * ROOM_WIDTH + far[index] % ROOM_WIDTH,
+                next_room.z * ROOM_HEIGHT + math.floor(far[index] / ROOM_WIDTH), false)
+        end
+    end
+end
+
 -- loadMap drawing a room on entry: `tiles` replace the room's art and its cells close where FFA's gates stand.
 function Mutation.install_room(art_runtime, metatile_attributes, world, room, tiles)
     local installed = art_runtime:install_room(room.x, room.z, tiles)

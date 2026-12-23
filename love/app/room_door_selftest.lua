@@ -58,7 +58,26 @@ local function save_and_load(app)
     assert(restored.ok, restored.error)
 end
 
+-- Pressed against, a closed castle door opens and lets the player through both rooms' halves of the doorway
+-- (docs/issues/0194): out of Willy's cell 04(4,1), whose north door is the way out, and back in.
+local function walk_through(filesystem, rom)
+    local app = Activation.new_session(filesystem, rom)
+    assert(RoomLoad.place(app, { map = 0x04, room_x = 4, room_y = 1, tile_x = 9, tile_y = 6 }).ok)
+    local function hold(key, room_z)
+        app.input:keypressed(key)
+        for _ = 1, 400 do
+            if app.room_session.location.room.z == room_z then break end
+            app:update(App.FIXED_STEP_SECONDS)
+        end
+        app.input:keyreleased(key)
+        assert(app.room_session.location.room.z == room_z, "holding " .. key .. " leads through the door it opens")
+    end
+    hold("up", 0)
+    hold("down", 1)
+end
+
 function Selftest.run(filesystem, rom)
+    walk_through(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     local placed = RoomLoad.place(app, { map = INN.map, room_x = INN.x, room_y = INN.z, tile_x = 9, tile_y = 12 })
     assert(placed.ok, placed.error)

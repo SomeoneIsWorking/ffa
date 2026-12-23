@@ -188,11 +188,19 @@ function RoomSession:install_room(room, entered)
     local doors = self:record(room) and self:record(room).doors
     self.doors = doors and { bytes = doors.bytes, stories = doors.stories,
         states = Door.initial_states(doors.bytes, entered) } or nil
+    for bit = 0, self.doors and 3 or -1 do self:open_far_side(room, bit) end
     return { ok = true }
 end
 
+-- The doorway of the next room that this room's door `bit` (0 east, 1 west, 2 north, 3 south) leads into.
+function RoomSession:open_far_side(room, bit)
+    local step = ({ [0] = { 1, 0 }, { -1, 0 }, { 0, -1 }, { 0, 1 } })[bit]
+    TileMutation.open_far_side(self.world, room, MapCollision.door_cells(bit),
+        { x = room.x + step[1], z = room.z + step[2] }, MapCollision.door_cells(bit + 1 - bit % 2 * 2))
+end
+
 -- openDoor 00:235B and closeDoor 00:22FE's wDoorStates and picture half: open draws picture 0, close
--- the door byte's own picture. The authored world keeps owning whether the doorway is walked.
+-- the door byte's own picture; the doorway's ground opens and closes with it.
 function RoomSession:set_door(direction, open)
     local bit = Door.bit_number(direction)
     if not bit then return failure("door operation names no single direction") end
@@ -209,6 +217,8 @@ function RoomSession:set_door(direction, open)
         local changed = art:set_tile(room.x, room.z, cell % 10, math.floor(cell / 10), metatile)
         if not changed.ok then return changed end
     end
+    TileMutation.set_doorway(collision.metatile_attributes, self.world, room, cells, { pair[2], pair[1] })
+    self:open_far_side(room, bit)
     return { ok = true, changed = true, states = self.doors.states }
 end
 
