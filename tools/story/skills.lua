@@ -13,7 +13,8 @@ end
 local PAGES = { [NativeMenu.ITEMS] = "item_definitions", [NativeMenu.MAGIC] = "spell_definitions",
     [NativeMenu.EQUIPMENT] = "equipment_definitions" }
 
--- The menu page and row that hold something by its name in the ROM; `kind` "item" tells the Bronze Key from bronze armour.
+-- The menu page and row that hold something by its name in the ROM; `kind` "item" tells the Bronze Key from bronze armour,
+-- and a number is the thing's own, where gear shares a name.
 local function find(player, name, kind)
     local menu = player.app.player_menu
     local page, cursor = menu.page, menu.cursor
@@ -21,7 +22,7 @@ local function find(player, name, kind)
         menu.page = candidate
         for row, entry in ipairs(menu:entries()) do
             local definition = player.app.inventory[definitions][entry.id]
-            if definition and definition.name:match("^%s*(.-)%s*$") == name and (not kind or candidate == NativeMenu.ITEMS) then
+            if definition and definition.name:match("^%s*(.-)%s*$") == name and (not kind or kind == entry.id or candidate == NativeMenu.ITEMS and kind == "item") then
                 menu.page, menu.cursor = page, cursor
                 return candidate, row, entry
             end
@@ -32,11 +33,11 @@ end
 
 function Skills:has(name, kind) return find(self, name, kind) ~= nil end
 
--- Chooses an item, a spell or gear in the menu, by the buttons.
-function Skills:equip(name)
+-- Chooses an item, a spell or gear in the menu, by the buttons; `id` is the gear's own number, where names are shared.
+function Skills:equip(name, id)
     if self:busy() then self:settle() end
     local menu = self.app.player_menu
-    local page, row = find(self, name)
+    local page, row = find(self, name, id)
     if not page then self:fail("no %s in the pack", name) end
     if self.chosen == name then return end
     for _ = 1, 60 do if menu:is_open() then break end press(self, "m") end
@@ -54,14 +55,14 @@ function Skills:dress()
     local inventory = self.app.inventory
     for _, kind in ipairs({ "armor", "helm", "shield" }) do
         local worn = inventory.equipment_definitions[inventory["equipped_" .. kind .. "_id"]]
-        local best, power = nil, worn and worn.power or 0
-        for slot, id in ipairs(inventory.equipment_slots) do
+        local best, own, power = nil, nil, worn and worn.power or 0
+        for _, id in ipairs(inventory.equipment_slots) do
             local definition = inventory.equipment_definitions[id]
             if definition and definition.category_flags == (worn and worn.category_flags) and definition.power > power then
-                best, power = definition.name:gsub("%s+$", ""), definition.power
+                best, own, power = definition.name:match("^%s*(.-)%s*$"), id, definition.power
             end
         end
-        if best then self:equip(best) end
+        if best then self:equip(best, own) end
     end
 end
 
@@ -158,6 +159,15 @@ function Skills:clear_tile(x, z, tile_x, tile_y, button, weapon)
     self:fail("tile (%d,%d) of (%d,%d) does not give way", tile_x, tile_y, x, z)
 end
 
+-- Cuts a way through trees or plants, tile after tile of the map; FFA's darker trees leave a stump, which is no way.
+function Skills:cut_way(weapon, tiles)
+    for _, at in ipairs(tiles) do
+        local x, z = math.floor(at[1] / 10), math.floor(at[2] / 8)
+        -- One blow may have cut the next tile as well.
+        if not self:is_open(x, z, at[1] % 10, at[2] % 8) then self:clear_tile(x, z, at[1] % 10, at[2] % 8, "z", weapon) end
+    end
+end
+
 local ROCK = 2
 
 -- With the way to `target` in this room blocked, takes the Mattock to the rock in reach that lies nearest to it; false with none.
@@ -215,7 +225,7 @@ function Skills:afford(price)
     end
 end
 
--- Buys from the salesman here, `wanted` as { name, count } pairs. What he offers first is taken: yes is the answer to everything.
+-- Buys from the salesman here, `wanted` as { name, count, price }, the price for things of one name. What he offers first is taken: yes is the answer to everything.
 function Skills:buy(...)
     local window = self.app.shop_window
     for _, want in ipairs({ ... }) do
@@ -229,7 +239,7 @@ function Skills:buy(...)
             if not window:is_open() then self:fail("no shop opens") end
             local row, entry
             for index, candidate in ipairs(window.stock) do
-                if candidate.name and candidate.name:gsub("%s+$", "") == want[1] then row, entry = index, candidate end
+                if candidate.name and candidate.name:gsub("%s+$", "") == want[1] and (not want[3] or candidate.price == want[3]) then row, entry = index, candidate end
             end
             if not row then self:fail("%s is not sold here", want[1]) end
             self:afford(entry.price)

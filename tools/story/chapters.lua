@@ -134,15 +134,36 @@ return {
         player:expect(4, 5, "the way to Wendel")
     end },
     { name = "Wendel", play = function(player)
+        -- Through the marsh's plants, and over the river by the post on its far bank.
+        player:go(0x00, 12, 10)
+        player:clear_tile(12, 10, 7, 6, "z", "Sickle")
+        player:go(0x00, 11, 10)
+        player:chain(11, 10, 6, 1, "left")
         player:go(0x0E, 1, 7)
         player:go(0x04, 6, 2)
         player:settle()
         player:expect(2, 0, "Cibba shows the hero what the pendant holds")
-        player:go(0x00, 13, 12)
-        player:settle()
+        player:travel(6, 3)
+        player:go_out(0x01, 1, 5)
+        -- The town's gate runs the airship's story and ends beside Cibba again.
+        player:go(0x0E, 1, 7)
+        player:take(1, 7, 5, 7)
         player:expect(2, 1, "Julius takes the girl")
+        player:travel(6, 3)
+        player:go_out(0x01, 1, 5)
     end },
     { name = "Silver with Watts", play = function(player)
+        player:go(0x0E, 0, 6)
+        player:leave(0, 6, 7, 4, { 0x02, 0, 1 })
+        player:buy({ "Iron", 1, 185 }, { "Iron", 1, 140 }, { "Iron", 1, 315 })
+        player:dress()
+        player:go_out(0x0E, 0, 6)
+        -- Through the fir wood to the west, and out of it north to the dwarfs' cave.
+        player:go(0x00, 11, 13)
+        player:cut_way("Battle", { { 117, 107 }, { 116, 107 } })
+        player:go(0x00, 10, 12)
+        player:cut_way("Battle", { { 103, 98 }, { 103, 97 }, { 105, 94 }, { 106, 94 }, { 106, 93 }, { 107, 93 }, { 107, 92 },
+            { 105, 91 }, { 104, 91 }, { 104, 90 }, { 104, 89 }, { 103, 89 } })
         player:go(0x0A, 0, 7)
         player:leave(0, 7, 7, 5, { 0x0B, 1, 7 })
         player:expect(0xA, 3, "Watts comes along")

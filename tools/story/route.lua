@@ -12,19 +12,41 @@ local STEPS = { { 1, 0 }, { -1, 0 }, { 0, -1 }, { 0, 1 } }
 
 local function name(map, x, z) return string.format("%02X(%d,%d)", map, x, z) end
 
--- Where a touch script takes the player: the last room it loads.
-local function destination(touch)
-    if touch.destination == nil then
-        touch.destination = false
+-- Where a touch script may take the player: every room it loads, for which of them it is can hang on the story.
+local function destinations(touch)
+    if touch.destinations == nil then
+        touch.destinations = {}
+        local known = {}
         for _, program in pairs(touch.story and touch.story.programs or {}) do
             for _, instruction in ipairs(program.instructions) do
                 if instruction.op == "load_room" or instruction.room_x and instruction.map then
-                    touch.destination = { map = instruction.map, x = instruction.room_x, z = instruction.room_y }
+                    local to = { map = instruction.map, x = instruction.room_x, z = instruction.room_y }
+                    to.name = name(to.map, to.x, to.z)
+                    if not known[to.name] then known[to.name] = true touch.destinations[#touch.destinations + 1] = to end
                 end
             end
         end
     end
-    return touch.destination or nil
+    return touch.destinations
+end
+
+-- Steps on every floor plate of the room that changes one of its tiles: a stair may lie under one. False with none left.
+function Route:step_on_plates(map, x, z)
+    local stepped = false
+    self.plates = self.plates or {}
+    for _, touch in ipairs(self:record_of(map, x, z).touch_scripts or {}) do
+        local plate = name(map, x, z) .. touch.position
+        for _, program in pairs(not self.plates[plate] and #destinations(touch) == 0 and touch.story and touch.story.programs or {}) do
+            for _, instruction in ipairs(program.instructions) do
+                if instruction.op == "set_room_tile" and not self.plates[plate] then
+                    self.plates[plate], stepped = true, true
+                    self:say("steps on the plate (%d,%d)", touch.x, touch.y)
+                    self:switch(x, z, touch.x, touch.y, instruction.x, instruction.y)
+                end
+            end
+        end
+    end
+    return stepped
 end
 
 function Route:record_of(map, x, z)
@@ -61,6 +83,19 @@ function Route:flood()
     return rooms, touches
 end
 
+-- Whether open land walked before leads from this room: to a neighbour, or to the tile of a touch. Land not walked yet is
+-- supposed to be all one.
+function Route:land_leads(room, map, x, z, to)
+    local known
+    for _, land in ipairs(self.lands or {}) do
+        if land.map == map and land.rooms[x .. "," .. z] then
+            known = true
+            if room and land.rooms[to] or not room and land.touches[x .. "," .. z .. ":" .. to] then return true end
+        end
+    end
+    return not known
+end
+
 -- The ways out of a room, as far as is known: { to = {map, x, z}, cost, side or touch }.
 function Route:ways(map, x, z, here)
     local ways, record = {}, self:record_of(map, x, z)
@@ -72,7 +107,7 @@ function Route:ways(map, x, z, here)
         local open = not bytes and not here or bytes and self:passable_on(map, x, z, index, byte)
         local beyond = (open or bytes and WON[byte]) and self:record_of(map, nx, nz)
         local back = beyond and beyond.doors and beyond.doors.bytes[OTHER_SIDE[index]]
-        if open and beyond then
+        if open and beyond and (bytes or here or self:land_leads(true, map, x, z, nx .. "," .. nz)) then
             local cost = byte == KEY_DOOR and (self:has("Key") and 8 or 1000) or 1
             ways[#ways + 1] = { to = { map, nx, nz }, cost = cost, side = bytes and index }
         elseif beyond and (back == 0 or back == 1) then
@@ -80,9 +115,11 @@ function Route:ways(map, x, z, here)
         end
     end
     for _, touch in ipairs(record.touch_scripts or {}) do
-        local to = destination(touch)
-        if to and self:record_of(to.map, to.x, to.z) then
-            ways[#ways + 1] = { to = { to.map, to.x, to.z }, cost = 8, touch = touch, from = { map, x, z } }
+        for _, to in ipairs(destinations(touch)) do
+            if self:record_of(to.map, to.x, to.z) and (bytes or here or self:land_leads(false, map, x, z, touch.position)) then
+                ways[#ways + 1] = { to = { to.map, to.x, to.z }, cost = 8, touch = touch, from = { map, x, z },
+                    mark = "t" .. touch.position .. to.name }
+            end
         end
     end
     return ways
@@ -100,7 +137,10 @@ function Route:plan(map, x, z, struck)
     local cost, from, open = { [start] = 0 }, {}, { { here.map, here.room.x, here.room.z } }
     local target = name(map, x, z)
     local rooms, touches
-    if not self.app.room_session.doors then rooms, touches = self:flood() end
+    if not self.app.room_session.doors then 
+        rooms, touches = self:flood()
+        table.insert(self.lands, { map = here.map, rooms = rooms, touches = touches })
+    end
     while #open > 0 do
         local best = 1
         for index, node in ipairs(open) do if cost[name(unpack(node))] < cost[name(unpack(open[best]))] then best = index end end
@@ -110,7 +150,7 @@ function Route:plan(map, x, z, struck)
         local function consider(way)
             local to = name(unpack(way.to))
             local total = cost[at] + way.cost
-            if not struck[at .. (way.side or way.touch and "t" .. way.touch.position or to)] and (not cost[to] or total < cost[to]) then
+            if not struck[at .. (way.side or way.mark or to)] and (not cost[to] or total < cost[to]) then
                 cost[to], from[to] = total, { at = at, way = way }
                 open[#open + 1] = way.to
             end
@@ -166,6 +206,8 @@ end
 -- To a room of any map.
 function Route:go(map, x, z)
     local struck, cleared = {}, {}
+    self.lands, self.plates = {}, {}
+    local taken = {}
     for _ = 1, 120 do
         if self:busy() then self:settle() end
         if self:at(map, x, z) then return true end
@@ -180,11 +222,19 @@ function Route:go(map, x, z)
             struck = {}
         elseif way.touch then
             local room = way.from
+            local mark = at .. name(unpack(room)) .. way.touch.position
+            taken[mark] = (taken[mark] or 0) + 1
+            if taken[mark] > 3 then self:fail("walks in circles on the way to %s", name(map, x, z)) end
             local before = self:where()
-            if not self:take(room[2], room[3], way.touch.x, way.touch.y) then
-                struck[name(unpack(room)) .. "t" .. way.touch.position] = true
+            if not self:take(room[2], room[3], way.touch.x, way.touch.y)
+                and not (self:step_on_plates(unpack(room)) and self:take(room[2], room[3], way.touch.x, way.touch.y)) then
+                struck[name(unpack(room)) .. way.mark] = true
                 self:say("(%d,%d) of %s leads nowhere", way.touch.x, way.touch.y, name(unpack(room)))
-            else self:say("by the stairs of %s at (%d,%d)", name(unpack(room)), way.touch.x, way.touch.y) end
+            else
+                -- A door may lead elsewhere at another time of the story.
+                if not self:at(way.to[1], way.to[2], way.to[3]) then struck[name(unpack(room)) .. way.mark] = true end
+                self:say("by the stairs of %s at (%d,%d)", name(unpack(room)), way.touch.x, way.touch.y)
+            end
         elseif way.walk then self:enter(way.to[2], way.to[3])
         elseif way.won and not self:win_door(way.side) or not self:cross(self:side(way.side)) then
             struck[at .. way.side] = true

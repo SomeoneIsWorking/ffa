@@ -11,49 +11,96 @@ local painted, polygon, scaled, chance = StageModels.painted, StageModels.polygo
 
 local SAND, BRICK = 0x49, 0x55
 
--- The ammonite: a ribbed tube coiled flat, each turn a part of the size of the one round it. It lies half sunk and
--- leans back, so the coil faces the sky and the camera.
-local COIL = { radius = 0.5, turns = 2.5, steps = 20, shrink = 0.46, lean = math.rad(48), sunk = 0.8 }
--- Round the tube's upper side, in parts of a half turn.
-local TUBE = { -0.08, 0.2, 0.5, 0.8, 1.08 }
+-- The ammonite is FFA's own drawing with a body: its pixels are one domed skin, which share their corners so that no camera finds
+-- a crack, with a thick rim behind. In pixels: how far the dome stands out, how wide its shoulder is and how thick the rim is.
+local SIZE, PIXEL = 16, 1 / 16
+local DOME, SHOULDER, RIM = 3.2, 5, 1.6
+-- How tall a pixel is to look square from the camera, and how much what stands out is raised for the camera to see it in its place.
+local TALL, RISE = PIXEL * Projection.UPRIGHT, math.tan(math.rad(Projection.PITCH_DEGREES))
+-- How the light falls on the rim's top, west and east, and how much a slope of the dome changes it to the sky and to the east.
+local TOP, WEST, EAST, SKY, SIDE = 1, 0.9, 0.7, 0.05, 0.05
 
-function StageShore.shell(builder, plant, vertices)
-    local radius = COIL.radius * (0.92 + 0.14 * chance(plant.x, plant.z, 151))
-    local mirror = chance(plant.x, plant.z, 152) > 0.5 and -1 or 1
-    local turn, swing = -0.5 - 0.7 * chance(plant.x, plant.z, 153), 0.5 * (chance(plant.x, plant.z, 154) - 0.5)
-    local x, y, z = plant.x + 0.5, plant.y + radius * math.cos(COIL.lean) * COIL.sunk, plant.z + 0.55
-    local light = builder:light(x, plant.y + 0.7, plant.z + 0.95)
-    local cos, sin = math.cos(COIL.lean), math.sin(COIL.lean)
-    -- From the coil's own plane (across, up, out of it) to the world.
-    local function place(across, up, out)
-        local south = out * cos - up * sin
-        return { x + across * math.cos(swing) - south * math.sin(swing), y + up * cos + out * sin, z + south * math.cos(swing) + across * math.sin(swing) }
+-- FFA's picture parted from the sand round it: how far each pixel of the shell stands out, or nil.
+local function domed(picture)
+    local sand, queue = {}, {}
+    local function key(row, column) return (row - 1) * SIZE + column end
+    local function reach(row, column)
+        if row < 1 or row > SIZE or column < 1 or column > SIZE or sand[key(row, column)] or picture[key(row, column)] ~= 0 then return end
+        sand[key(row, column)] = true
+        queue[#queue + 1] = { row, column }
     end
-    local function at(step, part)
-        local size = radius * COIL.shrink ^ (step / COIL.steps)
-        local angle = turn + step * 2 * math.pi / COIL.steps
-        local rib = step % 2 == 0 and 1.07 or 0.93
-        local middle, half = size * (1 + COIL.shrink) / 2, size * (1 - COIL.shrink) / 2 * rib
-        local around = math.pi * part
-        local out = middle + math.cos(around) * half
-        return place(mirror * math.cos(angle) * out, math.sin(angle) * out, math.sin(around) * half * 1.25)
+    for at = 1, SIZE do reach(1, at) reach(SIZE, at) reach(at, 1) reach(at, SIZE) end
+    while #queue > 0 do
+        local at = table.remove(queue)
+        for _, step in ipairs({ { 0, 1 }, { 1, 0 }, { 0, -1 }, { -1, 0 } }) do reach(at[1] + step[1], at[2] + step[2]) end
     end
-    for step = 0, COIL.turns * COIL.steps - 1 do
-        for part = 1, #TUBE - 1 do
-            local number = (part == 1 or part == 4) and 2 or step % 2 == 0 and 1 or 0
-            painted(builder, PICTURES.shell, number, scaled(light, 1.12), { at(step, TUBE[part]), at(step, TUBE[part + 1]), at(step + 1, TUBE[part + 1]), at(step + 1, TUBE[part]) },
-                vertices)
+    local out = {}
+    for row = 1, SIZE do
+        for column = 1, SIZE do
+            if not sand[key(row, column)] then
+                local edge = SHOULDER
+                for down = -SHOULDER, SHOULDER do
+                    for along = -SHOULDER, SHOULDER do
+                        local y, x = row + down, column + along
+                        if y < 1 or y > SIZE or x < 1 or x > SIZE or sand[key(y, x)] then edge = math.min(edge, math.sqrt(down * down + along * along)) end
+                    end
+                end
+                local short = 1 - edge / SHOULDER
+                out[key(row, column)] = DOME * math.sqrt(1 - short * short)
+            end
         end
     end
-    -- Its mouth is dark, and sand has blown against its foot.
-    local mouth, drift = {}, {}
-    for index, part in ipairs(TUBE) do mouth[index] = at(0, part) end
-    painted(builder, PICTURES.rock_shade, 3, light, mouth, vertices)
-    for step = 0, 9 do
-        local angle = step * math.pi / 5
-        drift[step + 1] = { x + math.cos(angle) * radius * 1.12, plant.y + 0.035, z + 0.1 + math.sin(angle) * radius * 0.72 }
+    return out
+end
+
+-- One pixel, evenly lit: its own slope would speckle the drawing.
+local function pixel(builder, number, light, corners, vertices)
+    local u, v = StageModels.ink(builder, PICTURES.shell, number)
+    for _, index in ipairs({ 1, 2, 3, 1, 3, 4 }) do
+        local corner = corners[index]
+        builder:vertex(PICTURES.shell, corner[1], corner[2], corner[3], u, v, light, vertices)
     end
-    painted(builder, SAND, 1, light, drift, vertices)
+end
+
+local domes = setmetatable({}, { __mode = "k" })
+
+function StageShore.shell(builder, plant, vertices)
+    local picture = builder.metatiles[PICTURES.shell + 1]
+    local dome = domes[picture] or domed(picture)
+    domes[picture] = dome
+    local light = builder:light(plant.x + 0.5, plant.y + 0.7, plant.z + 0.95)
+    local function out(row, column)
+        return row >= 1 and row <= SIZE and column >= 1 and column <= SIZE and dome[(row - 1) * SIZE + column] or nil
+    end
+    -- The corner above and west of a pixel: midway between the pixels that meet there; `back` lies behind it, on the rim.
+    local function corner(row, column, back)
+        local sum, count = 0, 0
+        for down = -1, 0 do
+            for along = -1, 0 do
+                local stands = out(row + down, column + along)
+                if stands then sum, count = sum + stands, count + 1 end
+            end
+        end
+        local stands = back and 0 or sum / count
+        return { plant.x + (column - 1) * PIXEL, plant.y + (SIZE + 1 - row) * TALL + stands * PIXEL * RISE, plant.z + 0.82 + (stands - (back and RIM or 0)) * PIXEL }
+    end
+    for row = 1, SIZE do
+        for column = 1, SIZE do
+            local stands = out(row, column)
+            if stands then
+                local number = picture[(row - 1) * SIZE + column]
+                local down, along = (out(row + 1, column) or 0) - (out(row - 1, column) or 0), (out(row, column + 1) or 0) - (out(row, column - 1) or 0)
+                local a, b, c, d = corner(row + 1, column), corner(row + 1, column + 1), corner(row, column + 1), corner(row, column)
+                pixel(builder, number, scaled(light, 1 + math.max(-0.3, math.min(0.3, down * SKY + along * SIDE))), { a, b, c, d }, vertices)
+                local function rim(from, to, behind_from, behind_to, shade)
+                    pixel(builder, 2, scaled(light, shade), { from, to, behind_to, behind_from }, vertices)
+                end
+                if not out(row - 1, column) then rim(d, c, corner(row, column, true), corner(row, column + 1, true), TOP) end
+                if not out(row, column - 1) then rim(a, d, corner(row + 1, column, true), corner(row, column, true), WEST) end
+                if not out(row, column + 1) then rim(b, c, corner(row + 1, column + 1, true), corner(row, column + 1, true), EAST) end
+            end
+        end
+    end
 end
 
 -- FFA's boulder, a great cobble wearing its own picture as it is seen from the front.
