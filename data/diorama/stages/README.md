@@ -40,6 +40,12 @@ A town's pictures: `$00`-`$7f` are the overworld's, and `$80` + n is picture n o
 A room's walls: `walls plaster|log HEIGHT`, thick, their tops dark, low toward the camera; the room lies in the dark; the plan's rock cells are where they stand.
 A room's furniture: `thing KIND x z wide long [on=H]`, `on` where FFA lets the player stand on it, H high. FFA's: `brazier|bed|bedfoot|table|stool|bench|jar|crate|rug|carpet|shutter`.
 Invented: `window|shelf|arms` hang on the far wall and are placed on its cells, `wares x z` lie on a counter. `06-bogards-house.stage` and `04-inn.stage` are worked examples.
+What was built on the ground (`love/world/stage_works.lua`), as `KIND x0 x1 z name=value…`; `y=` lifts one off its ground, `high=` is its height:
+halls `column` (as deep as it is wide, its front at z; `engaged=1` keeps only its front cells), `entablature` (the beam on columns), `rail` (a balustrade), `cornice` (a raised
+floor's southern edge), `emblem` (FFA's star), `lattice|window|banner|pilaster|doorway` (on the wall whose cell is z), `stairwell`, `steps` (over `climb stairs` of the same cells, `drop=` `runs=`);
+strongholds `tower` (`roof=cone|bare`), `battlement` (`side=south|north|east|west`, the last two down to `z1=`), `gatehouse` (`gate=open|shut`, through a wall `high`), `hall` (tiled, `depth=` cells);
+mountains `peak` (`high=` `wide=`), `puff` (`size=` `over=`). `growth=marble|chequer|cloud|firn` are their grounds; `colour slate $39` colours roofs, cloth and glass.
+`seal MODEL $xx x z…` stands on walked ground as long as FFA draws $xx there, until a story changes it: `portcullis|rubble|unseen`.
 Letters belong to one file. Area names belong to the world: the same name in two sheets is the same ground and must be declared alike.
 
 ## Designing

@@ -1,0 +1,77 @@
+# The gallery of iron: map $01, rooms (0..1, 2), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# Its stars lead into maps $03 and $06.
+#
+# How FFA's picture was read
+# - A gallery open to the north between four fluted columns, a corner column at either end of its front; FFA cuts the shafts off at the edge of the screen.
+# - $25 is the floor, $58 paving round $59, a star let into it: stepping on a star carries the player to another map.
+# - $2f, the last row, is the moulded edge of the raised floor.
+# - Behind it: $0f and $1f, a riveted iron lattice, black behind.
+# What was decided
+# - The columns carry a beam; the roof is left away, so the hall is looked into. The floor is marble, octagons and lozenges.
+# - FFA fills the outer columns with shaft up to the top row; here a parapet joins two columns there.
+# - A hall inside the building: dark masonry round it.
+stage lattice-gallery map=01 rooms=0,2:1,2 origin=-10,6 colours=hillside apart=1
+
+colour marble  $0d $0e $1d $1e $3f $2f $65 $58 $73
+colour star    $59
+colour slate   $39
+colour castle  $0c $55 $54 $1f $0f
+colour cloud   $5c
+colour snow    $25
+
+#    letter name          level picture row ground
+area f lattice-gallery-floor  0      $65  0   walk growth=marble face=$55
+area p lattice-gallery-paving 0      $58  0   walk face=$55
+area n lattice-gallery-ledge  0      $65  -   rock growth=marble face=$55
+area e lattice-gallery-edge   0      $65  -   rock face=$55
+area w lattice-gallery-parapet 0.85   $65  -   rock face=$2f
+area K lattice-gallery-dark   -5     $0c  -   rock face=$0c
+area T lattice-gallery-wall-top 4.4    $0c  -   rock face=$55
+
+plan 6   TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 7   TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 8   TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 9   TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 10  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 11  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 12  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 13  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 14  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 15  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 16  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 17  TTTTTTTTTnnTTnnTTnnTTnnTTnnTTnnTTTTTTTTT
+plan 18  TTTTTTTTTnnffffffffffffffffffnnTTTTTTTTT
+plan 19  TTTTTTTTTwwfpppffffffffffpppfwwTTTTTTTTT
+plan 20  TTTTTTTTTwwfpppffffffffffpppfwwTTTTTTTTT
+plan 21  TTTTTTTTTnnfpppffffffffffpppfnnTTTTTTTTT
+plan 22  TTTTTTTTTnnffffffffffffffffffnnTTTTTTTTT
+plan 23  TTTTTTTTTeeeeeeeeeeeeeeeeeeeeeeTTTTTTTTT
+plan 24  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 25  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 26  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 27  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 28  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 29  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 30  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 31  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 32  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 33  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+
+
+emblem 3 3 20
+emblem 16 16 20
+column 3 4 18
+column 7 8 18
+column 11 12 18
+column 15 16 18
+column -1 0 18
+column -1 0 22
+column 19 20 18
+column 19 20 22
+cornice -1 20 23
+entablature -1 20 18
+lattice 1 2 17 y=0 high=4
+lattice 5 6 17 y=0 high=4
+lattice 9 10 17 y=0 high=4
+lattice 13 14 17 y=0 high=4
+lattice 17 18 17 y=0 high=4

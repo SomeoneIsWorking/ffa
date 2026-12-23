@@ -131,11 +131,12 @@ local function tiles(builder, light, point, columns, courses, seed, roof)
     end
 end
 
-local function pennant(builder, x, y, z)
+local function pennant(builder, x, y, z, roof)
+    roof = roof or ROOF
     local light = builder:light(x, y + 1, z + 0.3)
     plate(builder, INK, BLACK, light, x - 0.025, y - 0.1, x + 0.025, y + 0.95, z)
-    painted(builder, ROOF, BLACK, light, { { x, y + 0.42, z + 0.01, 0 }, { x + 0.78, y + 0.68, z + 0.01, 0.5 }, { x, y + 0.95, z + 0.01, 0 } })
-    painted(builder, ROOF, LIGHT, light, { { x + 0.03, y + 0.49, z + 0.02, 0 }, { x + 0.68, y + 0.68, z + 0.02, 0.5 }, { x + 0.03, y + 0.88, z + 0.02, 0 } })
+    painted(builder, roof, BLACK, light, { { x, y + 0.42, z + 0.01, 0 }, { x + 0.78, y + 0.68, z + 0.01, 0.5 }, { x, y + 0.95, z + 0.01, 0 } })
+    painted(builder, roof, LIGHT, light, { { x + 0.03, y + 0.49, z + 0.02, 0 }, { x + 0.68, y + 0.68, z + 0.02, 0.5 }, { x + 0.03, y + 0.88, z + 0.02, 0 } })
 end
 
 -- An arrow slit in a frame of pale stone.
@@ -200,12 +201,12 @@ local function tower(builder, castle, middle)
     local eave, rise = crown - MERLON.thick - 0.08, TOWER.roof * radius
     if castle.style == "palace" then
         StagePalace.dome(builder, sky, middle, ground + top + 0.1, z, eave)
-    else
+    elseif castle.style ~= "bare" then
         tiles(builder, sky, function(along, up)
             local out = eave * (1 - up) + 0.02
             return at(along * math.pi, out, top + 0.12 + rise * (up - 0.12 * math.sin(up * math.pi)))
-        end, 10, 6, middle)
-        pennant(builder, middle, ground + top + rise + 0.05, z)
+        end, 10, 6, middle, castle.roof)
+        pennant(builder, middle, ground + top + rise + 0.05, z, castle.roof)
     end
     for _, turn in ipairs({ 0.36, 0.62 }) do
         local x, front = middle - math.cos(turn * math.pi) * shaft, z + math.sin(turn * math.pi) * shaft
@@ -419,5 +420,9 @@ function StageCastle.castle(builder, castle)
     tower(builder, castle, castle.x0 + castle.towers / 2)
     tower(builder, castle, castle.x1 + 1 - castle.towers / 2)
 end
+
+-- The parts that love/render/stage_bastion.lua builds other strongholds of.
+StageCastle.PARTS = { bricks = bricks, battlements = battlements, cornice = cornice, tiles = tiles, tower = tower, gateway = gateway, slit = slit,
+    banner = banner, pennant = pennant }
 
 return StageCastle

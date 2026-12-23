@@ -68,7 +68,7 @@ end
 function Stage.compose(sources, lend)
     local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {},
         plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, sands = {}, footbridges = {}, caves = {}, vaults = {}, moats = {}, skulls = {}, vapours = {}, pools = {}, castles = {},
-        village = {}, things = {},
+        village = {}, things = {}, works = {},
         raised = {}, blocked = {}, decided = {}, drawn = {}, town = {}, walls = {},
         x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
     local by_name = {}
@@ -146,6 +146,8 @@ end
 -- diagonal tiles are not.
 function Stage:_walk()
     self.walk, self.plant_rows, self.plant_cells = {}, {}, {}
+    -- The ground cells that broad steps run out over: the walker goes on from their foot.
+    self.landings = {}
     for z = self.z0, self.z1 - 1 do
         for x = self.x0, self.x1 - 1 do
             local cell = self.cells[key(x, z)]
@@ -164,6 +166,7 @@ function Stage:_walk()
         if plant.row then self.plant_rows[key(plant.x, plant.row)] = plant end
     end
     for _, climb in ipairs(self.climbs) do
+        if climb.broad then self.landings[key(climb.x, climb.last_row + 1)] = climb.run end
         for row = climb.first_row, climb.last_row do
             local at = key(climb.x, row)
             assert(not self.walk[at], self.name .. ": a climb crosses walked ground at row " .. row)
@@ -293,7 +296,8 @@ function Stage:lift(position)
                 or climb.run * down / drop) }
     end
     local cell = key(column, math.floor(position.z + walked.area.row))
-    return { x = position.x, y = walked.level + (self.raised[cell] or 0), z = position.z + walked.area.row }
+    return { x = position.x, y = walked.level + (self.raised[cell] or 0),
+        z = position.z + walked.area.row + (self.landings[key(column, row)] or 0) * (row + 1 - position.z) }
 end
 
 return Stage

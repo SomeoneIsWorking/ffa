@@ -1,0 +1,83 @@
+# The high gallery: map $01, rooms (5..6, 1), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# One star leads into map $03, the other to the hall of three stars.
+#
+# How FFA's picture was read
+# - A gallery open to the north between four fluted columns, a corner column at either end of its front; FFA cuts the shafts off at the edge of the screen.
+# - $25 is the floor, $58 paving round $59, a star let into it: stepping on a star carries the player to another map.
+# - $2f, the last row, is the moulded edge of the raised floor.
+# - Behind it: a balustrade before empty grey.
+# What was decided
+# - The columns carry a beam; the roof is left away, so the hall is looked into. The floor is marble, octagons and lozenges.
+# - FFA fills the outer columns with shaft up to the top row; here a parapet joins two columns there.
+# - The grey is air: the gallery stands over a sea of cloud.
+stage high-gallery map=01 rooms=5,1:6,1 origin=40,-2 colours=hillside apart=1
+
+colour marble  $0d $0e $1d $1e $3f $2f $65 $58 $73
+colour star    $59
+colour slate   $39
+colour castle  $0c $55 $54 $1f $0f
+colour cloud   $5c
+colour snow    $25
+
+#    letter name          level picture row ground
+area f high-gallery-floor     0      $65  0   walk growth=marble face=$55
+area p high-gallery-paving    0      $58  0   walk face=$55
+area n high-gallery-ledge     0      $65  -   rock growth=marble face=$55
+area e high-gallery-edge      0      $65  -   rock face=$55
+area w high-gallery-parapet   0.85   $65  -   rock face=$2f
+area c high-gallery-cloud     -3.6   $5c  -   rock growth=cloud
+
+plan -2  cccccccccccccccccccccccccccccccccccccccc
+plan -1  cccccccccccccccccccccccccccccccccccccccc
+plan 0   cccccccccccccccccccccccccccccccccccccccc
+plan 1   cccccccccccccccccccccccccccccccccccccccc
+plan 2   cccccccccccccccccccccccccccccccccccccccc
+plan 3   cccccccccccccccccccccccccccccccccccccccc
+plan 4   cccccccccccccccccccccccccccccccccccccccc
+plan 5   cccccccccccccccccccccccccccccccccccccccc
+plan 6   cccccccccccccccccccccccccccccccccccccccc
+plan 7   cccccccccccccccccccccccccccccccccccccccc
+plan 8   cccccccccccccccccccccccccccccccccccccccc
+plan 9   cccccccccnnnnnnnnnnnnnnnnnnnnnnccccccccc
+plan 10  cccccccccnnffffffffffffffffffnnccccccccc
+plan 11  cccccccccwwfpppffffffffffpppfwwccccccccc
+plan 12  cccccccccwwfpppffffffffffpppfwwccccccccc
+plan 13  cccccccccnnfpppffffffffffpppfnnccccccccc
+plan 14  cccccccccnnffffffffffffffffffnnccccccccc
+plan 15  ccccccccceeeeeeeeeeeeeeeeeeeeeeccccccccc
+plan 16  cccccccccccccccccccccccccccccccccccccccc
+plan 17  cccccccccccccccccccccccccccccccccccccccc
+plan 18  cccccccccccccccccccccccccccccccccccccccc
+plan 19  cccccccccccccccccccccccccccccccccccccccc
+plan 20  cccccccccccccccccccccccccccccccccccccccc
+plan 21  cccccccccccccccccccccccccccccccccccccccc
+plan 22  cccccccccccccccccccccccccccccccccccccccc
+plan 23  cccccccccccccccccccccccccccccccccccccccc
+plan 24  cccccccccccccccccccccccccccccccccccccccc
+plan 25  cccccccccccccccccccccccccccccccccccccccc
+
+
+emblem 53 53 12
+emblem 66 66 12
+column 53 54 10
+column 57 58 10
+column 61 62 10
+column 65 66 10
+column 49 50 10
+column 49 50 14
+column 69 70 10
+column 69 70 14
+cornice 49 70 15
+entablature 49 70 10
+rail 51 52 9
+rail 55 56 9
+rail 59 60 9
+rail 63 64 9
+rail 67 68 9
+peak 44 44 6 high=7.4 wide=6.0
+peak 56 56 3 high=7.4 wide=6.6
+peak 66 66 5 high=7.4 wide=5.5
+peak 44 44 20 high=2.7 wide=5.0
+peak 53 53 21 high=3.4 wide=5.0
+peak 62 62 22 high=3.1 wide=5.0
+peak 74 74 22 high=3.0 wide=5.0

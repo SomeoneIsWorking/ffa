@@ -1,0 +1,111 @@
+# The hall of three ways: map $01, rooms (0, 0..1), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# Two floors, one over the other, on the top of a mountain. A guardian is met on the upper one; then a star opens there.
+#
+# How FFA's picture was read
+# - Four tiles of stairs join the floors, so the upper lies four over the lower.
+# - Behind both floors stands a balustrade ($3f) and, beyond the upper one, grey: air. $2f is the moulded edge of a floor.
+# - (8, 15) is a stair down through the edge; it leads into the castles of maps $02, $04 and $06.
+# - (8, 1) turns into a star ($59) once the guardian is beaten.
+# What was decided
+# - The wall under the upper floor's edge is the back wall of the lower hall; FFA's balustrades there guard two dark arches in it.
+# - The mountain path of rooms (7, 2..5) ends here, so clouds and peaks lie round it.
+stage star-hall map=01 rooms=0,0:0,1 origin=-11,-8 colours=hillside apart=1
+
+colour marble  $0d $0e $1d $1e $3f $2f $65 $58 $73
+colour star    $59
+colour slate   $39
+colour castle  $0c $55 $54 $1f $0f
+colour cloud   $5c
+colour bridge  $56 $57
+
+#    letter name          level picture row ground
+area F star-hall-upper        4      $65  4   walk growth=marble face=$55
+area f star-hall-lower        0      $65  1   walk growth=marble face=$55
+area n star-hall-ledge        4      $65  -   rock growth=marble face=$55
+area m star-hall-floor        0      $65  -   rock growth=marble face=$55
+area w star-hall-parapet      4.85   $65  -   rock face=$2f
+area v star-hall-low-parapet  0.85   $65  -   rock face=$2f
+area e star-hall-edge         0      $65  -   rock face=$55
+area r star-hall-crag         -1     $41  -   rock growth=scree
+area R star-hall-high-crag    2      $41  -   rock growth=scree
+area c star-hall-cloud        -3.6   $5c  -   rock growth=cloud
+
+plan -8  cccccccccccccccccccccccccccccccc
+plan -7  cccccccccccccccccccccccccccccccc
+plan -6  cccccccccccccccccccccccccccccccc
+plan -5  cccccccccccccccccccccccccccccccc
+plan -4  cccccccccccccccccccccccccccccccc
+plan -3  cccccccccccccccccccccccccccccccc
+plan -2  cccccccccccccccccccccccccccccccc
+plan -1  cccccccccccccccccccccccccccccccc
+plan 0   cccccccccccccccccccccccccccccccc
+plan 1   cccccccccccccccccccccccccccccccc
+plan 2   cccccccccccccccccccccccccccccccc
+plan 3   ccccccccccccccccccccccRRRRcccccc
+plan 4   ccccccccccnnnnnnnnnnnnRRRRcccccc
+plan 5   cccccRRRRRnnFFFFFFFFnnRRRRcccccc
+plan 6   cccccRRRRRwwFFFFFFFFwwRRRRcccccc
+plan 7   cccccRRRRRwwFFFFFFFFwwRRRRcccccc
+plan 8   ccrrrRRRRRwwFFFFFFFFwwRRRRcccccc
+plan 9   ccrrrRRRRRnnFFFFFFFFnnRRRRcccccc
+plan 10  ccrrrRRRRRnnFFFFFFFFnnRRRRcccccc
+plan 11  ccrrrRRRRRmmmmmmmmmmmmRRRRcccccc
+plan 12  ccrrrRRRRRvvffffffffvvRRRRcccccc
+plan 13  ccrrrRRRRRvvffffffffvvrrrrrrcccc
+plan 14  ccrrrRRRRRmmffffffffmmrrrrrrcccc
+plan 15  ccrrrrrrrrmmffffffffmmrrrrrrcccc
+plan 16  ccrrrrrrrreeeeeeeeefeerrrrrrcccc
+plan 17  ccrrrrrrrrrrrrrrrrrrrrrrrrrrcccc
+plan 18  cccccrrrrrrrrrrrrrrrrrrrrrrrcccc
+plan 19  cccccrrrrrrrrrrrrrrrrrrrrrrrcccc
+plan 20  cccccrrrrrrrrrrrrrrrrrrrcccccccc
+plan 21  ccccccccrrrrrrrrrrrrrrrrcccccccc
+plan 22  ccccccccrrrrrrrrrrrrrrrrcccccccc
+plan 23  cccccccccccccccccccccccccccccccc
+plan 24  cccccccccccccccccccccccccccccccc
+plan 25  cccccccccccccccccccccccccccccccc
+plan 26  cccccccccccccccccccccccccccccccc
+plan 27  cccccccccccccccccccccccccccccccc
+plan 28  cccccccccccccccccccccccccccccccc
+
+wedge 11 3 nw c  14 3 ne c  -6 5 nw c  -9 8 nw c  16 13 ne c  -6 14 sw r  -9 17 sw c
+wedge 16 19 se c  -6 20 sw c  -3 22 sw c  12 22 se c
+
+column -1 0 5 high=6
+column -1 0 10 high=6
+column 9 10 5 high=6
+column 9 10 10 high=6
+column 2 3 5
+column 6 7 5
+entablature -1 10 5
+rail 1 1 4
+rail 4 5 4
+rail 8 8 4
+climb stairs 1 10 F f depth=1
+cornice 2 10 10 high=0.1
+column 2 3 12 high=4 engaged=1
+column 6 7 12 high=4 engaged=1
+column -1 0 15 high=4
+column 9 10 15 high=4
+doorway 4 5 10 y=0 high=2.7
+window 8 8 10 y=0 high=3
+rail 4 5 11
+rail 8 8 11
+cornice -1 7 16
+cornice 9 10 16
+stairwell 8 8 16
+peak -8 -8 2 high=8 wide=6
+peak -2 -2 -1 high=9 wide=7
+peak 5 5 -3 high=7 wide=6
+peak 12 12 0 high=10 wide=7
+peak 17 17 6 high=6 wide=6
+peak -8 -8 15 high=4 wide=5
+peak 16 16 20 high=4 wide=5
+peak 3 3 23 high=2.5 wide=4
+peak -5 -5 7 high=6 wide=5
+peak 13 13 7 high=5 wide=5
+peak -5 -5 18 high=3 wide=3.4
+peak 14 14 14 high=3.4 wide=4
+peak 10 10 20 high=2.6 wide=3.4
+peak -9 -9 8 high=5 wide=5
+stone -4.5 16.6 0.7  -3.6 17.4 0.45  12.5 15.4 0.8  13.6 16.2 0.5  2.4 18.7 0.6  6.6 19.4 0.8  9.2 18.5 0.4

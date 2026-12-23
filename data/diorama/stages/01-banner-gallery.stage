@@ -1,0 +1,77 @@
+# The walled gallery: map $01, rooms (5..6, 0), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# Its stars lead into maps $05 and $06.
+#
+# How FFA's picture was read
+# - A gallery open to the north between four fluted columns, a corner column at either end of its front; FFA cuts the shafts off at the edge of the screen.
+# - $25 is the floor, $58 paving round $59, a star let into it: stepping on a star carries the player to another map.
+# - $2f, the last row, is the moulded edge of the raised floor.
+# - Behind it: a wall of brick.
+# What was decided
+# - The columns carry a beam; the roof is left away, so the hall is looked into. The floor is marble, octagons and lozenges.
+# - FFA fills the outer columns with shaft up to the top row; here a parapet joins two columns there.
+# - Invented: windows and banners on the wall, which FFA leaves bare.
+stage banner-gallery map=01 rooms=5,0:6,0 origin=40,-10 colours=hillside apart=1
+
+colour marble  $0d $0e $1d $1e $3f $2f $65 $58 $73
+colour star    $59
+colour slate   $39
+colour castle  $0c $55 $54 $1f $0f
+colour cloud   $5c
+colour snow    $25
+
+#    letter name          level picture row ground
+area f banner-gallery-floor   0      $65  0   walk growth=marble face=$55
+area p banner-gallery-paving  0      $58  0   walk face=$55
+area n banner-gallery-ledge   0      $65  -   rock growth=marble face=$55
+area e banner-gallery-edge    0      $65  -   rock face=$55
+area w banner-gallery-parapet 0.85   $65  -   rock face=$2f
+area K banner-gallery-dark    -5     $0c  -   rock face=$0c
+area T banner-gallery-wall-top 4.4    $0c  -   rock face=$55
+
+plan -10 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan -9  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan -8  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan -7  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan -6  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan -5  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan -4  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan -3  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan -2  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan -1  TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 0   TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+plan 1   TTTTTTTTTnnTTnnTTnnTTnnTTnnTTnnTTTTTTTTT
+plan 2   TTTTTTTTTnnffffffffffffffffffnnTTTTTTTTT
+plan 3   TTTTTTTTTwwfpppffffffffffpppfwwTTTTTTTTT
+plan 4   TTTTTTTTTwwfpppffffffffffpppfwwTTTTTTTTT
+plan 5   TTTTTTTTTnnfpppffffffffffpppfnnTTTTTTTTT
+plan 6   TTTTTTTTTnnffffffffffffffffffnnTTTTTTTTT
+plan 7   TTTTTTTTTeeeeeeeeeeeeeeeeeeeeeeTTTTTTTTT
+plan 8   KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 9   KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 10  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 11  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 12  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 13  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 14  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 15  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 16  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 17  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+
+
+emblem 53 53 4
+emblem 66 66 4
+column 53 54 2
+column 57 58 2
+column 61 62 2
+column 65 66 2
+column 49 50 2
+column 49 50 6
+column 69 70 2
+column 69 70 6
+cornice 49 70 7
+entablature 49 70 2
+window 51 52 1 y=0 high=4
+banner 55 56 1 y=0 high=4
+window 59 60 1 y=0 high=4
+banner 63 64 1 y=0 high=4
+window 67 68 1 y=0 high=4
