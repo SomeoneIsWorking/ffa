@@ -1,6 +1,6 @@
 [submodule "third_party/FFA-Disassembly"]
 	path = third_party/FFA-Disassembly
-	url = https://github.com/daid/FFA-Disassembly.git
+	url = https://github.com/SomeoneIsWorking/ffa-disassembly.git
 	ignore = untracked
 [submodule "third_party/SameBoy"]
 	path = third_party/SameBoy

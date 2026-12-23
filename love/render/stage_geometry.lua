@@ -353,12 +353,22 @@ function Builder:each_walked(visit)
     end
 end
 
+-- The files that model plants, each kind in one of them.
+local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageVillage }
+
+function Builder:plant(plant, vertices)
+    for _, models in ipairs(PLANT_MODELS) do
+        if models[plant.kind] then return models[plant.kind](self, plant, vertices) end
+    end
+    error("nothing models a " .. plant.kind)
+end
+
 function Builder:dressing(art)
     local vertices = {}
     for _, plant in ipairs(self.plants) do
         local tile = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row)
         if not tile or tile == PICTURES[plant.kind] then
-            (StageModels[plant.kind] or StageVillage[plant.kind] or StageGrove[plant.kind] or StageHighland[plant.kind] or StageSnow[plant.kind] or StageFrost[plant.kind])(self, plant, vertices)
+            self:plant(plant, vertices)
         end
     end
     if art.base then
@@ -460,8 +470,8 @@ function StageGeometry.chunks(field)
     stand(stage.bridges, StageModels, "bridge", "x")
     stand(stage.village, StageVillage, nil, "x")
     stand(stage.stones, StageModels, "stone", "x")
-    stand(stage.vapours, StageChasm, "vapour", "x")
     stand(stage.highland, StageHighland, nil, "x")
+    stand(stage.vapours, StageChasm, "vapour", "x")
     stand(stage.caves, StageCave, "cave", "x")
     stand(stage.footbridges, StageFootbridge, "footbridge", "x0")
     return chunks

@@ -5,15 +5,17 @@
 local Projection = require("love.render.projection")
 local Stage = require("love.world.stage")
 
+local StageRecords = require("love.world.stage_records")
+
 local StageModels = {}
 
 -- FFA's outdoor pictures by what they are ($xx metatiles of map $00's tileset).
 local PICTURES = {
     grass_lip = 0x64, rock_lip = 0x31, rock = 0x41, rock_foot = 0x51, rock_shade = 0x42,
-    grass = 0x00, vine = 0x0B, stairs = 0x2B, roof = 0x5D, wall = 0x5E, door = 0x2E, tree = 0x37, aloe = 0x46,
-    bush = 0x36, post = 0x4E, palisade = 0x4F, entrance = 0x7C, bridge = 0x2A,
-    palm = 0x47, fellable = 0x7F, thistle = 0x48, thorn = 0x35, footbridge = 0x29, drift = 0x3D, mound = 0x3E,
+    grass = 0x00, vine = 0x0B, stairs = 0x2B, roof = 0x5D, wall = 0x5E, door = 0x2E,
+    bridge = 0x2A, footbridge = 0x29,
 }
+for kind, tile in pairs(StageRecords.PLANTS) do PICTURES[kind] = tile end
 StageModels.PICTURES = PICTURES
 
 local PIXEL = 1 / 16
@@ -245,6 +247,7 @@ function StageModels.tree(builder, plant, vertices)
         end
     end
 end
+
 
 -- FFA's desert plant: thick leaves rising from one root and bending over, the inner ones steeper. A leaf
 -- shows one of the leaves of FFA's picture, light with a dark edge.

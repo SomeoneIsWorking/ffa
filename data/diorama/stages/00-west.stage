@@ -60,7 +60,6 @@ area f west-green-2 2     $00  -  rock
 area A west-rock-27 27    $41  -  rock
 area B west-rock-21 21    $41  -  rock
 area D crag         19    $41  -  rock
-area G west-rock-14 14    $41  -  rock
 area a west         10    $41  -  rock
 area 3 west-rock-3  3     $41  -  rock
 area 2 west-rock-2  2     $41  -  rock
@@ -70,12 +69,12 @@ area 1 knoll        1     $41  -  rock
 
 #        x 30        40        50
 #          |         |         |
-plan 27  .........AABBUDDBBBBBBBBOOOOOD
-plan 28  .........AABBUUUUDDDDDUUDDHDDU
-plan 29  .........AABBUUUUUUUUUUUUUUUUU
-plan 30  .........AAUUUUUUUUUUUUUUUUUUH
-plan 31  .........AAUUUUUUUUUUUUUUUUUUH
-plan 32  .........AAUUUUHHUUHHUUUUUUUUH
+plan 27  .........BBBBUBBBBBBBBBBOOOOOD
+plan 28  .........BBBBUUUUBBBBBUUBBHBBU
+plan 29  .........BBBBUUUUUUUUUUUUUUUUU
+plan 30  .........BBUUUUUUUUUUUUUUUUUUH
+plan 31  .........BBUUUUUUUUUUUUUUUUUUH
+plan 32  .........BBUUUUHHUUHHUUUUUUUUH
 plan 33  .........BBHHKKKKHHHHHHHUUHHHH
 plan 34  .........BBHHKKKKHHHHHEEEEEEHi
 plan 35  .........iiiiHKKHEEEEEEEEEEEEi
@@ -86,7 +85,7 @@ plan 39  AAATTTAAAigFF~~~~FFFFFFyyyMMMa
 plan 40  TTTTTTTTAigps~~~~~~~~~YYYYYYfe
 plan 41  TTTTTcccBigps~~~~~~~~~YYYYYYfe
 plan 42  TTTTCCCCBigppss~~~~~~~YYYYYYfe
-plan 43  TTTTCCCCDigspss~~~~~~~~~~~~~~~
+plan 43  TTTTCCCCBigspss~~~~~~~~~~~~~~~
 plan 44  TTTTCCCCCig3pss~~~~~~~~~~~~~~~
 plan 45  LLLLCCCCCg33pss~~~~~~~~~~~~~~~
 plan 46  LLLLLLLLLg3spss~~~~~~~~~~~~~~~
@@ -118,6 +117,16 @@ wedge 43 35 sw i
 wedge 46 35 se E
 wedge 51 34 se E
 wedge 58 34 sw E
+# The crags behind the alp and beside the top meadow, each one mass with its corners cut.
+wedge 44 27 sw U
+wedge 47 28 sw U
+wedge 51 28 se U
+wedge 54 28 sw U
+wedge 58 28 se U
+wedge 42 29 se U
+wedge 40 34 se i
+wedge 32 39 se T
+wedge 36 39 sw T
 # The gallery, the shelf and the balcony.
 wedge 47 36 sw ~
 wedge 58 36 se M

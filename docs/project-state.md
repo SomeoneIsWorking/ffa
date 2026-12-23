@@ -8,6 +8,9 @@ guest session with source-timed menus, room-local 2D traversal and guest audio. 
 LÖVE2D session is the sole product under comparison; the C++/SameBoy path is a development oracle.
 Android is inapplicable: no package, Activity/SAF flow, touch layer or performance target.
 
+What is known of the game itself (findings, world graph, prior art, names) is in the pinned disassembly, `third_party/FFA-Disassembly/docs/`,
+our fork of daid's; `docs/port-frontier.md` has the port's own steps.
+
 | ID | Capability | State | Evidence or exact gap |
 | --- | --- | --- | --- |
 | S001 | Execute the original game through the embedded guest machine | partial | `src/gb/`, SameBoy integration and the C++ oracle apps run the supplied ROM, and `scripts/build-rom.sh` rebuilds the pinned disassembly byte-identically (10,795 symbols); full-game parity is not established — the guest is an oracle, not the product. Four guest-side measurement defects are now closed: the tile-collision origin has one owner (`world::tile_origin`, recovered from bank00 `$0678`) proved per call at 1931/1931; SameBoy seeds power-on RAM from `time(NULL)` in a library constructor, so `Machine` pins the seed and 10/10 replays are now identical; `Entity::guest_written` requires `initObjects` (`$0bd1`) to have written each slot, killing 19 phantom entities; and the explorer refuses loudly on a `scriptOpCodeEND` (`$3297`) stall instead of hanging (0027, 0035, 0039, 0041). |

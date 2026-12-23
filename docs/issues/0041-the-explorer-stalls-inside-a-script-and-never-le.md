@@ -1,7 +1,7 @@
 ---
 id: 41
 title: The explorer stalls inside a script and never leaves the overworld
-status: partial
+status: open
 symptom: --explore under --dx from dx.state visits 2 distinct rooms in 6000-30000 frames and ends at wMainGameState $10 / flags $0e; the explorer reports 622 unstick presses, every one of them while the game held the input. Blocks any run that needs to reach another map (e.g. --stop-on-map 0e for the town).
 tags: explorer,scripts,hd2d
 created: 2026-08-12

@@ -1,5 +1,5 @@
 -- An object's script-tile probe: moveObject 00:09C5-0A22 on a move that ends on the 8px grid,
--- call_00_1815's probe tiles, and the script half of tileScriptOrSpikeDamage 00:1700. Crossing a
+-- prepareTileScriptOrSpikeDamage's probe tiles, and the script half of tileScriptOrSpikeDamage 00:1700. Crossing a
 -- metatile edge is the only trigger, so an object standing still on a script tile probes nothing.
 local bit = require("bit")
 

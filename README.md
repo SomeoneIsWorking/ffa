@@ -132,7 +132,7 @@ trusted.
 | `src/render/` | SDL3 GPU diorama renderer |
 | `src/app/` | SDL window, RmlUi control panel, input and asset orchestration |
 | `tools/` | ROM extraction, symbol generation, metatile authoring |
-| `third_party/FFA-Disassembly/` | submodule — the address/symbol ground truth |
+| `third_party/FFA-Disassembly/` | submodule — our fork of the disassembly: address/symbol ground truth, and our notes on the game under `docs/` |
 | `third_party/SameBoy/` | submodule — the guest core (MIT, unmodified) |
 | `docs/` | codemap, capability state, open issues |
 

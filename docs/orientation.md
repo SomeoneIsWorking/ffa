@@ -164,9 +164,6 @@ re-derive:
 - **Sun.** `render::make_lighting_frame()` places the shared key at world `-x, +y, -z` (top-left in
   the yaw-zero camera). Both the Lambert shading and the 1024x1024 shadow camera consume that one
   frame, so north-facing cliff shadows travel south-east onto the visible lower ground.
-- **Actor baseline and OAM bias.** OAM's visible pixels begin at raw `(x - 8, y - 16)`, but entity
-  WRAM `x`,`y` match the metasprite's raw OAM anchor: `x` is its horizontal centre and `y` is its
-  16px baseline/foot. Do **not** subtract the hardware bias when mapping an entity into world space.
 - **Tile atlases.** 128x256 R8, one byte per pixel holding a colour **index 0-3**, never a colour.
   16 slots across, 32 down = 256 slots per VRAM bank, bank 1 stacked under bank 0
   (`slot = tile + 256*bank`). BG honours LCDC bit 4; **OBJ always uses `$8000`**.
@@ -174,9 +171,6 @@ re-derive:
   differ only by camera-space offsets applied with the resolved camera-right/up axes, so moving the
   camera never rebuilds sprite geometry. `camera_basis()` resolves a pose into eye/forward/right/up
   and is public precisely so it can be tested without a GPU.
-- **Room addressing is one byte everywhere:** `sceneId = (roomX << 4) | roomY`, used by the DX colour
-  chain and independently by `scriptOpCodeLoadRoom` (bank00:`$11b7`). A room reading `(0,0)` mid-load
-  is the `$2b59` zeroing window, not a decoding error.
 
 ## Verification traps
 
@@ -190,39 +184,27 @@ re-derive:
 - A real-ROM run must use a user-provided path and must never write the ROM to the repository.
 - Widescreen coverage changes projection and draw-area policy; it never samples adjacent frames.
 
-Traps this project has actually fallen into, all still live:
+Traps this project has actually fallen into, all still live (those about the game itself are in
+`third_party/FFA-Disassembly/docs/notes/traps.md`):
 
 - **A stale CMake cache pins SDL3's exact soname.** After a system SDL upgrade the build fails with
   `libSDL3.so.0.4.x ... missing`. Re-run `cmake -S . -B build -G Ninja`; it is not a code problem.
 - **ROM metatile tile numbers are source indices, not cache slots.** Reading one as a live atlas slot
   put the HUD font on the terrain. Keep the source-domain answer; do not reintroduce the guest's
   first-use VRAM allocation as a renderer dependency.
-- **The DX colour chain has two selector tables and both have sentinels.** Bank `$11` holds two
-  identical-shape 16x256 tables — the ATTRIBUTE page at bias `$41` and the PALETTE block at bias
-  `$61`. They agree on only 228 of 1100 rooms, so one number standing in for both mis-colours 872.
-  Entry **0 means block `$1f`** and **`$7f` is computed at run time** from live `[$d7d4]`, which the
-  ROM alone cannot supply (6 rooms). Bank `$11` holds the attribute page; the palette block is its
-  own table.
 - **A warp that lands the room has not necessarily drawn it.** `--goto` guest-calls
   `drawRoomFromMap`, which never reprograms palette RAM, so a palette derivation "confirms" at 64/64
   against block 0. Use `--goto-script`, which lets the game's own engine load the room. Any
   capture is still checked for blankness first, because a uniform picture otherwise reads as
   catastrophic extraction failure.
-- **A clean script load leaves the STATUS WINDOW on screen** (72 cells on map `$00` (5,5)), so a
-  pixel comparison must exclude rows at/below WY when the window is enabled.
 - **A tile-aligned scroll is not a reason to skip a comparison.** SCX/SCY record where a room sits
   in the wrapping 32x32 BG map, not on screen. What genuinely cannot be sampled per cell is a
   scroll that is not a multiple of 8.
-- **The DX patch edits metatile tables (bank 08) and relocates room data into banks the base ROM
-  does not have** (map `$07` lives at bank `$18` there). "Use the base ROM" is right for collision
-  analysis and wrong for comparing anything a DX run produced.
 - **IPS expansion pads `$00`, not `$ff`.** The other way silently corrupts a growing patch.
 - **A verifier that reconstructs the guest's inputs will lie to you, convincingly.** The collision
   probe once counted nine "agreements" on frames where the game made no collision call. Hook the
   routine, take the guest's own registers as inputs and the flag the caller branches on as the
   answer.
-- **`ldh A,[C]` hides an I/O read from grep.** Enumerating rLY reads by symbol finds five sites and
-  misses `$1e0e`, which reaches `$ff44` through C, plus six rSTAT polling loops.
 - **A fit that plateaus below 100% with close rivals is a wrong model, not a noisy measurement.**
 - **Never infer an object's side from one top-down tile, its pixels, or passability bits.** Named
   objects get volume only from `.vox`; that extrusion is a recorded dead end.
