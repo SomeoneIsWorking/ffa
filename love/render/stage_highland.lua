@@ -14,9 +14,9 @@ StageHighland.ivy = require("love.render.stage_vine").vine
 
 -- The bridge from west to east, after FFA's: uneven round logs with gaps between them, strung on ropes, no rail. It is laid out in
 -- FFA's pixels, but no log is like the next: all numbers here are pixels, and heights are in pixels too.
-local SLAT = { narrow = 4, wide = 5, rest = 5 }
--- Its ropes: the row each runs in, how thick it is, its own colour and that of the glint on its twist. The brown ones run along both sides.
-local ROPES, GAP, RING = { { 0.7, 1.5, 2, 1 }, { 4, 1, 3, 2 }, { 11, 1, 3, 2 }, { 14.2, 1.5, 2, 1 } }, { wide = 1.25, sag = 0.7 }, 18
+local SLAT = { narrow = 4, wide = 6, rest = 5 }
+-- The rows its two ropes run in, and how wide the gap between logs is and how far the rope sags in it.
+local ROPES, GAP, RING = { 3, 11.5 }, { wide = 1.25, sag = 0.7 }, 18
 
 function StageHighland.span(builder, span)
     if span.rope then return require("love.render.stage_sky").rope_bridge(builder, span) end
@@ -58,27 +58,21 @@ function StageHighland.span(builder, span)
             end
             painted(builder, PICTURES.wall, face[1], scaled(light, 0.95), points)
         end
-        -- The ropes go over its back and hang across the gap to the next.
-        local gap = GAP.wide
-        for _, rope in ipairs(ROPES) do
-            local row, thick, colour, glint = rope[1], rope[2], rope[3], rope[4]
-            local ink = colour == 3 and 0 or 0.5
-            local twist = 1 + index % 2
-            strip(3, light, 0, wide, row - ink, row + thick + ink, 0.3)
-            if ink > 0 then strip(colour, light, 0, wide, row, row + thick, 0.38) end
-            for step = twist, wide - 1, 2 do strip(glint, light, step, step + 1, row, row + thick * 0.55, 0.46) end
-            if b + gap + SLAT.narrow <= x1 then
+        -- Two thin dark ropes go over its back and hang across the gap to the next, a glint on their twist.
+        for _, row in ipairs(ROPES) do
+            strip(3, light, 0, wide, row, row + 1.1, 0.3)
+            strip(2, light, 1 + index % 2, 2 + index % 2, row + 0.1, row + 0.6, 0.4)
+            if b + GAP.wide + SLAT.narrow <= x1 then
                 local y = span.y - GAP.sag * PIXEL
                 local function across(number, from, to, first, last, up)
                     painted(builder, PICTURES.wall, number, light, { { from * PIXEL, y + up * PIXEL, span.z + last * PIXEL }, { to * PIXEL, y + up * PIXEL, span.z + last * PIXEL },
                         { to * PIXEL, y + up * PIXEL, span.z + first * PIXEL }, { from * PIXEL, y + up * PIXEL, span.z + first * PIXEL } })
                 end
-                across(3, b - 1, b + gap + 1, row - ink, row + thick + ink + 0.3, 0)
-                if ink > 0 then across(colour, b - 1, b + gap + 1, row, row + thick, 0.08) end
-                across(glint, b + 0.1, b + 0.9, row, row + thick * 0.55, 0.16)
+                across(3, b - 1, b + GAP.wide + 1, row + 0.3, row + 1.6, 0)
+                across(2, b + 0.2, b + 1, row + 0.4, row + 0.9, 0.1)
             end
         end
-        at = b + gap
+        at = b + GAP.wide
     end
 end
 
