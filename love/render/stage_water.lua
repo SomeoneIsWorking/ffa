@@ -105,7 +105,7 @@ local function bank_distance(builder, area, x, z)
     for _, radius in ipairs({ 1 / 16, 1 / 8, 3 / 16, 1 / 4, 3 / 8, 1 / 2 }) do
         for step = 0, 15 do
             local angle = step * math.pi / 8
-            local height = builder:height(x + math.cos(angle) * radius, z + math.sin(angle) * radius)
+            local height = builder:bank(x + math.cos(angle) * radius, z + math.sin(angle) * radius)
             if height > area.level + 0.01 then return radius - 1 / 32 end
         end
     end

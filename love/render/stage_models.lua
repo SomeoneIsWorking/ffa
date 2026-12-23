@@ -84,7 +84,7 @@ local function painted(builder, id, number, light, points, vertices)
     polygon(builder, id, light, corners, vertices)
 end
 
-StageModels.painted, StageModels.scaled = painted, scaled
+StageModels.painted, StageModels.scaled, StageModels.ink = painted, scaled, ink
 
 local function disc(builder, id, number, light, x, y, z, radius)
     local points = {}
