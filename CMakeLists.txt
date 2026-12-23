@@ -269,6 +269,9 @@ target_link_libraries(ffa-native-world PRIVATE ffa_native_authored_world ffa_nat
 add_executable(ffa-npc-action-oracle src/app/npc_action_oracle_main.cpp)
 target_link_libraries(ffa-npc-action-oracle PRIVATE ffa_npc_action_oracle)
 
+add_executable(ffa-guest-routine-oracle src/app/guest_routine_oracle_main.cpp)
+target_link_libraries(ffa-guest-routine-oracle PRIVATE ffa_gb ffa_core)
+
 add_executable(ffa-new-game-state-oracle src/app/new_game_state_oracle_main.cpp)
 target_link_libraries(ffa-new-game-state-oracle PRIVATE ffa_gb ffa_core)
 
@@ -516,6 +519,9 @@ add_test(NAME tidy_npc_action_oracle
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/npc_action_oracle_main.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/hooks/npc_action_fixture.cpp
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/probe/npc_action_trace.cpp)
+add_test(NAME tidy_guest_routine_oracle
+         COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/src/app/guest_routine_oracle_main.cpp)
 add_test(NAME tidy_new_game_state_oracle
          COMMAND ${CLANG_TIDY_EXE} -p ${CMAKE_BINARY_DIR}
                  ${CMAKE_CURRENT_SOURCE_DIR}/src/app/new_game_state_oracle_main.cpp)
