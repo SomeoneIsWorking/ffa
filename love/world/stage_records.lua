@@ -385,6 +385,14 @@ function Parser.thing(stage, row, where)
     stage.things[#stage.things + 1] = thing
 end
 
+-- A room's walls: FFA's brick frame stood up, the far wall this high. The plan's rock cells are where they stand, and draw
+-- nothing of their own.
+function Parser.walls(stage, row, where)
+    assert(stage.indoors, where .. ": only a room has walls")
+    local height = assert(tonumber(row[2]), where)
+    stage.walls[1] = { height = height, x = stage.x0, z = stage.z0, x1 = stage.x1 - 1, z1 = stage.z1 - 1, y1 = height }
+end
+
 -- A village seen from the world: houses smaller than the hero, a well and small trees on unwalked ground.
 local function small(stage, kind, x, z, where)
     local area = assert(stage:area_at(math.floor(x), math.floor(z)), where .. ": it is off the plan")

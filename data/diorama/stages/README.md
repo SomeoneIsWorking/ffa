@@ -37,6 +37,7 @@ with a gable over either end, unless told otherwise; the sign is FFA's picture o
 `hedge x z…` (clipped low, joined to its neighbours), `drawn KIND $xx` (the picture this town's map draws a plant with), `decided x row reason` where the
 walk leaves FFA on purpose.
 A town's pictures: `$00`-`$7f` are the overworld's, and `$80` + n is picture n of its own map.
+A room's walls: `walls HEIGHT`, FFA's brick frame stood up with its corner pieces, low toward the camera; the plan's rock cells are where they stand.
 A room's furniture: `thing KIND x z wide long [on=H]`, `on` where FFA lets the player stand on it, H high. FFA's: `brazier|bed|bedfoot|table|stool|bench|jar|crate|rug|carpet|shutter`.
 Invented: `window|shelf|arms` hang on the far wall and are placed on its cells, `wares x z` lie on a counter. `06-bogards-house.stage` and `04-inn.stage` are worked examples.
 Letters belong to one file. Area names belong to the world: the same name in two sheets is the same ground and must be declared alike.

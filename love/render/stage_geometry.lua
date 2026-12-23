@@ -24,6 +24,7 @@ local StageSkull = require("love.render.stage_skull")
 local StageShore = require("love.render.stage_shore")
 local StageSnow = require("love.render.stage_snow")
 local StageTown = require("love.render.stage_town")
+local StageRoom = require("love.render.stage_room")
 local StageVillage = require("love.render.stage_village")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 
@@ -313,7 +314,7 @@ function Builder:cell_faces(x, z, cell)
     local stage = self.stage
     local own = stage:half(x, z, 0, 0.5)
     local below = stage:half(x, z + 1, 0, -0.5)
-    local bottom = below and below.level or self.block_bottom
+    local bottom = below and below.level or stage.walls[1] and own.level - StageRoom.SOLE or self.block_bottom
     local at = Stage.key(x, z)
     if own.level > bottom then
         if self.fall_faces[at] then
@@ -491,6 +492,7 @@ function StageGeometry.chunks(field)
     stand(stage.castles, StageCastle, "castle", "x0")
     stand(stage.climbs, StageModels, nil, "x")
     stand(stage.things, StageFurniture, nil, "x")
+    stand(stage.walls, StageRoom, "walls", "x")
     stand(stage.bridges, { bridge = StageModels.bridge, gangway = StageGangway.gangway }, nil, "x")
     stand(stage.moats, StageMoat, nil, "x")
     stand(stage.vaults, StageShore, "vault", "x")
@@ -507,26 +509,32 @@ function StageGeometry.chunks(field)
     return chunks
 end
 
+-- One cell's ground, its faces and what grows on it.
+local function draw_cell(chunk, x, z, cell)
+    local stage = chunk.stage
+    chunk:top(x, z, cell, cell.area)
+    if cell.corner then chunk:top(x, z, cell, cell.cut) end
+    chunk:cell_faces(x, z, cell)
+    chunk:side_rims(x, z, cell)
+    chunk:back_rim(x, z, cell)
+    if cell.area.top == PICTURES.grass and not stage.indoors and not cell.corner and not chunk.huts[Stage.key(x, z)] then
+        StageModels.grass(chunk, x, z, cell.area.level, chunk:light(x + 0.5, cell.area.level, z + 0.6))
+    end
+    local grow = cell.area.growth and not cell.corner and (StageMarsh.GROWTHS[cell.area.growth] or StageMire.GROWTHS[cell.area.growth]
+        or StageShore.GROWTHS[cell.area.growth] or StageForest.GROWTHS[cell.area.growth])
+    if grow then grow(chunk, x, z, cell.area.level) end
+    StageFringe.edge(chunk, x, z, cell)
+    if cell.area.top == StageSnow.GROUND and not cell.corner then StageSnow.ground(chunk, x, z, cell.area.level) end
+end
+
 -- Fills a chunk: its solid vertices, water_tops and water_falls. `pause` is called between cells, for a
 -- caller that spreads the work over frames.
 function StageGeometry.build(chunk, pause)
     local stage = chunk.stage
     chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet = {}, {}, {}, {}
     for _, at in ipairs(chunk.cells) do
-        local x, z, cell = at.x, at.z, at.cell
-        chunk:top(x, z, cell, cell.area)
-        if cell.corner then chunk:top(x, z, cell, cell.cut) end
-        chunk:cell_faces(x, z, cell)
-        chunk:side_rims(x, z, cell)
-        chunk:back_rim(x, z, cell)
-        if cell.area.top == PICTURES.grass and not stage.indoors and not cell.corner and not chunk.huts[Stage.key(x, z)] then
-            StageModels.grass(chunk, x, z, cell.area.level, chunk:light(x + 0.5, cell.area.level, z + 0.6))
-        end
-        local grow = cell.area.growth and not cell.corner and (StageMarsh.GROWTHS[cell.area.growth] or StageMire.GROWTHS[cell.area.growth]
-            or StageShore.GROWTHS[cell.area.growth] or StageForest.GROWTHS[cell.area.growth])
-        if grow then grow(chunk, x, z, cell.area.level) end
-        StageFringe.edge(chunk, x, z, cell)
-        if cell.area.top == StageSnow.GROUND and not cell.corner then StageSnow.ground(chunk, x, z, cell.area.level) end
+        -- A room's walls are modelled whole (love/render/stage_room.lua).
+        if not (stage.walls[1] and at.cell.area.kind == "rock") then draw_cell(chunk, at.x, at.z, at.cell) end
         if pause then pause() end
     end
     for _, standing in ipairs(chunk.standing) do

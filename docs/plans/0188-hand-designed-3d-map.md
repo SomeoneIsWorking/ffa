@@ -170,6 +170,9 @@ where the counts contradict each other, which the climbing bridge already settle
    moat, the cathedral's front standing north of the wall. Next: the cathedral's inside (map $01 room (1,5) on), then the town at 0E(0..2,3..5) and Jadd.
    Corrected by the user: beds (FFA's bed picture laid flat on a box). A bed is a bedstead with a head and a foot, a pillow, a turned-down
    sheet and a blanket; tables and stools are boarded wood. No furniture wears FFA's top view of itself as a lid.
+   Corrected by the user, twice: a room's walls. As blocks of rock they wore one picture on top, face and corner, squashed; as plaster and
+   logs they lost FFA's design. They are FFA's brick frame stood up: its own pictures with their corner pieces run round the top, and the far
+   wall's face shows its stones as large as FFA draws them (`walls`, `love/render/stage_room.lua`).
 
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 

@@ -20,8 +20,8 @@ local GLOW = { brazier = { 0.22, 0.18, 0.08, height = 1.2, reach = 6 }, window =
 -- Laid on the floor or hung on a wall: these throw no shade into a corner.
 local FLAT = { rug = true, carpet = true, shutter = true, window = true, shelf = true, arms = true, wares = true }
 local COUNTER = 0.72
--- What hangs on a wall clears its rough stones by this.
-local HUNG = 0.14
+-- How far what hangs on a wall stands out from it, over its posts.
+local HUNG = 0.05
 local CORNER, CORNER_REACH = 0.22, 0.4
 
 function StageFurniture.light(builder, x, y, z)
