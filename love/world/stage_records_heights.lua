@@ -95,6 +95,34 @@ function Heights.banner(stage, row, where)
     end
 end
 
+-- Ivy the player climbs about in, up, down and sideways: the rock's cell z, the height FFA's picture row 0 would have on it, and
+-- runs of x and first and last picture row. Walked ground before the rock, at the height of its own row, is a ledge in it.
+function Heights.creeper(stage, row, where)
+    assert(#row >= 6 and #row % 3 == 0, where .. ": a creeper is z height and runs of x first last")
+    local creeper = { z = tonumber(row[2]), high = tonumber(row[3]), runs = {}, perches = {} }
+    creeper.base = creeper.high
+    for index = 4, #row, 3 do
+        local run = { x = tonumber(row[index]), first = tonumber(row[index + 1]), last = tonumber(row[index + 2]) }
+        local top, foot = creeper.high - run.first, creeper.high - run.last - 1
+        assert(ground(stage, run.x, creeper.z, where, "ivy").level >= top and ground(stage, run.x, creeper.z + 1, where, "ivy").level <= foot,
+            where .. ": the ivy hangs on no rock at " .. run.x)
+        creeper.runs[#creeper.runs + 1], creeper.base = run, math.min(creeper.base, foot)
+        stage.highland[#stage.highland + 1] = { kind = "ivy", x = run.x, z = creeper.z, top = { level = top }, bottom = { level = foot } }
+    end
+    stage.creepers[#stage.creepers + 1] = creeper
+end
+
+-- A shelf of rock standing out of that ivy's face with turf on it, over whatever ground is below: x0 x1 and its picture row.
+-- It belongs to the creeper before it.
+function Heights.perch(stage, row, where)
+    local creeper = assert(stage.creepers[#stage.creepers], where .. ": a perch follows its creeper")
+    local perch = add(stage, { kind = "perch", x = tonumber(row[2]), x1 = tonumber(row[3]), row = tonumber(row[4]), z = creeper.z + 1, deep = 0.9 })
+    perch.y = creeper.high - perch.row
+    perch.y1 = perch.y + 1
+    creeper.base = math.min(creeper.base, perch.y)
+    creeper.perches[#creeper.perches + 1] = perch
+end
+
 -- A giant tree: x z of its middle, its trunk's radius and height; `crown=R` for a living one with leaves R wide, else it is
 -- an ancient broken trunk. It stands on unwalked ground; its roots reach over it.
 function Heights.giant(stage, row, where)

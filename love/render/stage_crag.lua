@@ -66,6 +66,37 @@ local function rubble(builder, x, z, level)
     if chance(x, z, 421) > 0.5 then moss(builder, x, z, level, 423) end
 end
 
+-- A shelf of rock standing out of a cliff's face, turf on top, its broken underside drawing back into the wall.
+function StageCrag.perch(builder, perch)
+    local x0, x1, y, z = perch.x - 0.2, perch.x1 + 1.2, perch.y, perch.z
+    local parts, rim = (perch.x1 - perch.x + 1) * 3, {}
+    for part = 0, parts do
+        local along = part / parts
+        local end_ = math.min(along, 1 - along) * parts
+        rim[part] = { x0 + (x1 - x0) * along, z + perch.deep * (end_ < 0.5 and 0.35 or 0.94 + 0.16 * chance(part, perch.row, 431)) }
+    end
+    for part = 0, parts - 1 do
+        local a, b = rim[part], rim[part + 1]
+        local middle = (a[1] + b[1]) / 2
+        local light = builder:light(middle, y + 0.2, z + 0.6)
+        local function turf(x, at_z) return { x, y, at_z, x - math.floor(middle), (at_z - z) % 1 } end
+        polygon(builder, PICTURES.grass, light, { turf(a[1], a[2]), turf(b[1], b[2]), turf(b[1], z - 0.02), turf(a[1], z - 0.02) })
+        -- Two courses of rock, the lower one farther back and darker.
+        local deep = 0.75 + 0.5 * chance(part, perch.row, 432)
+        local function under(point, out) return z + (point[2] - z) * out end
+        local lit = (a[1] < b[1] and a[2] < b[2]) and 1.08 or 0.92
+        polygon(builder, builder.atlas.light_slots[PICTURES.rock], scaled(light, lit), { { a[1], y - 0.4, under(a, 0.85), 0, 0.5 }, { b[1], y - 0.4, under(b, 0.85), 0.5, 0.5 }, { b[1], y, b[2], 0.5, 0 }, { a[1], y, a[2], 0, 0 } })
+        polygon(builder, PICTURES.rock_shade, scaled(light, 0.8), { { a[1] * 0.8 + middle * 0.2, y - 0.4 - deep, under(a, 0.12), 0, 1 }, { b[1] * 0.8 + middle * 0.2, y - 0.4 - deep, under(b, 0.12), 0.5, 1 },
+            { b[1], y - 0.4, under(b, 0.85), 0.5, 0.4 }, { a[1], y - 0.4, under(a, 0.85), 0, 0.4 } })
+        -- The turf hangs over the edge in short tufts.
+        for tuft = 0, 2 do
+            local at = (tuft + 0.5) / 3
+            local tx, tz = a[1] + (b[1] - a[1]) * at, a[2] + (b[2] - a[2]) * at + 0.02
+            painted(builder, PICTURES.tree, tuft % 2 + 1, light, { { tx - 0.07, y + 0.01, tz }, { tx + 0.07, y + 0.01, tz }, { tx + 0.02, y - 0.14 - 0.1 * chance(part, tuft, 433), tz + 0.02 } })
+        end
+    end
+end
+
 StageCrag.GROWTHS = { crags = crags, rubble = rubble }
 
 return StageCrag

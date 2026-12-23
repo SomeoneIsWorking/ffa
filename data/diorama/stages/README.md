@@ -51,6 +51,8 @@ High places (map $0F, `love/render/stage_heights.lua`, records in `love/world/st
 opening in masonry; a door needs a `decided`), `stairwell x z down|up`, `torch x z…`, `banner x z…`, `giant x z radius height [crown=R]`
 (a giant tree; without a crown an ancient broken trunk), `outfall x z height` (a drain's mouth in the wall that pours into the water before it), `fallen x0 x1 z area` (a fallen trunk as a bridge), `span … rope` (a rope bridge), `bridge … rows=N`,
 `plug x z $xx` (a block of wall on a walked cell while the room shows picture $xx there) and `planks x0 x1 z area $xx` (a landing a story lays over water).
+`creeper z height x row0 row1 …` is ivy the player climbs about in, up, down and sideways, on the face of the rock at z (`height` is that of FFA's picture row 0), and
+`perch x0 x1 row` a turfed shelf in it that stands out over whatever is below; walked ground before the rock at its row's height is a ledge of it too.
 `growth=sky` is open sky, for ground no lower than -3.9; `growth=crags` (`love/render/stage_crag.lua`) grows peaks out of high rock and `growth=rubble` low blocks with moss between; `gloom=1` on the stage line lights a place by its torches alone, its water dark.
 Letters belong to one file. Area names belong to the world: the same name in two sheets is the same ground and must be declared alike.
 
