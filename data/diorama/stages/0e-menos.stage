@@ -1,0 +1,203 @@
+# Menos: map $0E, rooms (5..6, 3), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# The village behind the palisade of 00-south.stage (4,9), seen from inside.
+#
+# How FFA's picture was read
+# - A clearing under a rock face in the north-west, wood on every other side; the one way in is from the south, between the trees.
+# - Its houses are not Topple's: blocks of stone with one small window ($52) under dark, shaggy roofs ($73, $74), so cottages under thatch.
+#   The arms shop stands against the rock, the item shop in the east; three are homes, one of them with no door.
+# - $00 is the trodden ground, $2d grass. The pool in the south-west runs out past FFA's edge. $0a are butts of rainwater, one in a ring
+#   of shrubs ($1a, walked through), $1e closed barrels.
+# What was decided
+# - All one level. The rock goes on north and west as a hill with fir on it; the pool's stream and the lane go on south.
+# - The two eastern houses stand corner to corner in FFA; here the southern one's back corner is let into the other's side.
+stage menos map=0e rooms=5,3:6,3 origin=40,12 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour bloom   $4a
+colour thatch  $52
+colour fire    $5a
+colour rock    $55
+colour house   $8e $8f
+drawn tree $1c
+drawn hedge $1a
+
+#    letter name        level picture row ground
+area a menos-lawn       0     $24  0  walk
+area l menos-lane       0     $05  0  walk
+area T menos-wood       0     $00  0  walk
+area W menos-wild       0     $00  -  rock growth=bracken
+area s menos-track      0     $05  -  rock
+area ~ menos-pool      -0.25  $17  -  water
+area 4 menos-rock       2.6   $00  -  rock growth=bracken
+area 5 menos-high-rock  4.4   $00  -  rock growth=bracken
+
+#        x 40        50        60        70        80
+#          |         |         |         |         |
+plan 12  WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 13  WWWW444WW44WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+plan 14  WWW44444444WWW44WW444WW4WWWWWWWWWWWWWWWWW
+plan 15  4W444444444W4444444444444WWWWWWWWWWWWWWWW
+plan 16  44455444544445544555445544444WWWWWWWWWWWW
+plan 17  44555455544455555555555544444WWWWWWWWWWWW
+plan 18  44555555544555555555555544544WWWWWWWWWWWW
+plan 19  45555555555555555555555545544WWWWWWWWWWWW
+plan 20  455555555555555555555554554444WWWWWWWWWWW
+plan 21  5555555555554455555555445544W4WWWWWWWWWWW
+plan 22  555555555555445554555444444WWWWWWWWWWWWWW
+plan 23  55555555555444444444444444WWWWWWWWWWWWWWW
+plan 24  445555555544lll4444444TTlllTTTWWWWWWWWWWW
+plan 25  445555555544lllllllllaaalllTTTWWWWWWWWWWW
+plan 26  44555555554llllllllllllalllllTWWWWWWWWWWW
+plan 27  44554455544aallllllllllllllllTWWWWWWWWWWW
+plan 28  44444455444aaalalllllllllllllTWWWWWWWWWWW
+plan 29  4444444444T~~alaalaalllllllllTWWWWWWWWWWW
+plan 30  W44W444444T~~~llllllllllllllTTWWWWWWWWWWW
+plan 31  WWWW444WW4TT~~TTllTTTTTTTTTTTTWWWWWWWWWWW
+plan 32  WWWWWWWWWWWW~~WWssWWWWWWWWWWWWWWWWWWWWWWW
+plan 33  WWWWWWWWWWWW~~WWssWWWWWWWWWWWWWWWWWWWWWWW
+plan 34  WWWWWWWWWWWW~~WWssWWWWWWWWWWWWWWWWWWWWWWW
+plan 35  WWWWWWWWWWWW~~WWssWWWWWWWWWWWWWWWWWWWWWWW
+plan 36  WWWWWWWWWWWW~~WWssWWWWWWWWWWWWWWWWWWWWWWW
+plan 37  WWWWWWWWWWWW~~~WWssWWWWWWWWWWWWWWWWWWWWWW
+plan 38  WWWWWWWWWWWW~~~WWssWWWWWWWWWWWWWWWWWWWWWW
+plan 39  WWWWWWWWWWWWW~~WWssWWWWWWWWWWWWWWWWWWWWWW
+plan 40  WWWWWWWWWWWWW~~WWssWWWWWWWWWWWWWWWWWWWWWW
+plan 41  WWWWWWWWWWWWW~~WWssWWWWWWWWWWWWWWWWWWWWWW
+plan 42  WWWWWWWWWWWWW~~WWWssWWWWWWWWWWWWWWWWWWWWW
+plan 43  WWWWWWWWWWWWW~~WWWssWWWWWWWWWWWWWWWWWWWWW
+plan 44  WWWWWWWWWWWWW~~WWWssWWWWWWWWWWWWWWWWWWWWW
+
+wedge 61 24 se a
+wedge 51 25 se l
+wedge 50 28 se a
+wedge 44 13 nw W
+wedge 46 13 ne W
+wedge 49 13 nw W
+wedge 50 13 ne W
+wedge 43 14 nw W
+wedge 54 14 nw W
+wedge 55 14 ne W
+wedge 58 14 nw W
+wedge 60 14 ne W
+wedge 63 14 ne W
+wedge 42 15 nw W
+wedge 52 15 nw W
+wedge 64 15 ne W
+wedge 43 16 nw 4
+wedge 44 16 ne 4
+wedge 48 16 ne 4
+wedge 53 16 nw 4
+wedge 54 16 ne 4
+wedge 57 16 nw 4
+wedge 59 16 ne 4
+wedge 62 16 nw 4
+wedge 63 16 ne 4
+wedge 68 16 ne W
+wedge 42 17 nw 4
+wedge 46 17 nw 4
+wedge 52 17 nw 4
+wedge 51 18 nw 4
+wedge 66 18 ne 4
+wedge 41 19 nw 4
+wedge 63 19 se 4
+wedge 65 19 nw 4
+wedge 66 19 se 4
+wedge 62 20 se 4
+wedge 64 20 nw 4
+wedge 69 20 ne W
+wedge 61 21 se 4
+wedge 64 21 sw 4
+wedge 65 21 se 4
+wedge 67 21 se W
+wedge 69 21 sw W
+wedge 51 22 se 4
+wedge 54 22 sw 4
+wedge 56 22 se 4
+wedge 58 22 sw 4
+wedge 60 22 se 4
+wedge 66 22 se W
+wedge 50 23 se 4
+wedge 49 26 se 4
+wedge 42 27 sw 4
+wedge 43 27 se 4
+wedge 48 27 se 4
+wedge 46 28 sw 4
+wedge 47 28 se 4
+wedge 41 30 sw W
+wedge 42 30 se W
+wedge 44 31 sw W
+wedge 46 31 se W
+wedge 49 31 sw W
+wedge 51 29 nw T
+wedge 52 29 ne a
+wedge 51 30 sw T
+wedge 53 30 ne l
+wedge 54 37 ne W
+wedge 52 38 sw W
+
+#        x0 x1 z ground door depth sign
+cottage  52 54 26 l 53 3 $8e
+cottage  56 58 28 l 57 3
+cottage  59 60 27 l - 3
+cottage  64 66 26 l 65 3
+cottage  66 68 28 l 67 3 $8f
+barrel 51 26 full
+barrel 63 29 full
+barrel 59 28
+barrel 60 28
+
+# Shrubs round the butt, and the wood as FFA draws it.
+hedge 62 28  63 28  64 28  62 29  64 29  62 30  63 30  64 30
+tree 62 24  63 24  67 24  68 24  69 24  67 25  68 25  69 25  69 26  69 27  69 28  50 29  69 29  50 30
+tree 68 30  69 30  50 31  51 31  54 31  55 31  58 31  59 31  60 31  61 31  62 31  63 31  64 31  65 31
+tree 66 31  67 31  68 31  69 31
+# The wild wood beyond, and on the rock.
+tree 40 12  41 12  43 12  44 12  45 12  46 12  47 12  48 12  50 12  51 12  52 12  55 12  58 12  59 12
+tree 60 12  61 12  62 12  63 12  64 12  65 12  66 12  67 12  68 12  70 12  71 12  72 12  73 12  74 12
+tree 75 12  80 12  40 13  41 13  42 13  49 13  50 13  52 13  54 13  55 13  56 13  58 13  59 13  60 13
+tree 63 13  64 13  65 13  66 13  68 13  69 13  70 13  71 13  73 13  74 13  75 13  76 13  77 13  78 13
+tree 40 14  42 14  46 14  48 14  49 14  51 14  52 14  53 14  54 14  56 14  57 14  61 14  62 14  64 14
+tree 65 14  68 14  69 14  72 14  75 14  76 14  77 14  78 14  80 14  41 15  44 15  45 15  47 15  48 15
+tree 51 15  52 15  54 15  55 15  56 15  58 15  59 15  62 15  66 15  68 15  69 15  70 15  71 15  75 15
+tree 76 15  77 15  79 15  40 16  60 16  70 16  72 16  73 16  74 16  75 16  77 16  78 16  80 16  40 17
+tree 43 17  44 17  51 17  59 17  65 17  66 17  68 17  69 17  70 17  71 17  72 17  73 17  76 17  77 17
+tree 78 17  80 17  44 18  45 18  47 18  49 18  50 18  51 18  59 18  61 18  62 18  65 18  66 18  69 18
+tree 70 18  72 18  75 18  78 18  79 18  80 18  48 19  53 19  63 19  68 19  70 19  72 19  73 19  75 19
+tree 76 19  77 19  43 20  44 20  46 20  56 20  61 20  65 20  70 20  71 20  73 20  74 20  75 20  78 20
+tree 79 20  80 20  45 21  48 21  50 21  51 21  52 21  57 21  59 21  61 21  62 21  68 21  69 21  70 21
+tree 71 21  72 21  74 21  76 21  80 21  42 22  45 22  46 22  48 22  49 22  53 22  56 22  57 22  61 22
+tree 66 22  67 22  68 22  69 22  70 22  71 22  72 22  73 22  74 22  75 22  79 22  80 22  48 23  51 23
+tree 55 23  56 23  58 23  66 23  69 23  74 23  80 23  41 24  44 24  48 24  72 24  73 24  75 24  76 24
+tree 77 24  78 24  79 24  80 24  40 25  49 25  70 25  72 25  73 25  74 25  75 25  76 25  77 25  79 25
+tree 80 25  42 26  45 26  47 26  48 26  49 26  70 26  72 26  75 26  78 26  80 26  42 27  70 27  71 27
+tree 72 27  73 27  74 27  75 27  76 27  77 27  78 27  79 27  80 27  46 28  47 28  70 28  71 28  73 28
+tree 74 28  75 28  77 28  78 28  41 29  42 29  43 29  46 29  48 29  49 29  70 29  71 29  72 29  73 29
+tree 74 29  75 29  76 29  79 29  80 29  43 30  45 30  70 30  71 30  74 30  75 30  76 30  78 30  79 30
+tree 80 30  40 31  42 31  44 31  45 31  47 31  48 31  71 31  72 31  73 31  75 31  76 31  78 31  41 32
+tree 43 32  44 32  45 32  48 32  49 32  50 32  51 32  54 32  55 32  58 32  59 32  61 32  63 32  64 32
+tree 67 32  68 32  69 32  70 32  71 32  73 32  75 32  76 32  78 32  79 32  41 33  42 33  43 33  45 33
+tree 46 33  47 33  49 33  51 33  54 33  58 33  59 33  60 33  64 33  66 33  72 33  73 33  76 33  77 33
+tree 78 33  40 34  41 34  42 34  43 34  44 34  46 34  47 34  48 34  49 34  51 34  54 34  55 34  58 34
+tree 60 34  61 34  62 34  63 34  64 34  66 34  67 34  68 34  69 34  70 34  72 34  73 34  75 34  76 34
+tree 79 34  80 34  41 35  42 35  43 35  46 35  47 35  48 35  49 35  51 35  54 35  55 35  58 35  59 35
+tree 62 35  63 35  64 35  65 35  66 35  68 35  69 35  71 35  72 35  73 35  75 35  79 35  80 35  41 36
+tree 42 36  43 36  45 36  47 36  49 36  51 36  55 36  58 36  59 36  60 36  62 36  63 36  64 36  65 36
+tree 66 36  68 36  70 36  71 36  72 36  75 36  76 36  77 36  79 36  80 36  40 37  41 37  44 37  45 37
+tree 46 37  47 37  48 37  49 37  50 37  51 37  55 37  56 37  59 37  61 37  63 37  65 37  67 37  68 37
+tree 69 37  70 37  72 37  73 37  75 37  76 37  77 37  78 37  79 37  80 37  40 38  42 38  43 38  44 38
+tree 47 38  48 38  49 38  50 38  51 38  60 38  61 38  62 38  63 38  64 38  65 38  66 38  67 38  68 38
+tree 71 38  72 38  75 38  76 38  77 38  78 38  40 39  43 39  45 39  46 39  47 39  48 39  49 39  51 39
+tree 55 39  56 39  59 39  61 39  63 39  64 39  65 39  66 39  70 39  71 39  73 39  75 39  76 39  78 39
+tree 79 39  80 39  40 40  41 40  44 40  45 40  46 40  48 40  49 40  51 40  52 40  55 40  56 40  59 40
+tree 60 40  61 40  62 40  63 40  64 40  65 40  66 40  67 40  68 40  69 40  71 40  72 40  73 40  74 40
+tree 78 40  41 41  42 41  43 41  45 41  46 41  47 41  49 41  50 41  56 41  60 41  61 41  62 41  63 41
+tree 64 41  65 41  66 41  67 41  69 41  70 41  71 41  72 41  73 41  74 41  77 41  79 41  40 42  42 42
+tree 44 42  46 42  47 42  49 42  50 42  51 42  52 42  55 42  60 42  61 42  62 42  63 42  64 42  66 42
+tree 67 42  70 42  71 42  72 42  75 42  77 42  78 42  79 42  41 43  42 43  43 43  45 43  46 43  48 43
+tree 52 43  57 43  60 43  61 43  62 43  64 43  65 43  66 43  67 43  69 43  70 43  72 43  73 43  74 43
+tree 76 43  77 43  78 43  79 43  40 44  41 44  42 44  43 44  44 44  45 44  46 44  48 44  49 44  51 44
+tree 52 44  55 44  56 44  61 44  62 44  64 44  66 44  67 44  68 44  69 44  70 44  71 44  73 44  74 44
+tree 77 44  79 44
+grown 58 12 1.5  65 12 1.5  72 12 1.5  49 13 1.5  58 13 1.35  69 13 0.75  75 13 1.5  48 14 1.5  57 14 0.75  61 14 1.35  45 15 0.75  51 15 1.35  80 16 0.75  51 17 1.35  44 18 1.5  49 18 1.35
+flowers 53 27  55 29  56 25  62 25  61 26  54 30  60 30  65 28  68 29  58 29  52 28
