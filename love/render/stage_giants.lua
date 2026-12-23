@@ -52,6 +52,12 @@ local function trunk(builder, tree)
     end
     if ragged then
         -- The hollow heart of a broken trunk: the inner side of its far wall, dark, with a pale splintered rim.
+        local floor = {}
+        for step = 0, 2 * SIDES - 1 do
+            local angle = step * math.pi / SIDES
+            floor[#floor + 1] = { tree.x + math.cos(angle) * radius * 0.97, tree.y + high * 0.42, tree.z - math.sin(angle) * radius * 0.9 }
+        end
+        painted(builder, INK, 3, { 0.55, 0.5, 0.5 }, floor)
         for step = 0, SIDES - 1 do
             local function far(index, y, inset)
                 local angle = index * math.pi / SIDES
@@ -112,6 +118,16 @@ local function clump(builder, x, y, z, size, salt)
             p[5], q[5], r[5], s[5] = (ring % 2 + 1) / 2, (ring % 2 + 1) / 2, ring % 2 / 2, ring % 2 / 2
             polygon(builder, lit > 0.22 and sunny or dark, scaled(full, lit < -0.35 and 0.72 or 0.95), { p, q, r, s })
         end
+        -- Leaf tips break the outline of every mass.
+        for ring = 1, 4 do
+            local p, q = at(ring, step), at(ring, step + 1)
+            local out_x, out_z = math.cos(angle) * 0.3, math.sin(angle) * 0.26
+            local lit = -math.cos(angle) * 0.6 + rings[ring][2] * 0.9
+            if out_z > -0.1 then
+                painted(builder, LEAF, lit > 0.45 and 0 or lit > -0.05 and 1 or 2, full, { { p[1], p[2], p[3] + 0.01, 0.12 }, { q[1], q[2], q[3] + 0.01, 0.12 },
+                    { (p[1] + q[1]) / 2 + out_x, (p[2] + q[2]) / 2 - 0.22, (p[3] + q[3]) / 2 + out_z, 0.25 } })
+            end
+        end
     end
 end
 
@@ -127,11 +143,11 @@ local function crown(builder, tree)
             { tree.x + out_x * tip + 0.08, high + 1, tree.z + out_z * tip }, { tree.x + out_x * tip - 0.08, high + 1, tree.z + out_z * tip } })
     end
     local masses = {}
-    for ring, count in ipairs({ 11, 8, 4 }) do
+    for ring, count in ipairs({ 19, 16, 11, 6 }) do
         for index = 0, count - 1 do
-            local angle, out = index * 2 * math.pi / count + ring, wide * ({ 0.8, 0.48, 0.16 })[ring]
-            masses[#masses + 1] = { tree.x + math.cos(angle) * out, high + ({ 0.4, 1.5, 2.3 })[ring] + 0.7 * chance(index, ring, 371), tree.z + math.sin(angle) * out * 0.75,
-                wide * (0.26 + 0.08 * chance(index, ring, 372)), index + ring }
+            local angle, out = index * 2 * math.pi / count + ring, wide * (({ 0.86, 0.66, 0.42, 0.18 })[ring] + 0.08 * (chance(index, ring, 373) - 0.5))
+            masses[#masses + 1] = { tree.x + math.cos(angle) * out, high + ({ 0.3, 1.3, 2.1, 2.7 })[ring] + 0.8 * chance(index, ring, 371), tree.z + math.sin(angle) * out * 0.75,
+                wide * (0.15 + 0.08 * chance(index, ring, 372)), index + ring }
         end
     end
     for _, mass in ipairs(masses) do clump(builder, mass[1], mass[2], mass[3], mass[4], mass[5]) end

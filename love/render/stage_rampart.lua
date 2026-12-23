@@ -154,28 +154,28 @@ function StageRampart.portal(builder, portal)
     end
 end
 
--- Steps let into the floor. Down: a stone rim round a well whose steps go north into the dark. Up: a short flight against
--- the wall north of it.
+-- Steps let into the floor, going east as FFA draws them. Down: a stone rim round a well whose steps sink into the dark.
+-- Up: a flight that rises to the wall beside it.
 function StageRampart.stairwell(builder, well)
     local x, y, z = well.x, well.y, well.z
     local light = builder:light(x + 0.5, y + 0.4, z + 0.8)
     if well.up then
-        for step = 0, 4 do
-            local near, up = z + 0.92 - step * 0.18, y + (step + 1) * 0.2
-            plate(builder, INK, DARK, light, x + 0.06, up - 0.2, x + 0.94, up, near)
-            plate(builder, INK, BLACK, light, x + 0.06, up - 0.035, x + 0.94, up, near + LAYER)
-            flat(builder, INK, step % 2 == 0 and WHITE or LIGHT, light, x + 0.06, x + 0.94, up, near, near - 0.18)
+        for step = 0, 5 do
+            local x0, x1, up = x + 0.04 + step * 0.16, x + 0.2 + step * 0.16, y + 0.1 + step * 0.13
+            local lit = scaled(light, 0.82 + 0.05 * step)
+            plate(builder, INK, DARK, light, x0, y, x1, up, z + 0.95)
+            plate(builder, INK, BLACK, light, x0, y, x0 + 0.025, up, z + 0.95 + LAYER)
+            flat(builder, INK, step % 2 == 0 and WHITE or LIGHT, lit, x0, x1, up, z + 0.95, z + 0.05)
+            flat(builder, INK, BLACK, light, x0, x0 + 0.03, up + 0.004, z + 0.95, z + 0.05)
         end
         return
     end
     flat(builder, INK, BLACK, light, x + 0.02, x + 0.98, y + 0.01, z + 0.98, z + 0.02)
-    for _, rim in ipairs({ { x + 0.03, x + 0.97, z + 0.14, z + 0.03 }, { x + 0.03, x + 0.15, z + 0.97, z + 0.03 }, { x + 0.85, x + 0.97, z + 0.97, z + 0.03 } }) do
-        flat(builder, INK, WHITE, light, rim[1], rim[2], y + 0.02, rim[3], rim[4])
-    end
-    flat(builder, INK, BLACK, { 0.3, 0.3, 0.35 }, x + 0.17, x + 0.83, y + 0.025, z + 0.96, z + 0.16)
+    flat(builder, INK, WHITE, light, x + 0.05, x + 0.95, y + 0.02, z + 0.95, z + 0.05)
+    flat(builder, INK, BLACK, { 0.3, 0.3, 0.35 }, x + 0.14, x + 0.86, y + 0.025, z + 0.86, z + 0.14)
     for step = 0, 4 do
-        local near = z + 0.95 - step * 0.15
-        flat(builder, INK, WHITE, scaled(light, 0.95 - step * 0.2), x + 0.17, x + 0.83, y + 0.03, near, near - 0.09)
+        local x0 = x + 0.14 + step * 0.13
+        flat(builder, INK, WHITE, scaled(light, 0.9 - step * 0.19), x0, x0 + 0.09, y + 0.03, z + 0.86 - step * 0.012, z + 0.14 + step * 0.035)
     end
 end
 

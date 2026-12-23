@@ -45,7 +45,7 @@ High places (map $0F, `love/render/stage_heights.lua`, records in `love/world/st
 opening in masonry; a door needs a `decided`), `stairwell x z down|up`, `torch x z…`, `banner x z…`, `cloud x z height size…`, `giant x z radius height [crown=R]`
 (a giant tree; without a crown an ancient broken trunk), `fallen x0 x1 z area` (a fallen trunk as a bridge), `span … rope` (a rope bridge), `bridge … rows=N`,
 `plug x z $xx` (a block of wall on a walked cell while the room shows picture $xx there) and `planks x0 x1 z area $xx` (a landing a story lays over water).
-`growth=sky` is open sky, for ground no lower than -3.9; `gloom=1` on the stage line lights a place by its torches alone.
+`growth=sky` is open sky, for ground no lower than -3.9; `growth=crags` (`love/render/stage_crag.lua`) grows peaks out of high rock and `growth=rubble` low blocks with moss between; `gloom=1` on the stage line lights a place by its torches alone.
 Letters belong to one file. Area names belong to the world: the same name in two sheets is the same ground and must be declared alike.
 
 ## Designing
