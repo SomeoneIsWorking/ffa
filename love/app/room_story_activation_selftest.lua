@@ -22,6 +22,14 @@ function Selftest.new_session(filesystem, rom)
     return app
 end
 
+-- A session nothing can hurt, for the walks that are about the way and not the monsters on it
+-- (love/app/player_contact_selftest.lua is where the player is hurt).
+function Selftest.unharmed(app)
+    app.player_hurt = setmetatable({ is_active = function() return true end,
+        tick = function() return { phase = "none", hidden = false } end }, { __index = app.player_hurt })
+    return app
+end
+
 function Selftest.floor_in(world, room_x, room_z)
     for z = room_z * ROOM_DEPTH + 1, room_z * ROOM_DEPTH + ROOM_DEPTH - 1, 0.5 do
         for x = room_x * ROOM_WIDTH + 1, room_x * ROOM_WIDTH + ROOM_WIDTH - 1, 0.5 do

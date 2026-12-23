@@ -1,11 +1,11 @@
 ---
 id: 172
 title: Spike-damage metatiles do not hurt the player
-status: open
+status: resolved
 symptom: Walking onto a damage metatile (attribute bit 15 clear, $3000 bits set) costs no HP in the LÖVE session.
 tags: love,room,combat,touch
 created: 2026-10-09
-updated: 2026-10-09
+updated: 2026-12-23
 state-items: S007
 ---
 
@@ -25,3 +25,9 @@ the word. There is no LÖVE owner for `wPlayerDamagedTimer` or the player's hurt
 
 Give the player's damage timer and hurt flags one owner, shared with enemy contact damage when that lands, then add the damage half
 of `00:1700` to `Touch.find`'s caller with a selftest on an authored damage metatile.
+
+## Fix
+
+`love/game/player_hurt.lua` owns `wPlayerDamagedTimer` and the `$C1` class for hits and spikes alike, and
+`love/app/player_contact.lua` applies it in the session: `PlayerContact.spikes` reads the level through
+`Touch.spike_level`. `love/app/player_contact_selftest.lua` covers the touch, the spike and the death that follows.

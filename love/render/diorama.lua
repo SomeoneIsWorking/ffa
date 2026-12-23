@@ -103,9 +103,9 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         draw_sprites(world, projectiles, projection, "projectile", projectile_colors, nil, stage)
         for _, anchor in ipairs(standing) do anchors[#anchors + 1] = anchor end
         local pose = PlayerRender.pose(player.poses, player)
-        if pose then
+        if pose and not PlayerRender.hidden(player) then
             sprite_gpu:draw(player, pose, player_anchor, projection, "actor", player_colors)
-        else
+        elseif not pose then
             local px, py = projection:screen(player_anchor)
             PlayerRender.draw_fallback(player, px, py, projection.scale)
         end

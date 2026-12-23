@@ -78,6 +78,7 @@ function App.new(filesystem, arguments)
         player_status = PlayerStatus.new(0),
         status_infliction = StatusInfliction.new(),
         player_object = nil,
+        player_hurt = nil,
         shield_contact = nil,
         last_shield_contact = nil,
         last_status_tick = nil,
@@ -102,6 +103,7 @@ function App.new(filesystem, arguments)
         room_npc_lifecycle = nil,
         room_session = nil,
         chest_session = nil,
+        chest_scripts = {}, touched_object_id = nil, -- wOpenChestScript1..3, wNPCDroppingChest
         room_story_session = nil,
         room_story_events = nil,
         room_story_visual_effects = nil,
@@ -267,6 +269,7 @@ function App:update(delta_seconds)
         if not ModalLadder.advance(self, frame) and not self.room_session:offstage() then
             GameplayTick.run(self, frame)
         end
+        if SessionLifecycle.reset(self) then break end
         RoomFlow.check_all_enemies_defeated(self)
         -- One sound tick per fixed step: the source runs soundEffectPlayStep once per frame, and
         -- the decoded voice renders a frame of PCM per advance.

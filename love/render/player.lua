@@ -45,9 +45,19 @@ function PlayerRender.draw_fallback(simulation, screen_x, screen_y, scale)
     love.graphics.circle("line", screen_x, screen_y - scale * 0.2, math.max(5, scale * 0.22))
 end
 
+-- A blinking player is drawn from sprite base $30, whose tiles are blank.
+function PlayerRender.hidden(player)
+    return player.out_of_view == true or player.hurt_hidden == true and player.script_pose == nil
+end
+
 function PlayerRender.pose(pose_set, player)
     local index = PlayerRender.pose_index(player)
     if not pose_set or not index then return nil end
+    -- A script's lying-down, hurt or minecart pose wins over a hit's (getModifiedPlayerState 01:495D runs last).
+    local special = player.script_pose or player.hurt_pose
+    if special and pose_set.special then
+        return pose_set.special[special].poses[DIRECTIONS[player.facing] + 1]
+    end
     local forms = pose_set.forms
     if forms and player.form and player.form ~= "normal" then
         local form = forms[player.form]
@@ -64,6 +74,7 @@ function PlayerRender.palette(pose_set)
 end
 
 function PlayerRender.dark_active(player)
+    if type(player) == "table" and player.status and player.status.script_darkness then return true end
     local special_flags = PlayerRender.special_flags(player)
     if special_flags == nil then return false end
     return math.floor(special_flags / PlayerStatus.DARK) % 2 == 1

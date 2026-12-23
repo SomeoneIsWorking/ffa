@@ -4,6 +4,7 @@
 local AttackLaunch = require("love.app.attack_launch")
 local Input = require("love.input")
 local ObjectTouch = require("love.app.object_touch")
+local PlayerContact = require("love.app.player_contact")
 local PlayerStatusFlow = require("love.app.player_status_flow")
 local RoomDoor = require("love.app.room_door")
 local RoomFlow = require("love.app.room_flow")
@@ -66,11 +67,11 @@ local function tick_actors(app)
         assert(spawned.ok, spawned.error)
     end
     local player_facing = Simulation.FACING_INDEX[app.simulation.facing]
-    local projectile_update = app.projectile_runtime:tick(app.simulation.position, player_facing, app.targets)
+    local projectile_update = app.projectile_runtime:tick(app.simulation.position, player_facing, app.targets,
+        not PlayerContact.vulnerable(app))
     assert(projectile_update.ok, projectile_update.error)
     for _, hit in ipairs(projectile_update.hits) do
-        assert(app.player_vitals:subtract_damage(hit.damage).ok)
-        PlayerStatusFlow.queue_after_hit(app, hit)
+        if hit.damage > 0 and PlayerContact.vulnerable(app) then PlayerContact.wound(app, hit, hit.position, hit.direction) end
     end
 end
 
@@ -82,20 +83,21 @@ end
 
 local function move_player(app, movement)
     local before_move = app.simulation.position
-    local door = RoomDoor.before_move(app, movement)
+    local thrown = PlayerContact.advance_hurt(app)
+    local door = thrown and { ok = true } or RoomDoor.before_move(app, movement)
     assert(door.ok, door.error)
     start_found_story(app, door)
-    local stepped = app.simulation:tick(door.started and {} or movement)
+    if door.started then app.player_hurt:stop_throw() end
+    local stepped = not thrown and app.simulation:tick(door.started and {} or movement)
     local touched = ObjectTouch.after_move(app, before_move, stepped)
     assert(touched.ok, touched.error)
     -- checkNpcsForCollisions runs from moveObject, so the pass follows the move and precedes
     -- activation; the owner keeps the direction byte's $40 pushed bit across the facing change.
     local followed = ShieldContactSession.follow(app.player_object, app.simulation.position, app.simulation.facing)
     assert(followed.ok, followed.error)
-    local contact = app.shield_contact:resolve(app.targets,
-        app.player_combat.shield_elements or 0, app.player_combat.main_game_state or 0)
-    assert(contact.ok, contact.error)
-    app.last_shield_contact = contact.blocked and contact.object_id or nil
+    PlayerContact.resolve_bodies(app)
+    local spiked = PlayerContact.spikes(app, before_move)
+    assert(spiked.ok, spiked.error)
     local activated = RoomFlow.activate(app, false)
     assert(activated.ok, activated.error)
     local probed = RoomTouch.after_move(app, before_move)
@@ -109,6 +111,7 @@ function GameplayTick.run(app, frame)
     local movement = app.attack_runtime:is_active() and {} or frame.actions
     tick_actors(app)
     move_player(app, movement)
+    PlayerContact.check_death(app)
 end
 
 return GameplayTick

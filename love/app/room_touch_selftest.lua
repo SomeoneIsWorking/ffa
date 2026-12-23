@@ -106,7 +106,7 @@ end
 
 -- New Game, the walk to 00(8,7)'s door and its touch into Topple 0E(0,1), through App:update.
 function Selftest.walk_into_topple(filesystem, rom)
-    local app = Activation.new_session(filesystem, rom)
+    local app = Activation.unharmed(Activation.new_session(filesystem, rom))
     Activation.finish_story(app)
     local directions = assert(Selftest.path_to(app, BELOW_DOOR, on_door), "no authored path from the spawn reaches the tile below 00(8,7)'s door")
     local stories = 0

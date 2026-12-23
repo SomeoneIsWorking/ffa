@@ -13,6 +13,8 @@ Player.WALKING_ANIMATION_OFFSET = 0x10
 Player.MOOGLE_ANIMATION_OFFSET = 0xC0
 Player.MOOGLE_TILE_FIRST = 0x9C
 Player.MOOGLE_TILE_LAST = 0xB3
+-- The base offsets getModifiedPlayerState 01:495D and playerDamagedEffect 01:4B4D hand the sprite loader.
+Player.SPECIAL_TILE_ORDER_BASE = { hurt = 0x20, minecart = 0xA0, down = 0xB0 }
 Player.FORM_TILE_ORDER_BASE = {
     chocobo = 0x100,
     chocobot = 0x120,
@@ -149,7 +151,7 @@ function Player.decode_pose(rom, direction, walking, moogle)
 end
 
 function Player.decode_form_pose(rom, form, direction, walking)
-    local base = Player.FORM_TILE_ORDER_BASE[form]
+    local base = Player.FORM_TILE_ORDER_BASE[form] or Player.SPECIAL_TILE_ORDER_BASE[form]
     if not base then
         return failure("player form has no source tile-order page")
     end
@@ -199,6 +201,15 @@ function Player.decode_pose_set(rom)
             end
         end
     end
+    local special = {}
+    for name in pairs(Player.SPECIAL_TILE_ORDER_BASE) do
+        special[name] = { poses = {} }
+        for direction = 0, Player.DIRECTION_COUNT - 1 do
+            local pose, pose_error = Player.decode_form_pose(rom, name, direction, false)
+            if not pose then return nil, pose_error end
+            special[name].poses[direction + 1] = pose
+        end
+    end
     local forms = {}
     for form in pairs(Player.FORM_TILE_ORDER_BASE) do
         local form_poses = {}
@@ -213,7 +224,7 @@ function Player.decode_pose_set(rom)
         end
         forms[form] = { poses = form_poses }
     end
-    return { poses = poses, forms = forms,
+    return { poses = poses, forms = forms, special = special,
         palette = StatusPalette.from_rom(rom, Player.DARK_PALETTE_OPERANDS) }
 end
 

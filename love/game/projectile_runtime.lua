@@ -125,7 +125,8 @@ function ProjectileRuntime:_damage_result(hit, player_position, player_facing)
     return damage
 end
 
-function ProjectileRuntime:tick(player_position, player_facing, targets)
+-- `untouchable`: the player's collision class is not $C9, so a projectile passes through it (09:4399).
+function ProjectileRuntime:tick(player_position, player_facing, targets, untouchable)
     local results = {}
     local hits = {}
     self.last_player_damage = -1
@@ -138,7 +139,7 @@ function ProjectileRuntime:tick(player_position, player_facing, targets)
             owner_state = self:_owner_state(targets, projectile.owner_object_id)
         end
         local result = projectile:tick(Walkability.step_query(self.world, self.obstruction),
-            player_position, owner_state)
+            not untouchable and player_position or nil, owner_state)
         if not result.ok then
             return failure(string.format("projectile slot %d failed: %s", index - 1, result.error))
         end

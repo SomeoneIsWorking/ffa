@@ -47,6 +47,8 @@ function Simulation.new(start_position, navigation, obstruction)
         walking = false,
         form = PlayerForm.NORMAL,
         tick_count = 0,
+        -- setObjectSpeed for the player: source pixels a tick. 2 on a mount and under $88 SetFastMovement.
+        speed = 1,
         navigation = navigation,
         obstruction = obstruction,
     }, Simulation)
@@ -55,6 +57,42 @@ end
 -- The authored map the player walks; a room load to another map rebinds it.
 function Simulation:bind_world(navigation, obstruction)
     self.navigation, self.obstruction = navigation, obstruction
+end
+
+-- snapObjectToNearestTile8: the player onto the 8px grid of its room.
+function Simulation:snap_to_grid()
+    local source = self.navigation:source_pixel_position(self.position)
+    local room = self.navigation:room_position(self.position)
+    if not source or not room then
+        return { ok = false, error = "player snap has no source room projection" }
+    end
+    local snapped = RoomObjectCollision.snap_position_to_nearest_tile_8px(source)
+    if not snapped.ok then return snapped end
+    local projected = self.navigation:position_from_source(room, snapped.position)
+    if not projected then
+        return { ok = false, error = "player snapped outside authored terrain" }
+    end
+    self.position = projected
+    return { ok = true }
+end
+
+-- A forced move of up to `pixels` source pixels toward `facing`, stopped by the first refused pixel and
+-- by the edge of the room (a thrown player cannot leave it, 01:4A7C). Returns the pixels moved.
+function Simulation:push(facing, pixels)
+    local step, moved = STEPS[facing], 0
+    self.tick_count = self.tick_count + 1
+    self.facing, self.walking = facing, false
+    local room = self.navigation.room_position and self.navigation:room_position(self.position)
+    for _ = 1, pixels do
+        local destination = { x = self.position.x + step.x, y = self.position.y, z = self.position.z + step.z }
+        local floor = Walkability.floor_for_step(self.navigation, self.obstruction, self.position, destination)
+        if floor == nil then break end
+        destination.y = floor
+        local entered = room and self.navigation:room_position(destination)
+        if room and (not entered or entered.x ~= room.x or entered.z ~= room.z) then break end
+        self.position, moved = destination, moved + 1
+    end
+    return moved
 end
 
 function Simulation:set_form(form)
@@ -70,19 +108,9 @@ function Simulation:set_form(form)
         or type(self.navigation.position_from_source) ~= "function" then
         return { ok = false, error = "player form transition has no source position owner" }
     end
-    local source = self.navigation:source_pixel_position(self.position)
-    local room = self.navigation:room_position(self.position)
-    if not source or not room then
-        return { ok = false, error = "player form transition has no source room projection" }
-    end
-    local snapped = RoomObjectCollision.snap_position_to_nearest_tile_8px(source)
+    local snapped = self:snap_to_grid()
     if not snapped.ok then return snapped end
-    local projected = self.navigation:position_from_source(room, snapped.position)
-    if not projected then
-        return { ok = false, error = "player form transition snapped outside authored terrain" }
-    end
-    self.position = projected
-    self.form, self.walking = form, false
+    self.form, self.walking, self.speed = form, false, form == PlayerForm.NORMAL and 1 or 2
     return { ok = true, changed = true, form = form,
         collision_flags = PlayerForm.source_collision_flags(form), position = self.position }
 end
@@ -95,6 +123,7 @@ local function copy_position(position)
     return { x = position.x, y = position.y, z = position.z }
 end
 
+-- One tick of the pad: `speed` pixels, stopped by the first refused one. Answers whether it moved.
 function Simulation:tick(actions)
     self.tick_count = self.tick_count + 1
     self.walking = false
@@ -103,6 +132,14 @@ function Simulation:tick(actions)
     if not direction then
         return false
     end
+    local moved = self:_step(direction)
+    for _ = 2, moved and self.speed or 1 do
+        if not self:_step(direction) then break end
+    end
+    return moved
+end
+
+function Simulation:_step(direction)
     local step = STEPS[direction]
     local destination = { x = self.position.x + step.x, y = self.position.y, z = self.position.z + step.z }
     self.facing = direction

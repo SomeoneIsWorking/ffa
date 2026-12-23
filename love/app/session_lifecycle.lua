@@ -2,6 +2,7 @@
 -- owners from the canonical new-game projection; this module puts them in the App, binds the long-lived
 -- runtimes to them, activates the area around the spawn, and restores a save into the same session.
 local RoomDoor = require("love.app.room_door")
+local PlayerHurt = require("love.game.player_hurt")
 local RoomFlow = require("love.app.room_flow")
 local SessionBootstrap = require("love.app.session_bootstrap")
 local SessionSnapshot = require("love.game.session_snapshot")
@@ -22,9 +23,22 @@ function SessionLifecycle.clear(app)
     app.player_combat, app.inventory, app.progression = nil, nil, nil
     app.player_vitals, app.player_mana, app.player_stats, app.will_charge = nil, nil, nil, nil
     app.random_state, app.accumulator = nil, 0
+    app.player_hurt = PlayerHurt.new()
+    app.chest_scripts, app.touched_object_id, app.reset_requested = {}, nil, false
+    app.next_room = nil -- wNextRoomOverride
     app.player_object, app.shield_contact, app.last_shield_contact = nil, nil, nil
     app.projectile_runtime:clear()
     if app.shop_window then app.shop_window:close() end
+end
+
+-- $C8 ResetGame's FullReset, once the tick that asked for it is over: silence and the title screen.
+function SessionLifecycle.reset(app)
+    if not app.reset_requested then return false end
+    SessionLifecycle.clear(app)
+    app.message_controller:reset()
+    assert(app.audio_session:music_request(0).ok)
+    app.title_screen:open()
+    return true
 end
 
 -- The one path from a decision to a live session. The canonical new-game owner installs every

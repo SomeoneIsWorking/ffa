@@ -171,7 +171,8 @@ local function publish_target(target, reaction)
 end
 
 -- $4670, $4681 and $4699 each fall through to $46d4 `playerHit` and return $c9, which ends the scan.
--- None of the reaction's writes happens on any of those three paths.
+-- None of the reaction's writes happens on any of those three paths; the caller hurts the player with the
+-- answered target (love/app/player_contact.lua).
 local function refusal_reason(block)
     if not block.directional then return "the player is not facing the contact" end
     if not block.behavior_below_limit then return "the target behaviour byte is not below $20" end
@@ -211,7 +212,7 @@ function Contact:resolve(targets, shield_elements, main_game_state)
     self.last_pass_result = { object_id = target.object_id, blocked = block.shielded, decision = block }
     if not block.shielded then
         return {
-            ok = true, blocked = false, object_id = target.object_id, decision = block,
+            ok = true, blocked = false, object_id = target.object_id, target = target, decision = block,
             reason = refusal_reason(block),
         }
     end

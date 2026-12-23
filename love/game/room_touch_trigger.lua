@@ -103,4 +103,20 @@ function Touch.find(probes, attribute_at, record)
     return { ok = true }
 end
 
+-- The spike half of tileScriptOrSpikeDamage (00:1746-177D) for one move's probes: a metatile being
+-- entered with no script bit, no $4000 bit and a level in its $3000 bits. The first one starts the
+-- player's damage timer, which ends the check for the rest. Answers the level, 1-3, or nil.
+function Touch.spike_level(probes, attribute_at)
+    for _, probe in ipairs(probes) do
+        local word, word_error = attribute_at(probe.x, probe.y)
+        if not word then return nil, word_error end
+        local level = math.floor(word / 0x1000) % 4
+        if word < Touch.SCRIPT_BIT and math.floor(word / 0x4000) % 2 == 0 and probe.direction < Touch.LEAVING
+            and level > 0 then
+            return level
+        end
+    end
+    return nil
+end
+
 return Touch

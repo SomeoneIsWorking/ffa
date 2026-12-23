@@ -86,7 +86,7 @@ end
 
 -- New Game, the walk to 00(9,5)'s cave mouth and its touch into 0D(0,5), through App:update.
 function Selftest.walk_into_cave(filesystem, rom)
-    local app = Activation.new_session(filesystem, rom)
+    local app = Activation.unharmed(Activation.new_session(filesystem, rom))
     Activation.finish_story(app)
     assert(RoomTouch.path_to(app, LOWER_MOUTH, function() return false end) == nil,
         "FFA's shrubs keep the spawn from 00(9,6)'s mouth, which only the cave leads to")
