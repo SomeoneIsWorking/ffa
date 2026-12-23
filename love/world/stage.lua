@@ -69,7 +69,7 @@ function Stage.compose(sources, lend)
     local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {},
         plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, sands = {}, footbridges = {}, caves = {}, vaults = {}, moats = {}, skulls = {}, vapours = {}, pools = {}, castles = {},
         village = {}, things = {}, masonry = {},
-        raised = {}, blocked = {}, decided = {}, drawn = {}, town = {}, walls = {}, works = {},
+        raised = {}, heights = {}, creepers = {}, torches = {}, blocked = {}, decided = {}, drawn = {}, town = {}, walls = {}, works = {},
         x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
     local by_name = {}
     for _, source in ipairs(sources) do
@@ -78,7 +78,7 @@ function Stage.compose(sources, lend)
         local records = sheet.records
         assert(rawget(records, "name") and rawget(records, "width"), source.path .. " has no plan")
         assert(not stage.map or stage.map == records.map and stage.indoors == records.indoors, source.path .. " is of another place")
-        sheet.name, stage.name, stage.map, stage.indoors, stage.apart = records.name, stage.name or records.name, records.map, records.indoors, records.apart
+        sheet.name, stage.name, stage.map, stage.indoors, stage.apart, stage.gloom = records.name, stage.name or records.name, records.map, records.indoors, records.apart, records.gloom
         stage.x0, stage.z0 = math.min(stage.x0, records.x0), math.min(stage.z0, records.z0)
         stage.x1, stage.z1 = math.max(stage.x1, records.x0 + records.width), math.max(stage.z1, records.z1)
         by_name[sheet.name] = sheet
@@ -204,6 +204,33 @@ function Stage:_walk()
             self.walk[key(x, bridge.z - bridge.area.row)] = { area = bridge.area, level = bridge.area.level, z = bridge.z }
         end
     end
+    for _, creeper in ipairs(self.creepers) do self:_climb_about(creeper) end
+end
+
+-- Ivy a player climbs about in, up, down and sideways, with ledges here and there: FFA's rows go straight up the rock, one
+-- to a level. Ground before that rock at its row's own height is such a ledge. All of it is one level to the walk, and
+-- `lift` knows how high each part is.
+function Stage:_climb_about(creeper)
+    local ledges = {}
+    for at, walked in pairs(self.walk) do
+        if walked.z == creeper.z + 1 and walked.area.level == creeper.high - (walked.z - walked.area.row) then ledges[walked.area] = true end
+    end
+    for at, walked in pairs(self.walk) do
+        if ledges[walked.area] then walked.height, walked.level = walked.level, creeper.base end
+    end
+    for _, run in ipairs(creeper.runs) do
+        for row = run.first, run.last do
+            local at = key(run.x, row)
+            assert(not self.walk[at], string.format("%s: ivy crosses walked ground at %d,%d", self.name, run.x, row))
+            self.walk[at] = { level = creeper.base, creeper = creeper }
+        end
+    end
+    for _, perch in ipairs(creeper.perches) do
+        for x = perch.x, perch.x1 do
+            assert(not self.walk[key(x, perch.row)], self.name .. ": a perch crosses walked ground at row " .. perch.row)
+            self.walk[key(x, perch.row)] = { level = creeper.base, perch = perch }
+        end
+    end
 end
 
 -- The bridge's height at a part of its length, from 0 at its north bank to 1: it climbs, and it is arched.
@@ -295,8 +322,14 @@ function Stage:lift(position)
             z = climb.z + 1 + (climb.kind == "vine" and CLIMB_GAP * math.min(1, 2 * down, 2 * (drop - down))
                 or climb.run * down / drop) }
     end
+    if walked.perch then
+        return { x = position.x, y = walked.perch.y, z = walked.perch.z + (position.z - walked.perch.row) * walked.perch.deep }
+    end
+    if walked.creeper then
+        return { x = position.x, y = walked.creeper.high - position.z, z = walked.creeper.z + 1 + CLIMB_GAP, climbing = true }
+    end
     local cell = key(column, math.floor(position.z + walked.area.row))
-    return { x = position.x, y = walked.level + (self.raised[cell] or 0),
+    return { x = position.x, y = (walked.height or walked.level) + (self.raised[cell] or 0),
         z = position.z + walked.area.row + (self.landings[key(column, row)] or 0) * (row + 1 - position.z) }
 end
 

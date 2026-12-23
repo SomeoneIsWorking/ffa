@@ -1,0 +1,109 @@
+# The court at the towers' foot: map $0F, rooms (5,4) and (6,4), designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# A flagged court with the great wall over its east and nothing but sky behind its colonnade.
+#
+# How FFA's picture was read
+# - The stair in the wall is 6 tiles high, so the ledge at its head is 6 over the court. It leads into map $06.
+# - The step at (51,39) goes down into map $05. A story shuts it with a block of wall and opens it again: FFA puts $30, then $13, there.
+# - In the north, sky shows between two pillars, over a battlement a player cannot reach.
+# What was decided
+# - Invented: the ledge and the door at the stair's head, the wall's upper storey, the lower roof in the south and the crag under it all.
+stage tower-foot map=0f rooms=5,4:6,4 origin=41,20 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour cobble  $c3
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+
+#    letter name            level picture row ground
+area c tower-foot-court     2     $98 0   walk face=$55
+area C tower-foot-edge      2     $98 -   rock face=$55
+area l tower-foot-landing   1     $98 -1  walk face=$55
+area L tower-foot-low-roof  1     $98 -   rock face=$55
+area g tower-foot-sill      8     $98 5   walk face=$55
+area G tower-foot-ledge     8     $98 -   rock face=$55
+area w tower-foot-great-wall 13    $c3 -   rock face=$55
+area k tower-foot-keep      18    $c3 -   rock face=$55
+area p tower-foot-pillar    6     $98 -   rock face=$55
+area q tower-foot-roof      -1    $c3 -   rock face=$55
+area s tower-foot-sky       -3.9  $e4 -   rock growth=sky
+area r tower-foot-crag      -2    $41 -   rock growth=crags
+
+#                 50        60        70
+#                 |         |         |
+plan 20  ssssssssssssssssssssssssssssssssssssss
+plan 21  ssssssssssssssssssssssssssssssssssssss
+plan 22  ssssssssssssssssssssssssssssssssssssss
+plan 23  ssssssssssssssssssssssssssssssssssssss
+plan 24  ssssssssssssssssssssskkkkkkkkkssssssss
+plan 25  ssssssssssssssssssssskkkkkkkkkssssssss
+plan 26  ssssssssssssssssssssskkkkkkkkkssssssss
+plan 27  ssssssssssssssssssssskkkkkkkkkssssssss
+plan 28  ssssssssssssssssssssskkkkkkkkkssssssss
+plan 29  sssssssssssssssssswwwwwwwwwwwwwwssssss
+plan 30  sssssssssssssssssswwwwwwwwwwwwwwssssss
+plan 31  sssssssssssssssssswwwwwwwwwwwwwwssssss
+plan 32  sssssssssssssssssswwwwwwwwwwwwwwssssss
+plan 33  ssssssssspsssssssswwwwwwwwwwwwwwrrrsss
+plan 34  ssssssssspCCCppCCCwwwwwwwwwwwwwwrrrsss
+plan 35  sssssssssCccccccccwwwwwwwwwwwwwwrrrsss
+plan 36  sssssssssCccccccccGGGGGGGGgGGGssrrrsss
+plan 37  sssssssssCccccccccCCCCCCCCCCCsssrrrsss
+plan 38  sssssrrrsCcCccccccccccccccccssssssssss
+plan 39  sssssrrrsClCCCCCCCCCCCCCCCCCCsssssssss
+plan 40  sssssrrrsssssqqqqqqqqqqqqqsrrrrrssssss
+plan 41  sssssrrrsssssqqqqqqqqqqqqqsrrrrrssssss
+plan 42  sssssssssssssqqqqqqqqqqqqqsrrrrsssssss
+plan 43  sssssssssrrrsqqqqqqqqqqqqqssssssssssss
+plan 44  ssssssssrrrrrssqqqqqqqssssssssssssssss
+plan 45  sssssssssrrrsssqqqqqqqssssssssssssssss
+plan 46  ssssssssssssssssssssssssssssssssssssss
+plan 47  ssssssssssssssssssssssssssssssssssssss
+plan 48  ssssssssssssssssssssssssssssssssssssss
+
+wedge 68 40 nw s  72 40 ne s  68 42 sw s  71 42 se s
+wedge 46 38 nw s  48 38 ne s  46 41 sw s  48 41 se s
+wedge 50 43 nw s  52 43 ne s  50 45 sw s  52 45 se s
+wedge 73 33 nw s  75 33 ne s  73 37 sw s  75 37 se s
+climb stairs 67 36 g c depth=1
+climb stairs 51 38 c l
+plug 51 38 $30
+
+portal 67 35 door
+portal 61 35 dark width=3 high=2.4 sill=1
+portal 64 28 dark width=2 high=2.2
+portal 67 28 dark width=2 high=2.2
+portal 61 36 bars high=1.4
+portal 64 36 bars high=1.4
+banner 60 35  65 35
+torch 60 36  63 36  65 36
+parapet 50 35 50 39 w  52 39 69 39 s  52 38 52 38 s  51 34 53 34 n  56 34 58 34 n  69 37 69 38 e  59 36 66 36 s  68 36 70 36 s
+parapet 59 35 72 35 s  72 29 72 34 e  59 29 59 34 w  59 29 61 29 n  71 29 72 29 n  62 28 70 28 s  62 24 70 24 n  62 25 62 27 w  70 25 70 27 e
+parapet 54 41 54 43 w  66 41 66 43 e  54 43 55 43 s  63 43 66 43 s  56 45 62 45 s
+
+ivy 59 35 13 9
+ivy 66 36 8 3
+ivy 63 36 8 4.5
+ivy 60 36 8 5
+ivy 69 36 7.5 2.5
+ivy 70 36 8 0
+ivy 57 39 2 -1
+ivy 54 34 6 3
+cloud 45 24 -3 2.8  54 26 -2.6 3  52 31 -3 2.2  46 32 -3 2  57 22 -3.3 2.2  75 24 -3 2.2  76 30 -3 1.6  44 45 -3 2.4  69 45 -2.6 2.8  76 41 -3 1.8  43 37 -3 1.6  57 47 -3.4 1.8
+
+decided 60 32 FFA's ivy high on the wall, where nobody can climb
+decided 61 32 FFA's ivy high on the wall, where nobody can climb
+decided 64 32 FFA's ivy high on the wall, where nobody can climb
+decided 65 32 FFA's ivy high on the wall, where nobody can climb
+decided 69 32 FFA's ivy high on the wall, where nobody can climb
+decided 60 33 FFA's ivy high on the wall, where nobody can climb
+decided 65 33 FFA's ivy high on the wall, where nobody can climb
+decided 69 33 FFA's ivy high on the wall, where nobody can climb
+decided 60 34 FFA's ivy high on the wall, where nobody can climb

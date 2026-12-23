@@ -106,8 +106,8 @@ rail 68 68 19
 doorway 54 55 19 y=9 high=3
 window 44 45 16 y=9 high=5
 window 64 65 16 y=9 high=5
-banner 48 48 16 y=9 high=5
-banner 61 61 16 y=9 high=5
+pennon 48 48 16 y=9 high=5
+pennon 61 61 16 y=9 high=5
 window 41 41 16 y=9 high=5
 window 68 68 16 y=9 high=5
 hall 38 71 15 high=1 depth=10

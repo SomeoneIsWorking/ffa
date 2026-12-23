@@ -233,7 +233,7 @@ local function doorway(builder, work)
 end
 
 -- A cloth hanging down a wall, its foot cut to two points.
-local function banner(builder, work)
+local function pennon(builder, work)
     local middle, top, foot, z = (work.x + work.x1 + 1) / 2, work.y + work.high, work.y + work.high * 0.38, work.z + PROUD
     local half = (work.x1 - work.x + 1) * 0.36
     local light = builder:light(middle, top - 0.8, z + 0.5)
@@ -269,7 +269,7 @@ local function window(builder, work)
 end
 
 -- A step down out of a floor, seen from above: treads running into the dark.
-local function stairwell(builder, work)
+local function stairhead(builder, work)
     local x0, x1, y, z = work.x, work.x1 + 1, work.y, work.z
     local light = builder:light((x0 + x1) / 2, y + 0.3, z + 1.3)
     slab(builder, STONE, BLACK, light, x0 + 0.04, x1 - 0.04, y + 0.006, z + 1, z)
@@ -334,7 +334,7 @@ end
 
 StageTemple.block, StageTemple.plate, StageTemple.slab, StageTemple.STONE, StageTemple.BRICK = block, plate, slab, STONE, BRICK
 StageTemple.MODELS = { column = column, entablature = entablature, rail = rail, cornice = cornice, emblem = emblem, lattice = lattice, pilaster = pilaster,
-    doorway = doorway, banner = banner, window = window, stairwell = stairwell, steps = steps }
+    doorway = doorway, pennon = pennon, window = window, stairhead = stairhead, steps = steps }
 StageTemple.GROWTHS = { marble = marble, chequer = chequer }
 StageTemple.CHANGED = { [0x2F] = shut_edge }
 StageTemple.HEIGHTS = {

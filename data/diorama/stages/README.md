@@ -46,9 +46,17 @@ A town's pictures: `$00`-`$7f` are the overworld's, and `$80` + n is picture n o
 A room's walls: `walls plaster|log HEIGHT`, thick, their tops dark, low toward the camera; the room lies in the dark; the plan's rock cells are where they stand.
 A room's furniture: `thing KIND x z wide long [on=H]`, `on` where FFA lets the player stand on it, H high. FFA's: `brazier|bed|bedfoot|table|stool|bench|jar|crate|rug|carpet|shutter`.
 Invented: `window|shelf|arms` hang on the far wall and are placed on its cells, `wares x z` lie on a counter. `06-bogards-house.stage` and `04-inn.stage` are worked examples.
+High places (map $0F, `love/render/stage_heights.lua`, records in `love/world/stage_records_heights.lua`; only for `apart` places):
+`parapet x0 z0 x1 z1 s|n|e|w …` (battlements on that side of a run of unwalked cells), `portal x z door|dark|bars|sky [width=N] [high=H] [foot=LEVEL] [sill=1]` (an arched
+opening in masonry; a door needs a `decided`), `stairwell x z down|up`, `torch x z…`, `banner x z…`, `giant x z radius height [crown=R]`
+(a giant tree; without a crown an ancient broken trunk), `outfall x z height` (a drain's mouth in the wall that pours into the water before it), `fallen x0 x1 z area` (a fallen trunk as a bridge), `span … rope` (a rope bridge), `bridge … rows=N`,
+`plug x z $xx` (a block of wall on a walked cell while the room shows picture $xx there) and `planks x0 x1 z area $xx` (a landing a story lays over water).
+`creeper z height x row0 row1 …` is ivy the player climbs about in, up, down and sideways, on the face of the rock at z (`height` is that of FFA's picture row 0), and
+`perch x0 x1 row` a turfed shelf in it that stands out over whatever is below; walked ground before the rock at its row's height is a ledge of it too.
+`growth=sky` is open sky, for ground no lower than -3.9; `growth=crags` (`love/render/stage_crag.lua`) grows peaks out of high rock and `growth=rubble` low blocks with moss between; `gloom=1` on the stage line lights a place by its torches alone, its water dark.
 What was built on the ground (`love/world/stage_masonry.lua`), as `KIND x0 x1 z name=value…`; `y=` lifts one off its ground, `high=` is its height:
 halls `column` (as deep as it is wide, its front at z; `engaged=1` keeps only its front cells), `entablature` (the beam on columns), `rail` (a balustrade), `cornice` (a raised
-floor's southern edge), `emblem` (FFA's star), `lattice|window|banner|pilaster|doorway` (on the wall whose cell is z), `stairwell`, `steps` (over `climb stairs` of the same cells, `drop=` `runs=`);
+floor's southern edge), `emblem` (FFA's star), `lattice|window|pennon|pilaster|doorway` (on the wall whose cell is z), `stairhead`, `steps` (over `climb stairs` of the same cells, `drop=` `runs=`);
 strongholds `tower` (`roof=cone|bare`), `crenel` (merlons, `side=south|north|east|west`, the last two down to `z1=`), `gatehouse` (`gate=open|shut`, through a wall `high`), `hall` (tiled, `depth=` cells);
 mountains `peak` (`high=` `wide=`), `puff` (`size=` `over=`). `growth=marble|chequer|cloud|firn` are their grounds; `colour slate $39` colours roofs, cloth and glass.
 `seal MODEL $xx x z…` stands on walked ground as long as FFA draws $xx there, until a story changes it: `portcullis|rubble|unseen`.

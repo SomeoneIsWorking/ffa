@@ -88,8 +88,8 @@ climb stairs 57 61 a o
 steps 57 57 61 drop=1
 tower 59 61 63 y=-1.5 high=6.8
 tower 37 39 63 y=-1.5 high=6.8
-banner 43 43 57 y=0.3 high=2.4
-banner 46 46 57 y=0.3 high=2.4
+pennon 43 43 57 y=0.3 high=2.4
+pennon 46 46 57 y=0.3 high=2.4
 window 51 51 60 y=0.2 high=2
 window 53 53 60 y=0.2 high=2
 window 55 55 60 y=0.2 high=2

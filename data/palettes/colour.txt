@@ -93,6 +93,22 @@ palette ivory    #fffaee #ddd0b8 #9c8c78 #3a302c
 # The diorama's wooden base and the table under it.
 palette walnut   #d8c8b0 #a08468 #5e4634 #241812
 
+# The high places of map $0F (love/render/stage_heights.lua).
+# Open sky under a cliff, and clouds lit by the afternoon.
+palette azure    #dcecf8 #8fbfe4 #5c90c4 #2c4c80
+palette cumulus  #ffffff #dce8f4 #a4bcd8 #5c7898
+# The bark of the giant trees: silver-brown, warm in the light.
+palette bark     #f0e0c4 #bc9c78 #745848 #2a1c1c
+# Flagstones of courts and wall walks, darker than the merlons beside them.
+palette flags    #d2ccc8 #a29aa0 #6c6678 #282632
+# Rounded cobbles of the high roofs: weathered blue-grey.
+palette cobble   #bcc4cc #8c96a6 #566072 #222836
+# The drains under the castle: wet stone, black water.
+palette drain    #c4ccc4 #8a9a94 #4e5e64 #161e28
+# The dark tops of walls the earth lies on.
+palette vault    #767c84 #4c525e #2c303c #10141c
+palette sump     #cfe8dc #5fa49c #2c6470 #0c2430
+
 map * grass=meadow path=tilled rock=stone vine=pine water=lake lava=clay bridge=timber stairs=stone
 map * floor=hearth wall=timber tree=pine bush=meadow boulder=stone house=clay house-face=timber fixture=timber
 map * palm=frond vapour=venom
@@ -102,6 +118,7 @@ map * glaze=glaze thatch=thatch
 map * bloom=bloom sedge=sedge marshleaf=bogleaf strand=strand nacre=nacre
 map * lawn=lawn fire=spark ivy=ivy shrub=shrub village=village hut=board hut-face=log desert=dune aloe=sage unseen=meadow
 map 0e path=village
+map 0f sky=azure cloud=cumulus bark=bark flags=flags cobble=cobble drain=drain sump=sump vault=vault leaves=shrub
 map 0d rock=cavern path=cavern boulder=cavern
 
 sprite player hero

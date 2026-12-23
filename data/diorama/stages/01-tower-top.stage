@@ -71,7 +71,7 @@ rail 11 11 32
 rail 14 15 32
 rail 18 18 32
 cornice 11 17 39
-stairwell 18 18 39
+stairhead 18 18 39
 hall 7 13 28 high=1.6 depth=5
 hall 16 22 28 high=1.6 depth=5
 tower 14 15 27 high=4.6
@@ -82,8 +82,8 @@ crenel 22 25 31
 window 14 15 39 y=5 high=3.4
 window 11 11 39 y=5 high=3
 window 18 18 39 y=5 high=3
-banner 13 13 39 y=4 high=4.6
-banner 16 16 39 y=4 high=4.6
+pennon 13 13 39 y=4 high=4.6
+pennon 16 16 39 y=4 high=4.6
 tree -5 16  -5 18  -5 20  -5 21  -5 23  -5 25  -5 26  -5 27  -5 28  -5 30  -5 31  -5 32  -5 33  -5 34  -5 36
 tree -5 37  -5 38  -5 40  -5 42  -5 44  -5 46  -5 49  -5 50  -5 51  -4 16  -4 17  -4 19  -4 22  -4 23  -4 25
 tree -4 27  -4 32  -4 33  -4 34  -4 35  -4 36  -4 37  -4 39  -4 41  -4 42  -4 43  -4 44  -4 45  -4 46  -4 47

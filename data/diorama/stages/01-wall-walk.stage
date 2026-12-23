@@ -95,10 +95,10 @@ tower -5 -2 35 y=0 high=11
 tower 31 34 35 y=0 high=11
 tower 10 12 22 high=4
 tower 17 19 22 high=4
-banner 6 6 30 y=5 high=2.6
-banner 10 10 30 y=5 high=2.6
-banner 20 20 30 y=5 high=2.6
-banner 24 24 30 y=5 high=2.6
+pennon 6 6 30 y=5 high=2.6
+pennon 10 10 30 y=5 high=2.6
+pennon 20 20 30 y=5 high=2.6
+pennon 24 24 30 y=5 high=2.6
 window 4 4 30 y=5 high=2.4
 window 8 8 30 y=5 high=2.4
 window 12 12 30 y=5 high=2.4

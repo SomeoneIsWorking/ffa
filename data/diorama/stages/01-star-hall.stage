@@ -93,7 +93,7 @@ rail 4 5 11
 rail 8 8 11
 cornice -1 7 16
 cornice 9 10 16
-stairwell 8 8 16
+stairhead 8 8 16
 peak -8 -8 2 high=8 wide=6
 peak -2 -2 -1 high=9 wide=7
 peak 5 5 -3 high=7 wide=6

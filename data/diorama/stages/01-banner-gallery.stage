@@ -71,7 +71,7 @@ column 69 70 6
 cornice 49 70 7
 entablature 49 70 2
 window 51 52 1 y=0 high=4
-banner 55 56 1 y=0 high=4
+pennon 55 56 1 y=0 high=4
 window 59 60 1 y=0 high=4
-banner 63 64 1 y=0 high=4
+pennon 63 64 1 y=0 high=4
 window 67 68 1 y=0 high=4
