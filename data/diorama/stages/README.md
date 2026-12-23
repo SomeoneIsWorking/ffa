@@ -32,8 +32,9 @@ over water the river runs in; needs a `decided` for its picture cell),
 `flowers x z…` (walked through), `gangway x z0 z1 north south row rows=N landing=Z` (a timber stair down a cliff to `landing`, then a hung deck; `z0`-`z1` are
 the cells between its two grounds, `row` and `rows` its picture rows), `vault x z` (a shut door in that cell's south face; needs a `decided`), on the sands `ripples|shells|bones|pit x z…` (walked through) and `driftwood|obelisk x z…` (not), plants `tree|fellable|bush|aloe|thistle|palm|thorn|drift|mound|snowpine|snag|marshleaf|shell|boulder|post|palisade|entrance x z…` in world cells (`StageRecords.PLANTS`), `stone x z size…`,
 `pool x z width length…` (a marsh's shallow water, waded through; the sizes are its reach from the middle), `vapour x z size over…` on a chasm's floor (ground below -4 lies in the dark), villages `house|well|sapling`,
-towns `townhouse x0 x1 z area door [$sign|plain]` (z is its front wall's cell; three cells deep, two gables unless `plain`, the sign FFA draws on its roof) and `barrel x z [full]`,
-`drawn KIND $xx` (the picture this town's map draws a plant with), `decided x row reason` where the
+towns `townhouse x0 x1 z area door|- [sign=$xx] [storeys=2] [depth=4] [gables=15,17|-]` (z is its front wall's cell; it is three cells deep,
+with a gable over either end, unless told otherwise; the sign is FFA's picture of the trade) and `barrel x z [full]`,
+`hedge x z…` (clipped low, joined to its neighbours), `drawn KIND $xx` (the picture this town's map draws a plant with), `decided x row reason` where the
 walk leaves FFA on purpose.
 A town's pictures: `$00`-`$7f` are the overworld's, and `$80` + n is picture n of its own map.
 A room's furniture: `thing KIND x z wide long [on=H]`, `on` where FFA lets the player stand on it, H high. FFA's: `brazier|bed|bedfoot|table|stool|bench|jar|crate|rug|carpet|shutter`.

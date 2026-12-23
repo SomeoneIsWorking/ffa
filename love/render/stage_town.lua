@@ -15,16 +15,25 @@ local PIXEL = 1 / 16
 -- How far a layer lies before the one it is painted over.
 local LAYER = 0.012
 -- The front wall stands this far inside its cell; the roof's ridge runs over the middle of the house.
-local INSET, DEPTH, FOOTING = 0.12, 2.6, 0.2
-local EAVE_HEIGHT, RISE, EAVE, VERGE = HERO * 1.2, 1.55, 0.28, 0.16
+local INSET, SLACK, FOOTING = 0.12, 0.4, 0.2
+local STOREY, UPPER_STOREY, RISE, EAVE, VERGE = HERO * 1.2, 1.25, 1.55, 0.28, 0.16
 local COURSES = 7
 local GABLE = { half = 0.62, rise = 1.0, out = 0.12 }
 
+-- A house's walls up to its eaves, and how deep it is under its roof.
+local function size(house)
+    return STOREY + UPPER_STOREY * (house.storeys - 1), house.depth - SLACK
+end
+
+-- The height of a house's ridge over its ground.
+function StageTown.top(house) return size(house) + RISE end
+
 -- The roof's height over the ground at a distance behind the south edge of the front cell, nil past its eaves.
-function StageTown.roof_height(behind)
-    local inside, half = behind - INSET, DEPTH / 2
-    if inside < -EAVE or inside > DEPTH + EAVE then return nil end
-    return EAVE_HEIGHT + RISE * (1 - math.abs(inside - half) / half)
+function StageTown.roof_height(behind, house)
+    local eave_height, depth = size(house)
+    local inside, half = behind - INSET, depth / 2
+    if inside < -EAVE or inside > depth + EAVE then return nil end
+    return eave_height + RISE * (1 - math.abs(inside - half) / half)
 end
 
 -- An upright rectangle facing the camera.
@@ -75,8 +84,7 @@ local function window(builder, light, x, ground, z)
 end
 
 local function walls(builder, house, front, ground)
-    local x0, x1, eave = house.x0 + 0.06, house.x1 + 0.94, ground + EAVE_HEIGHT
-    local middle = house.door + 0.5
+    local x0, x1, eave = house.x0 + 0.06, house.x1 + 0.94, ground + size(house)
     for x = house.x0, house.x1 do
         local left, right = math.max(x, x0), math.min(x + 1, x1)
         local light = builder:light(x + 0.5, ground + 0.8, front + 0.3)
@@ -85,11 +93,16 @@ local function walls(builder, house, front, ground)
         -- The roof's shadow, and the foot of the wall where rain has splashed it.
         plate(builder, WALL, 1, light, left, eave - 0.3, right, eave, front + LAYER / 2)
         plate(builder, WALL, 1, light, left, ground + FOOTING, right, ground + FOOTING + 0.07, front + LAYER / 2)
-        if x ~= house.door then window(builder, light, x + (x < house.door and 0.46 or 0.54), ground, front + LAYER) end
+        if x ~= house.door then window(builder, light, x + (not house.door and 0.5 or x < house.door and 0.46 or 0.54), ground, front + LAYER) end
+        for storey = 2, house.storeys do window(builder, light, x + 0.5, ground + UPPER_STOREY * (storey - 1) + 0.12, front + LAYER) end
     end
-    local light = builder:light(middle, ground + 0.8, front + 0.3)
-    for _, x in ipairs({ x0 + 0.05, middle - 0.56, middle + 0.56, x1 - 0.05 }) do
-        beam(builder, light, x, ground + FOOTING, x, eave, front + LAYER * 2, 0.1)
+    local light = builder:light((x0 + x1) / 2, ground + 0.8, front + 0.3)
+    local posts = { x0 + 0.05, x1 - 0.05 }
+    if house.door then posts[3], posts[4] = house.door - 0.06, house.door + 1.06 end
+    for _, x in ipairs(posts) do beam(builder, light, x, ground + FOOTING, x, eave, front + LAYER * 2, 0.1) end
+    for storey = 2, house.storeys do
+        local y = ground + STOREY + UPPER_STOREY * (storey - 2) - 0.12
+        beam(builder, light, x0, y, x1, y, front + LAYER * 3, 0.13)
     end
     beam(builder, light, x0, eave - 0.06, x1, eave - 0.06, front + LAYER * 4, 0.12)
 end
@@ -106,10 +119,11 @@ end
 -- Courses of pantiles from an eave up to a ridge, each lying over the one below it.
 local function roof(builder, house, front, ground)
     local left, right = house.x0 + 0.06 - VERGE, house.x1 + 0.94 + VERGE
-    local half = DEPTH / 2
+    local eave_height, depth = size(house)
+    local half = depth / 2
     local slope = RISE / half
-    local eave_z, eave_y = front + EAVE, ground + EAVE_HEIGHT - EAVE * slope
-    local ridge_z, ridge_y = front - half, ground + EAVE_HEIGHT + RISE
+    local eave_z, eave_y = front + EAVE, ground + eave_height - EAVE * slope
+    local ridge_z, ridge_y = front - half, ground + eave_height + RISE
     local tiles = math.floor((right - left) * 4 + 0.5)
     local width = (right - left) / tiles
     for course = 0, COURSES - 1 do
@@ -130,7 +144,7 @@ local function roof(builder, house, front, ground)
         end
     end
     painted(builder, ROOF, 2, scaled(builder:light((left + right) / 2, ridge_y + 0.2, ridge_z), 0.8), { { left, ridge_y, ridge_z }, { right, ridge_y, ridge_z },
-        { right, eave_y, front - DEPTH - EAVE }, { left, eave_y, front - DEPTH - EAVE } })
+        { right, eave_y, front - depth - EAVE }, { left, eave_y, front - depth - EAVE } })
     -- Ridge tiles, end to end.
     local light = builder:light((left + right) / 2, ridge_y + 0.3, ridge_z)
     local caps = math.floor((right - left) / 0.34 + 0.5)
@@ -148,12 +162,13 @@ local function roof(builder, house, front, ground)
 end
 
 -- A half-timbered gable over the front wall, its own small roof running back into the great one.
-local function gable(builder, x, front, ground, slope)
-    local z, base = front + GABLE.out, ground + EAVE_HEIGHT - 0.12
+local function gable(builder, house, x, front, ground, slope)
+    local eave_height = size(house)
+    local z, base = front + GABLE.out, ground + eave_height - 0.12
     local top, half = base + GABLE.rise, GABLE.half
     local light = builder:light(x, base + 0.5, z + 0.3)
     -- Where a point at a height meets the great roof.
-    local function back(y) return front - math.max(0, y - ground - EAVE_HEIGHT) / slope - 0.05 end
+    local function back(y) return front - math.max(0, y - ground - eave_height) / slope - 0.05 end
     for _, side in ipairs({ -1, 1 }) do
         local lit = side < 0 and scaled(light, 1.1) or scaled(light, 0.72)
         local steps = 4
@@ -177,7 +192,8 @@ end
 
 -- FFA's own picture of the trade, on a framed board that stands on the eave.
 local function sign(builder, house, front, ground)
-    local x, y, z = house.door + 0.5, ground + EAVE_HEIGHT - 0.02, front + EAVE + 0.06
+    local eave_height = size(house)
+    local x, y, z = house.door + 0.5, ground + eave_height - 0.02, front + EAVE + 0.06
     local light = builder:light(x, y + 0.6, z + 0.3)
     local half, tall = 0.5, HERO * 0.62
     plate(builder, WALL, 3, light, x - half - 0.06, y - 0.06, x + half + 0.06, y + tall + 0.06, z)
@@ -185,8 +201,9 @@ local function sign(builder, house, front, ground)
 end
 
 local function chimney(builder, house, front, ground)
-    local x, z = house.x1 + 0.28, front - DEPTH / 2 + 0.3
-    local low, high = ground + EAVE_HEIGHT + RISE * 0.55, ground + EAVE_HEIGHT + RISE + 0.72
+    local eave_height, depth = size(house)
+    local x, z = house.x1 + 0.28, front - depth / 2 + 0.3
+    local low, high = ground + eave_height + RISE * 0.55, ground + eave_height + RISE + 0.72
     local light = builder:light(x, high, z + 0.2)
     textured(builder, ROCK, light, x - 0.2, low, z, x + 0.2, high, z, 0, 0, 0.8, 1)
     plate(builder, ROCK_SHADE, 3, light, x - 0.26, high - 0.05, x + 0.26, high + 0.1, z + 0.05)
@@ -197,11 +214,10 @@ end
 function StageTown.townhouse(builder, house)
     local front, ground = house.z + 1 - INSET, house.area.level
     walls(builder, house, front, ground)
-    door(builder, house, front, ground)
+    if house.door then door(builder, house, front, ground) end
     local _, slope = roof(builder, house, front, ground)
-    if not house.plain then
-        gable(builder, house.x0 + 0.62, front, ground, slope)
-        gable(builder, house.x1 + 0.38, front, ground, slope)
+    for _, x in ipairs(house.gables) do
+        gable(builder, house, x + (x == house.x0 and 0.62 or x == house.x1 and 0.38 or 0.5), front, ground, slope)
     end
     if house.sign then sign(builder, house, front, ground) end
     chimney(builder, house, front, ground)
@@ -240,5 +256,37 @@ function StageTown.barrel(builder, barrel)
     end
 end
 StageTown.WATER = 0x17
+
+-- A clipped hedge: a low box of leaves along a street, joined to the hedge beside it. The leaves are FFA's shrub.
+local HEDGE = { high = 0.62, front = 0.84, back = 0.16, end_gap = 0.08 }
+function StageTown.hedge(builder, plant, vertices)
+    local stage, ground = builder.stage, plant.y
+    local function joined(x, z)
+        local other = stage.plant_cells[stage.key(x, z)]
+        return other and other.kind == "hedge"
+    end
+    local x0 = plant.x + (joined(plant.x - 1, plant.z) and 0 or HEDGE.end_gap)
+    local x1 = plant.x + 1 - (joined(plant.x + 1, plant.z) and 0 or HEDGE.end_gap)
+    local south, north = joined(plant.x, plant.z + 1), joined(plant.x, plant.z - 1)
+    local z0, z1 = plant.z + (north and 0 or HEDGE.back), plant.z + (south and 1 or HEDGE.front)
+    local sunny, dark = builder.atlas.light_slots[LEAVES], LEAVES
+    local light = builder:light(plant.x + 0.5, ground + HEDGE.high + 0.1, plant.z + 0.6)
+    local columns, rows = 4, 4
+    local function height(x, z) return ground + HEDGE.high + 0.07 * chance(math.floor(x * 8 + 0.5), math.floor(z * 8 + 0.5), 51) end
+    local function corner(x, z) return { x, height(x, z), z, 0.2 + (x - plant.x) * 0.6, 0.25 + (z - plant.z) * 0.5 } end
+    for column = 0, columns - 1 do
+        local a, b = x0 + (x1 - x0) * column / columns, x0 + (x1 - x0) * (column + 1) / columns
+        for row = 0, rows - 1 do
+            local c, d = z0 + (z1 - z0) * row / rows, z0 + (z1 - z0) * (row + 1) / rows
+            polygon(builder, chance(plant.x * 4 + column, plant.z * 4 + row, 54) > 0.45 and dark or sunny, scaled(light, 0.92 + 0.2 * chance(plant.x * 4 + column, plant.z * 4 + row, 52)), { corner(a, d), corner(b, d), corner(b, c), corner(a, c) }, vertices)
+        end
+        if not south then
+            local lit = scaled(light, 0.85 + 0.15 * chance(plant.x * 4 + column, plant.z, 53))
+            local left, right = corner(a, z1), corner(b, z1)
+            polygon(builder, dark, lit, { { a, ground, z1 + 0.05, left[4], 0.9 }, { b, ground, z1 + 0.05, right[4], 0.9 },
+                { b, right[2], z1, right[4], 0.45 }, { a, left[2], z1, left[4], 0.45 } }, vertices)
+        end
+    end
+end
 
 return StageTown

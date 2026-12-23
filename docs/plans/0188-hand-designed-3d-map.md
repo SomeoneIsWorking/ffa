@@ -166,7 +166,8 @@ where the counts contradict each other, which the climbing bridge already settle
      x 149-150), grass meeting sand in square steps, the deep shadow on the shell coast's west, the huts' outside (parked by the user).
 9. The insides, place by place: Topple and Wendel first, then the castles and caves. Until then an unbuilt door stays shut.
    Done: Topple (`data/diorama/stages/0e-topple.stage`) and the six rooms all villages' houses share (`02-*`, `03-*`, `04-*`), whose drafted
-   rooms are gone. A room no larger than FFA's screen is shown whole and the camera stays still. Next: Wendel.
+   rooms are gone. A room no larger than FFA's screen is shown whole and the camera stays still. Wendel (`0e-wendel.stage`): walled, in its
+   moat, the cathedral's front standing north of the wall. Next: the cathedral's inside (map $01 room (1,5) on), then the town at 0E(0..2,3..5) and Jadd.
 
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 

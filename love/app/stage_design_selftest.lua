@@ -60,7 +60,7 @@ function Selftest.differences(entry, stage)
     -- A town house's door opens at the touch, from the step before it.
     local doors = {}
     for _, thing in ipairs(stage.town) do
-        if thing.kind == "townhouse" then doors[Stage.key(thing.door, thing.z - thing.area.row)] = true end
+        if thing.door then doors[Stage.key(thing.door, thing.z - thing.area.row)] = true end
     end
     local rooms = {}
     for _, room in pairs(stage.rooms) do rooms[#rooms + 1] = room end

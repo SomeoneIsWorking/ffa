@@ -68,7 +68,7 @@ function Builder:height(x, z)
     local area = self.stage:half(cell_x, cell_z, x - cell_x - 0.5, z - cell_z - 0.5)
     if not area then return -math.huge end
     local hut = self.huts[Stage.key(cell_x, cell_z)]
-    local roof = hut and (hut.kind == "townhouse" and StageTown or StageModels).roof_height(hut.z + 1 - z)
+    local roof = hut and (hut.kind == "townhouse" and StageTown or StageModels).roof_height(hut.z + 1 - z, hut)
     if roof then return area.level + roof end
     local castle = self.castles[Stage.key(cell_x, cell_z)]
     local wall = castle and StageCastle.height(castle, x, z)
@@ -365,7 +365,7 @@ function Builder:each_walked(visit)
 end
 
 -- The files that model plants, each kind in one of them.
-local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageMarsh, StageMire, StageShore, StageVillage }
+local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageMarsh, StageMire, StageShore, StageVillage, StageTown }
 
 function Builder:plant(plant, vertices)
     for _, models in ipairs(PLANT_MODELS) do
@@ -418,7 +418,9 @@ function StageGeometry.field(stage, art)
     end
     for _, house in ipairs(stage.town) do
         if house.kind == "townhouse" then
-            for z = house.z - StageRecords.TOWNHOUSE_DEPTH + 1, house.z do
+            house.y1 = house.area.level + StageTown.top(house)
+            field.highest = math.max(field.highest, house.y1)
+            for z = house.z - house.depth + 1, house.z do
                 for x = house.x0, house.x1 do field.huts[Stage.key(x, z)] = house end
             end
         end

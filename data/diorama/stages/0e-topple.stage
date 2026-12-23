@@ -66,12 +66,12 @@ wedge 6 5 nw a  8 5 ne a  6 6 sw a  8 6 se a  17 5 nw l  19 5 se T  14 12 nw a  
 #     x north south banks, its picture row
 bridge 7 14 14 l l 14
 
-#          x0 x1 z ground door sign
+#          x0 x1 z ground door
 townhouse  1  3  3  a 2
-townhouse 12 14  3  a 13 $8f
-townhouse 15 17  4  a 16 $8e
-townhouse  6  8 10  a 7  $9d
-townhouse  2  4 12  a 3  plain
+townhouse 12 14  3  a 13 sign=$8f
+townhouse 15 17  4  a 16 sign=$8e
+townhouse  6  8 10  a 7  sign=$9d
+townhouse  2  4 12  a 3  gables=-
 barrel 4 2 full
 barrel 14 4
 

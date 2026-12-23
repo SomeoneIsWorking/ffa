@@ -16,7 +16,7 @@ StageRecords.PLANTS = { tree = 0x37, fellable = 0x7F, bush = 0x36, aloe = 0x46, 
     marshleaf = 0x45, shell = 0x1B, boulder = 0x3B,
     post = 0x4E, palisade = 0x4F, entrance = 0x7C }
 -- Those FFA has no picture of.
-StageRecords.INVENTED_PLANTS = { "snowpine", "snag" }
+StageRecords.INVENTED_PLANTS = { "snowpine", "snag", "hedge" }
 -- A plan cell another sheet holds, or nobody does yet.
 local ELSEWHERE = "."
 
@@ -410,20 +410,29 @@ function Parser.sapling(stage, row, where)
     end
 end
 
--- A town's house: x0..x1, z of its front wall's cell, ground, door x, and the sign on its roof, which is the
--- picture FFA draws there. Without a sign, `plain` leaves the two gables off.
-StageRecords.TOWNHOUSE_DEPTH = 3
+-- A town's house: x0..x1, z of its front wall's cell, ground, and door x or `-`. `sign=$xx` stands the picture FFA draws
+-- there over the door; `storeys` and `depth`, in cells, are its size; `gables` lists the cells that have one, `-` for none.
 function Parser.townhouse(stage, row, where)
     local house = { kind = "townhouse", x0 = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]),
-        area = assert(stage.areas[row[5]], where), door = tonumber(row[6]), plain = row[7] == "plain",
-        sign = row[7] and row[7] ~= "plain" and picture(row[7], where) or nil }
-    for z = house.z - StageRecords.TOWNHOUSE_DEPTH + 1, house.z do
+        area = assert(stage.areas[row[5]], where), door = tonumber(row[6]), storeys = 1, depth = 3 }
+    house.gables = { house.x0, house.x1 }
+    for index = 7, #row do
+        local name, value = row[index]:match("^(%l+)=(%S+)$")
+        if name == "sign" then house.sign = picture(value, where)
+        elseif name == "storeys" or name == "depth" then house[name] = assert(tonumber(value), where)
+        elseif name == "gables" then
+            house.gables = {}
+            for x in value:gmatch("%d+") do house.gables[#house.gables + 1] = tonumber(x) end
+        else error(where .. ": unknown option " .. row[index]) end
+    end
+    assert(house.sign == nil or house.door, where .. ": a sign hangs over a door")
+    for z = house.z - house.depth + 1, house.z do
         for x = house.x0, house.x1 do
             assert(stage:area_at(x, z) == house.area, where .. ": the house is not on its ground")
             stage.blocked[key(x, z)] = true
         end
     end
-    assert(stage:area_at(house.door, house.z + 1), where .. ": the house's door has no ground before it")
+    assert(not house.door or stage:area_at(house.door, house.z + 1), where .. ": the house's door has no ground before it")
     stage.town[#stage.town + 1] = house
 end
 
@@ -438,7 +447,7 @@ end
 
 -- The picture this place's map draws a plant with, where it is not the overworld's.
 function Parser.drawn(stage, row, where)
-    assert(StageRecords.PLANTS[row[2]], where .. ": no plant is called " .. tostring(row[2]))
+    assert(Parser[row[2]], where .. ": no plant is called " .. tostring(row[2]))
     stage.drawn[row[2]] = picture(row[3], where)
 end
 
