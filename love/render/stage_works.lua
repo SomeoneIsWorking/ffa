@@ -1,7 +1,7 @@
 -- What draws each kind of `stage.works` (love/world/stage_records_works.lua).
 local StageWorks = {}
 
-for _, name in ipairs({ "stage_rampart", "stage_dune", "stage_ship", "stage_rigging", "stage_cloud", "stage_cottage" }) do
+for _, name in ipairs({ "stage_rampart", "stage_dune", "stage_ship", "stage_rigging", "stage_cloud", "stage_cottage", "stage_peak", "stage_ruin" }) do
     for kind, model in pairs(require("love.render." .. name)) do StageWorks[kind] = model end
 end
 
