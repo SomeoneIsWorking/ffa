@@ -94,11 +94,16 @@ function Parser.plan(stage, row, where)
     stage.z1 = stage.z1 + 1
 end
 
+-- Cells cut corner to corner: x z corner LETTER, any number of them.
 function Parser.wedge(stage, row, where)
-    local cell = assert(stage.cells[key(row[2], row[3])], where .. ": wedge is off the plan")
-    assert(CORNERS[row[4]] and stage.areas[row[5]] and not cell.corner, where .. ": malformed wedge")
-    assert(stage.areas[row[5]] ~= cell.area, where .. ": wedge cuts an area from itself")
-    cell.corner, cell.cut = row[4], stage.areas[row[5]]
+    assert(#row > 1 and #row % 4 == 1, where .. ": wedges are x z corner LETTER")
+    for index = 2, #row, 4 do
+        local cell = assert(stage.cells[key(row[index], row[index + 1])], where .. ": wedge is off the plan")
+        local corner, cut = row[index + 2], stage.areas[row[index + 3]]
+        assert(CORNERS[corner] and cut and not cell.corner, where .. ": malformed wedge")
+        assert(cut ~= cell.area, where .. ": wedge cuts an area from itself")
+        cell.corner, cell.cut = corner, cut
+    end
 end
 
 -- A climb hangs on the south face of (x, z). Stairs may run out from it by whole cells (`depth=N`), over
@@ -127,6 +132,20 @@ function Parser.bridge(stage, row, where)
     assert(z0 - bridge.north.row == bridge.row and z1 - bridge.south.row == bridge.row + 1,
         where .. ": the bridge's banks are not beside its picture row")
     stage.bridges[#stage.bridges + 1] = bridge
+end
+
+-- One picture row of a mountain path, stretched over the world cells z0..z1 between grounds whose picture rows lie apart:
+-- columns, row, cells, and the grounds at the path's north and south ends. The plan draws its steps, as unwalked ground.
+function Parser.trail(stage, row, where)
+    local x0, x1, z0, z1 = tonumber(row[2]), tonumber(row[3]), tonumber(row[5]), tonumber(row[6]) + 1
+    local north, south = assert(stage.areas[row[7]], where), assert(stage.areas[row[8]], where)
+    for x = x0, x1 do
+        for z = z0, z1 - 1 do
+            local area = stage:area_at(x, z)
+            assert(area and area.kind == "rock", where .. ": the trail crosses no ground of its own at " .. x .. "," .. z)
+        end
+        stage.trails[#stage.trails + 1] = { x = x, row = tonumber(row[4]), z0 = z0, z1 = z1, north = north, south = south }
+    end
 end
 
 -- A gangway from a cliff's top to a lower bank: a timber stair down to `landing`, then planks on ropes over the water.
@@ -242,7 +261,7 @@ end
 
 -- A castle: x0..x1 with its towers, z of its front wall's cell, ground, door x (`124-125` for a wide gate). `gate=open`
 -- or `gate=shut` hangs a portcullis in place of the door, and an open one is walked into. `towers` and `depth` are in
--- cells, `wall` is its height; the towers stand one cell before the wall.
+-- cells, `wall` is its height, `style=palace` gives it domes and banners; the towers stand one cell before the wall.
 function Parser.castle(stage, row, where)
     local door0, door1 = row[6]:match("^(%d+)%-?(%d*)$")
     local castle = { x0 = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]), area = assert(stage.areas[row[5]], where),
@@ -250,7 +269,7 @@ function Parser.castle(stage, row, where)
     castle.door1 = tonumber(door1) or castle.door0
     for index = 7, #row do
         local name, value = row[index]:match("^(%l+)=(%S+)$")
-        assert(name == "gate" and (value == "open" or value == "shut") or (name == "towers" or name == "wall" or name == "depth") and tonumber(value),
+        assert(name == "gate" and (value == "open" or value == "shut") or name == "style" and value == "palace" or (name == "towers" or name == "wall" or name == "depth") and tonumber(value),
             where .. ": malformed castle option " .. row[index])
         castle[name] = tonumber(value) or value
     end
@@ -276,6 +295,20 @@ function Parser.stone(stage, row, where)
         local area = assert(stage:area_at(math.floor(x), math.floor(z)), where .. ": stone is off the plan")
         assert(area.kind ~= "walk", where .. ": stone lies where the player walks")
         stage.stones[#stage.stones + 1] = { x = x, z = z, y = area.level, size = tonumber(row[index + 2]) }
+    end
+end
+
+-- What lies on the sands (love/render/stage_sands.lua), x z of its cells: whether the player walks through it.
+local SANDS = { ripples = true, shells = true, bones = true, driftwood = false, obelisk = false, pit = true }
+for kind, walked in pairs(SANDS) do
+    Parser[kind] = function(stage, row, where)
+        assert(#row % 2 == 1, where .. ": " .. kind .. " are x z pairs")
+        for index = 2, #row, 2 do
+            local x, z = tonumber(row[index]), tonumber(row[index + 1])
+            local area = assert(stage:area_at(x, z), where .. ": " .. kind .. " is off the plan")
+            assert(area.kind ~= "water" and (walked or area.kind ~= "walk"), where .. ": " .. kind .. " lies on " .. area.name)
+            stage.sands[#stage.sands + 1] = { kind = kind, x = x, z = z, y = area.level }
+        end
     end
 end
 
@@ -356,7 +389,7 @@ local function plants(kind)
         for index = 2, #row, 2 do
             local x, z = tonumber(row[index]), tonumber(row[index + 1])
             local area = assert(stage:area_at(x, z), where .. ": plant is off the plan")
-            assert(area.top == 0x00 or area.top == 0x25 or area.kind == "walk", where .. ": plant stands on " .. area.name)
+            assert(area.top == 0x00 or area.top == 0x25 or area.top == 0x05 or area.kind == "walk", where .. ": plant stands on " .. area.name)
             -- `row` is the plant's own picture row; an invented plant off the walked ground has none.
             stage.plants[#stage.plants + 1] = { kind = kind, x = x, z = z, y = area.level,
                 row = area.row and z - area.row }

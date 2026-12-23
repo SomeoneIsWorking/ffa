@@ -270,7 +270,9 @@ end
 
 local function decode_one(rom, source)
     local start, limit = source.rom_offset, math.min(#rom, source.rom_offset + Program.MAX_BYTES)
-    local cursor, instructions, offsets = start, {}, {}
+    -- An sEND inside a loop closes the loop and the script reads on after it ($32E3/$32EF); the one outside
+    -- any loop ends the program.
+    local cursor, instructions, offsets, open_loops = start, {}, {}, 0
     while cursor < limit do
         if #instructions >= Program.MAX_INSTRUCTIONS then
             return failure("room story exceeds the 128-instruction bound")
@@ -403,7 +405,11 @@ local function decode_one(rom, source)
         end
         instruction.next = cursor
         instructions[#instructions + 1] = instruction
-        if name == "end" then
+        if name == "loop" then
+            open_loops = open_loops + 1
+        elseif name == "end" and open_loops > 0 then
+            open_loops = open_loops - 1
+        elseif name == "end" then
             local program = { start = start, source = source, instructions = instructions }
             local valid = Program.validate(program)
             if not valid.ok then return valid end
@@ -419,7 +425,7 @@ function Program.validate(program)
         or #program.instructions == 0 or #program.instructions > Program.MAX_INSTRUCTIONS then
         return failure("room story program is malformed or exceeds its instruction bound")
     end
-    local offsets, expected = {}, program.start
+    local offsets, expected, open_loops = {}, program.start, 0
     for index, instruction in ipairs(program.instructions) do
         if type(instruction) ~= "table" or instruction.at ~= expected
             or type(instruction.next) ~= "number" or instruction.next <= instruction.at
@@ -441,9 +447,11 @@ function Program.validate(program)
         end
         local size = instruction.next - instruction.at
         if instruction.op == "end" then
-            if size ~= 1 or index ~= #program.instructions then
-                return failure("room story end must be the final one-byte instruction")
+            if size ~= 1 or (open_loops == 0) ~= (index == #program.instructions) and not program.unsupported
+                or open_loops == 0 and program.unsupported then
+                return failure("room story end must close a loop or be the final one-byte instruction")
             end
+            open_loops = math.max(0, open_loops - 1)
         elseif instruction.op == "call" then
             if size ~= 3 or type(instruction.target_source) ~= "table"
                 or type(instruction.target_source.rom_offset) ~= "number" then
@@ -473,6 +481,7 @@ function Program.validate(program)
                 or not valid_byte(instruction.skipped) then
                 return failure("room story loop has invalid count, padding or size")
             end
+            open_loops = open_loops + 1
         elseif instruction.op == "set_room_tile" then
             if size ~= 4 or not valid_byte(instruction.tile)
                 or not valid_byte(instruction.x) or not valid_byte(instruction.y) then

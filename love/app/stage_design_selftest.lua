@@ -43,9 +43,10 @@ function Selftest.differences(app, stage)
         position.y = app.world:ground_at(position)
         return position.y and position
     end
+    -- Bridges and trails stretch FFA's rows over more ground.
     local function bridged(x, row)
         local walked = stage.walk[Stage.key(x, row)]
-        return walked and walked.bridge
+        return walked and (walked.bridge or walked.trail)
     end
     local rooms = {}
     for _, room in pairs(stage.rooms) do rooms[#rooms + 1] = room end
@@ -83,6 +84,19 @@ function Selftest.differences(app, stage)
                     end
                 end
             end
+        end
+    end
+    -- A trail carries the walker from ground to ground without a jump.
+    for _, trail in ipairs(stage.trails) do
+        local last
+        for step = -8, 24 do
+            local position = { x = trail.x + 0.5, z = trail.row + step / 16 }
+            position.y = app.world:ground_at(position)
+            local at = position.y and stage:lift(position)
+            if at and last and math.abs(at.y - last.y) + math.abs(at.z - last.z) > 0.6 then
+                differ("trail", "the walker jumps at %g,%g", position.x, position.z)
+            end
+            last = at
         end
     end
     -- Gaps: runs of nothing between two pieces of ground, down a column or along a row.
