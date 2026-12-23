@@ -385,7 +385,7 @@ function Parser.thing(stage, row, where)
     stage.things[#stage.things + 1] = thing
 end
 
--- A room's walls: FFA's brick frame stood up, the far wall this high. The plan's rock cells are where they stand, and draw
+-- A room's walls: thick stone, the far one this high. The plan's rock cells are where they stand, and draw
 -- nothing of their own.
 function Parser.walls(stage, row, where)
     assert(stage.indoors, where .. ": only a room has walls")
