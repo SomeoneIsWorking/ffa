@@ -17,9 +17,20 @@ local function kit(art)
     return { map = art.map, own = 0, metatiles = metatiles, metatile_count = #metatiles, rooms = art.rooms, attributes = art.attributes }
 end
 
+-- Whether a map draws with the overworld's own pictures, as map $01 does.
+local function same(art, outdoor)
+    if art.metatile_count ~= outdoor.metatile_count then return false end
+    for index, picture in ipairs(art.metatiles) do
+        for pixel, number in ipairs(picture) do
+            if outdoor.metatiles[index][pixel] ~= number then return false end
+        end
+    end
+    return true
+end
+
 function StageArt.of(stage, art, outdoor)
     if stage.indoors then return kit(art) end
-    if not outdoor or outdoor.map == art.map then return art end
+    if not outdoor or outdoor.map == art.map or same(art, outdoor) then return art end
     assert(outdoor.metatile_count <= StageArt.OWN and art.metatile_count <= StageArt.OWN, "the map has too many pictures to lend or borrow")
     local metatiles = {}
     for index = 1, StageArt.OWN do metatiles[index] = outdoor.metatiles[index] or outdoor.metatiles[1] end

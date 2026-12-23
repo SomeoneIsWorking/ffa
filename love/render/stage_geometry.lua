@@ -370,10 +370,13 @@ function Builder:dressing_key(art)
     return table.concat(tiles, " ")
 end
 
+-- Invented ground past the stage's rooms, such as the foot of a stair, is in no picture.
 function Builder:each_walked(visit)
     for _, at in ipairs(self.cells) do
         local area = at.cell.area
-        if area.kind == "walk" and not at.cell.corner then visit(at.x, at.z - area.row, at.z, area) end
+        if area.kind == "walk" and not at.cell.corner and self.stage:has_room(math.floor(at.x / 10), math.floor((at.z - area.row) / 8)) then
+            visit(at.x, at.z - area.row, at.z, area)
+        end
     end
 end
 

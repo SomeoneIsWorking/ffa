@@ -10,6 +10,7 @@
 # What was decided
 # - The keep stands seven over the yard, with slate roofs and a great tower behind; its gate is shut, as in FFA.
 # - The river runs out through a water gate under the wall, falls into a pool, and falls again beside the southern path into a gorge.
+# - The hero is thrown off the wall at (37, 47) and falls down its four rows, so the wall has a gap there and a chain hangs from it.
 # - FFA draws the cave behind the fall; here its mouth stands open at the fall's edge.
 stage glaive-castle map=01 rooms=2,4:2,4+5,4:5,4+2,5:5,5+2,6:5,6+2,7:3,7 origin=6,20 colours=hillside apart=1
 
@@ -47,6 +48,7 @@ area 1 glaive-castle-cliff-3  3      $41  -   rock growth=scree
 area 2 glaive-castle-cliff-2  1.4    $41  -   rock growth=scree
 area 3 glaive-castle-ledge    -1.8   $41  -   rock growth=scree
 area 4 glaive-castle-foot     -2.8   $41  -   rock growth=scree
+area T glaive-castle-wall-gap 4      $58  7   walk face=$55
 
 plan 20  WWWWWWWWWWWWWWHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHWWWWWWWWWWWWWWW
 plan 21  WWWWWWWWWWWWWWHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHWWWWWWWWWWWWWWW
@@ -82,7 +84,7 @@ plan 50  ggggggggggggggBBBBBBBBBBBBBBBBBBbtttbaabtttbBBBBBBBBBBWWWWWWWWWWWWWWW
 plan 51  gggggggggggggg111BBB1111111BBBBBBBBBBBBBBBBBBBBBBBBBogWWWWWWWWWWWWWWW
 plan 52  gggggggggggggg221uuu1122222BBBBBBBBBBBBBBBBBBBBBBBBBogWWWWWWWWWWWWWWW
 plan 53  ggggggggggggggooo~~~oooooooBBBBBBBBBBBBBBBBBBBBBBoooogWWWWWWWWWWWWWWW
-plan 54  ~~~~~~~~~~~~~~~~~~~~~~oooooBBBBBBBBBBooBBBBBBBBBBoooogWWWWWWWWWWWWWWW
+plan 54  ~~~~~~~~~~~~~~~~~~~~~~oooooBBBBTBBBBBooBBBBBBBBBBoooogWWWWWWWWWWWWWWW
 plan 55  ~~~~~~~~~~~~~~~~~~~~~~oooooWWWoooWWWooooWWWoooWWWoooogWWWWWWWWWWWWWWW
 plan 56  ~~~~~~~~~~~~~~~~~~~~~~ooooooooooooooooooooooooooooooogWWWWWWWWWWWWWWW
 plan 57  WWWWWWWWWWWWWW~~~~~oooooooooooooooooooooooooooooooooW3333333333333333
@@ -135,7 +137,8 @@ crenel 28 31 44
 crenel 36 40 45
 crenel 47 50 45
 crenel 43 44 45 y=11
-crenel 36 38 54
+crenel 36 36 54
+crenel 38 38 54
 crenel 42 45 54
 crenel 49 51 54
 crenel 20 32 50
@@ -159,6 +162,13 @@ banner 38 38 45 y=5.4 high=4
 banner 49 49 45 y=5.4 high=4
 banner 42 42 54 y=0.8 high=3
 banner 45 45 54 y=0.8 high=3
+climb vine 37 54 T o
+hung chain 37 54 $55
+decided 37 47 the story throws the hero over the wall here (script $02c4), and he comes down its face
+decided 37 48 the story throws the hero over the wall here (script $02c4), and he comes down its face
+decided 37 49 the story throws the hero over the wall here (script $02c4), and he comes down its face
+decided 37 50 the story throws the hero over the wall here (script $02c4), and he comes down its face
+decided 37 51 the story throws the hero over the wall here (script $02c4), and he comes down its face
 tree 21 35  55 35  56 35  57 35  58 35  21 36  55 36  55 37  58 38  57 39  58 39  57 40  58 40  21 41  58 41
 tree 21 42  23 42  55 42  21 43  23 43  55 43  21 44  55 44  55 45  21 47  22 47  29 47  30 47  58 47  21 48
 tree 22 48  23 48  24 48  29 48  30 48  57 48  58 48  21 49  22 49  23 49  24 49  54 49  55 49  56 49  57 49

@@ -185,6 +185,7 @@ where the counts contradict each other, which the climbing bridge already settle
 - Mountain meadows and arenas: `01-peak-pass`, `01-den-hollow`, `01-vine-arena`, `01-cloud-ridge`; the cavern `01-kraken-bridge`.
 - Castle tops and gardens: `01-wall-walk`, `01-tower-top`, `01-pond-garden`, `01-floor-of-falls`.
 - `01-glaive-castle` is twelve rooms in one place, `01-gate-arena` the court behind its gate. Room (6, 6) has no script and nothing loads it: not built.
+- `stage_story_selftest` holds the landings and the tiles its stories change; the drafts of its eight rooms are gone.
 
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 
