@@ -145,7 +145,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         local pose = PlayerRender.pose(player.poses, player)
         if pose then
             sprite_gpu:draw(player, pose, player_anchor, projection, "actor", player_colors)
-            sprite_gpu:draw_behind(player, player_anchor, projection)
+            if stage then sprite_gpu:draw_behind(player, player_anchor, projection) end
         else
             local px, py = projection:screen(player_anchor)
             PlayerRender.draw_fallback(player, px, py, projection.scale)

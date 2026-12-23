@@ -90,7 +90,7 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
   at the user's wish, so the diorama looks solid. East and west sides of cliffs, which the still camera never saw, are built for it (`Builder:side_faces`).
 - Beside the chasm's bridge a block of rock stood before the path; FFA's dark rock there is the ledge's southern edge falling away.
   The same went for some 175 more cells, mostly of the overworld: 170 cells of rock south of a path are a step or two lower now, and where a real cliff
-  stands before the way (33 cells) the hero shows faintly through it (`SpriteGpu:draw_behind`).
+  stands before the way (33 cells) the hero's outline shows through it (`SpriteGpu:draw_behind`).
 - Rock tops in a ruled black frame read as dark squares ("don't bring me joy"). Rough rock now ends in its own broken dark pixels under loose stones, turf in dark leaf; only dressed stone keeps the line (`Builder:brink`, `love/render/stage_crag.lua`).
 - Rock had been laid over the lower part of four stairs, so the way looked blocked; a stage that
   does so no longer loads (`love/world/stage_records.lua`), and no peak leans over stairs or a path beside it.
