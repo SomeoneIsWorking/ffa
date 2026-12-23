@@ -41,7 +41,8 @@ Delta from the original (camera): the room is a 3D diorama seen from an orthogra
 58° down, axis-aligned like FFA's view, showing 15 x 10 units around the player instead of a 10 x 9
 screen; rooms scroll continuously.
 
-Delta from the original (diorama effect): a tilt-shift blur away from the player's band, soft contact
+Delta from the original (diorama effect): the camera leans up to 6° aside and 4° up or down with a gyro or the mouse (F3);
+a tilt-shift blur away from the player's band, soft contact
 shadows under standing actors, and a raised base under the world's open edges on a table-coloured
 backdrop. Each is a setting (love/app/settings.lua); F2 toggles the blur.
 

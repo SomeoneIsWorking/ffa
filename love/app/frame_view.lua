@@ -48,6 +48,7 @@ local function draw_session(app, width, height)
             app.room_story_visual_effects, { scheme = app:colour_scheme(), settings = app.settings,
                 tree = app.world_maps.tree, boss = app.boss_fight and app.boss_fight.runtime,
                 attacks = AttackView.list(app), view = app.whole_view,
+                lean = app.settings:get("camera_lean") and app.camera_lean:angles() or nil,
                 outdoor_art = app.world_maps:entry(WorldMaps.START_MAP).room_art_runtime.base })
     end
     if app.map_overview then

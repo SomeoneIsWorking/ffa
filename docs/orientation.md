@@ -138,7 +138,7 @@ ROM bytes are never committed and are not retained as a second gameplay state au
 - Every colour in LÖVE resolves through love/render/status_palette.lua: a DMG register's bits 1-0
   hold colour 0's shade (Pan Docs), so BGP $e4 is the identity, and the shade indexes a four-colour
   ramp from love/render/colour_scheme.lua (the GB ramp, or data/palettes/colour.txt in colour mode).
-  love/app/settings.lua persists the mode; F1 toggles it, F2 the tilt-shift.
+  love/app/settings.lua persists the mode; F1 toggles it, F2 the tilt-shift, F3 the camera's lean (love/app/camera_lean.lua).
 - love/render/diorama.lua composes GPU resources and draw passes.
 - love/oracle/ holds the LÖVE native legs of the guest-vs-native differentials. They compose
   shipping owners and never re-implement a rule.

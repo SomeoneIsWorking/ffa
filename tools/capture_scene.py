@@ -57,11 +57,14 @@ def hidden_fork() -> Path:
     return fork
 
 
-def capture(fork: Path, scene: str, rom: Path, output: Path, colour_mode: str = "gb") -> Path:
+def capture(fork: Path, scene: str, rom: Path, output: Path, colour_mode: str = "gb",
+            lean: str | None = None) -> Path:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.unlink(missing_ok=True)
     command = [str(fork), "--hidden", str(ROOT), "--capture-scene", scene, "--capture-colour", colour_mode,
                "--capture-rom", str(rom), "--capture-output", str(output)]
+    if lean:
+        command += ["--capture-lean", lean]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False,
                             timeout=TIMEOUT_SECONDS)
     if result.returncode != 0:
@@ -94,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--suffix", default="", help="appended to each PNG's name, e.g. --suffix=-before")
     parser.add_argument("--colour", choices=(*COLOUR_MODES, "both"), default="gb",
                         help="Game Boy shades, the authored colour palettes (adds -colour to the name), or both")
+    parser.add_argument("--lean", metavar="YAW,PITCH", help="degrees the camera leans off its place, e.g. --lean=6,-3")
     parser.add_argument("--check", action="store_true", help="render the gate scene and verify the PNG")
     args = parser.parse_args(argv)
     if unknown := [scene for scene in args.scenes if scene not in SCENES and not MADE_UP.fullmatch(scene)]:
@@ -114,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
         for scene in args.scenes or SCENES:
             for mode in modes:
                 name = f"{scene}{args.suffix}{'' if mode == 'gb' else '-colour'}.png"
-                written = capture(fork, scene, rom, OUTPUT_DIRECTORY / name, mode)
+                written = capture(fork, scene, rom, OUTPUT_DIRECTORY / name, mode, args.lean)
                 print(f"{scene} ({mode}): {written.relative_to(ROOT)}")
     except CaptureError as error:
         print(f"error: {error}", file=sys.stderr)

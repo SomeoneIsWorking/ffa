@@ -29,6 +29,7 @@ LUA_FILES = (
     "love/app/player_attack_selftest.lua",
     "love/app/push_object.lua",
     "love/app/frame_view.lua",
+    "love/app/camera_lean.lua",
     "love/app/gameplay_tick.lua",
     "love/app/modal_ladder.lua",
     "love/app/player_status_flow.lua",

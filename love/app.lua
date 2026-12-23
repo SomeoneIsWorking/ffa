@@ -24,6 +24,7 @@ local RoomFlow = require("love.app.room_flow")
 local SessionLifecycle = require("love.app.session_lifecycle")
 local WorldMapInstall = require("love.app.world_map_install")
 local FrameView = require("love.app.frame_view")
+local CameraLean = require("love.app.camera_lean")
 local Diorama = require("love.render.diorama")
 local ColourScheme = require("love.render.colour_scheme")
 local Settings = require("love.app.settings")
@@ -59,6 +60,7 @@ function App.new(filesystem, arguments)
         hud_font = nil,
         status_hud = nil,
         input = Input.new(),
+        camera_lean = CameraLean.new(),
         attack = Attack.new(),
         attack_runtime = AttackRuntime.new(),
         npc_runtime = NpcRuntime.new(),
@@ -253,6 +255,7 @@ function App:update(delta_seconds)
         self:publish_control()
         return
     end
+    self.camera_lean:update(delta_seconds)
     if not self.title_screen:input_released(self.input.held_buttons) then
         self:publish_control()
         return
