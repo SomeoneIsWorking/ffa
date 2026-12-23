@@ -1,6 +1,7 @@
 -- Mountain rock: an area with `growth=crags` rises in peaks, light on their western flank and dark on the eastern as FFA draws
 -- its slopes, and one with `growth=rubble` lies strewn with low broken blocks, moss and tufts between them.
 local StageModels = require("love.render.stage_models")
+local Stage = require("love.world.stage")
 
 local StageCrag = {}
 
@@ -47,10 +48,20 @@ local function moss(builder, x, z, level, salt)
     end
 end
 
+-- How high a peak may rise here before it hides ground the player walks on behind it.
+local function clear(builder, x, z)
+    for back = 1, 3 do
+        local cell = builder.stage.cells[Stage.key(x, z - back)]
+        if cell and cell.area.kind == "walk" then return (back - 0.35) / 0.62 end
+    end
+    return math.huge
+end
+
 local function crags(builder, x, z, level)
     -- A great peak to every few cells, lesser ones crowding round it.
     local great = chance(x, z, 391) > 0.74
     local radius, high = great and 1.05 or 0.5 + 0.14 * chance(x, z, 392), great and 1.9 + 1.2 * chance(x, z, 394) or 0.5 + 0.7 * chance(x, z, 394)
+    high = math.min(high, clear(builder, x, z))
     peak(builder, x + 0.3 + 0.4 * chance(x, z, 390), level, z + 0.3 + 0.3 * chance(x, z, 393), radius, high, 395)
     if not great and chance(x, z, 396) > 0.55 then
         peak(builder, x + chance(x, z, 397), level, z + 0.75, 0.32, 0.3 + 0.45 * chance(x, z, 398), 399)

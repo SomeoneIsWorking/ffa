@@ -51,11 +51,11 @@ area O gorge-shelf 4   $00  -  rock
 area n gorge-nook 2    $00  -  rock
 area k knoll    1      $41  -  rock
 area t knoll-turf 1    $00  -  rock
-area K cave-crag 1.5   $41  -  rock
+area K cave-crag 1.5   $41  -  rock growth=rubble
 area r cave-shelf 0    $00  -  rock
 area b lake-shore -1   $00  -  rock
 # Between the upland and the snowfield, and round the castle.
-area e upland-rock 5.5 $41  -  rock
+area e upland-rock 5.5 $41  -  rock growth=crags
 area T snow-ledge 7    $25  -  rock face=$42
 area C snow-crag 12.5  $25  -  rock face=$42
 area A snow-peak 14    $41  -  rock

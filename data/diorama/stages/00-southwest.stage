@@ -40,12 +40,12 @@ area T southwest-terrace 0 $58 -1 walk face=$55
 area a southwest-avenue -1 $58 -1 walk
 area q southwest-yard -1 $00  -  rock
 area k southwest-shoal -1.125 $05 - rock
-area 0 southwest-rock-0 0 $41 -  rock
-area 1 southwest-rock-1 1 $41 -  rock
-area 2 southwest-rock-2 2 $41 -  rock
-area 3 southwest-rock-3 3 $41 -  rock
-area 4 southwest-rock-4 4 $41 -  rock
-area 5 southwest-rock-5 5 $41 -  rock
+area 0 southwest-rock-0 0 $41 -  rock growth=rubble
+area 1 southwest-rock-1 1 $41 -  rock growth=rubble
+area 2 southwest-rock-2 2 $41 -  rock growth=rubble
+area 3 southwest-rock-3 3 $41 -  rock growth=crags
+area 4 southwest-rock-4 4 $41 -  rock growth=crags
+area 5 southwest-rock-5 5 $41 -  rock growth=crags
 area b southwest-mesa-1 1 $05 -  rock
 area d southwest-mesa-2 2 $05 -  rock
 area u southwest-dune -1 $05  -  rock
