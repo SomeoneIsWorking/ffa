@@ -46,6 +46,8 @@ class OracleError(RuntimeError):
 
 
 def directions_for(action: int) -> tuple[int, ...]:
+    if action == 0x71:  # facing north it rises further than one room is tall
+        return (1, 2, 8)
     return tuple(EXPECTED_DIRECTIONS) if action in (0x04, 0x05) else (1, 2, 4, 8)
 
 

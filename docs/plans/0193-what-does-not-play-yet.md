@@ -40,13 +40,20 @@ NPC action rows that refuse by name (`call_03_4ef0`, `npcDeathAction` and the un
 | 19 | Scenes in places the 3D rooms have no floor: a player on rock or over a lake, a thing behind a north door (row $FF), a tower falling in its wall; the message control `$1F` | script_00ef, 0249 | 01:44A5, 00:35DD | runs |
 | 20 | A level-up held the game for good unless a button fell in a window of two ticks; the guest waits (02:682A, 02:51DA) | the first level-up | `love/game/menu_dispatch_latency.lua` | runs; `tools/check_level_up_lifecycle_oracle.py` still agrees on 159 of 159 events |
 | 21 | The place's song after a level-up's fanfare or an ailment's music | the first level-up | 00:11A8-11B6, 02:4EF7, 02:79D2 | runs (`love/app/jingle_selftest.lua`) |
-| 22 | Leaping enemies moved by wrong tables: 27 of the profiles for actions `$24`-`$3F` were copied one block off, one height profile had four steps too many, and a leap asked for ground on every step instead of once before it starts | the first leaping enemy | `data_01_776f` 01:776F, `data_01_7941` 01:7941, `call_03_5499` 03:5499 | runs; the selftest compares every step of every profile with the ROM |
+| 22 | Leaping enemies moved by wrong tables: 27 of the profiles for actions `$24`-`$3F` were copied one block off, one height profile had four steps too many, and a leap asked for ground on every step instead of once before it starts | the first leaping enemy | `data_01_776f` 01:776F, `data_01_7941` 01:7941, `call_03_5499` 03:5499 | runs; the selftest compares every step of every profile with the ROM, and `tools/check_npc_action_oracle.py` agrees with the guest on all 1,230 cases |
 | 23 | A jump is drawn as height, and a script's jump of the player crosses what lies between: Marcie's throw over the gap of 0F(1,4) lands where FFA's does | script_0249 | 00:0D1B, 00:0919, 00:31A5 | runs (`love/app/player_jump.lua`) |
 | 24 | Putting on a weapon lost the worn one for good; the menu showed items as numbers and more rows than fit | the second weapon | 02:4DC1-4DF4 | runs: the two trade places, the menu names things, shows what is worn and scrolls |
 | 25 | Slep and Mute could not be cast while an enemy lived, and would have held nobody | the first Slep | `getNpcElementalImmunities` 03:4AE3, `call_03_418b` 03:418B | runs |
 
 `tools/play_room_scripts.lua MAP clear|set` plays every script of every built room to its end. It starts an entry story without the room's own
 spawns, so 03(0,1), 04(6,2) and 0F(1,5) stop there; walked into, all three play through.
+
+## What stays as it is
+
+- A snowman or an empty chest pushed onto a floor switch is not tried on a real switch, and nothing stops it against another object.
+- The ride in the minecart is not in the save; FFA never lets the player save in one.
+- The names of the unused items are FFA's leftover Japanese text and show as codes; no shop, chest or script gives them.
+- Actions `call_03_4ef0`, `npcDeathAction` and the undefined rows refuse by name; no NPC type picks them.
 
 ## Opcodes that stop a script
 

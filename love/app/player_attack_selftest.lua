@@ -46,6 +46,7 @@ local function run_out(app, limit, each)
     error(string.format("attack frame $%02x is not over after %d ticks", app.attack_runtime.attack_animation_frame, limit))
 end
 
+-- A flight or a chain that leaves the room and comes back finds its enemies there again.
 local function alone(app)
     for index = #app.targets, 1, -1 do
         local target = app.targets[index]
@@ -61,6 +62,7 @@ local function assert_every_weapon_ends(app, home)
         app.player_combat.weapon_id = weapon_id
         for _, special in ipairs({ false, true }) do
             for facing in pairs(FACING_KEYS) do
+                alone(app)
                 stand(app, home, facing)
                 app.will_charge.charge = special and Will.MAX_CHARGE or 0
                 press(app, "z")
@@ -84,6 +86,7 @@ end
 local function assert_flying_sword(app, home)
     app.player_combat.weapon_id = 1
     for facing in pairs(FACING_KEYS) do
+        alone(app)
         stand(app, home, facing)
         app.will_charge.charge = Will.MAX_CHARGE
         app.player_hurt:spike()
@@ -107,6 +110,7 @@ end
 local function assert_spin(app, home)
     app.player_combat.weapon_id = 1
     local function begin()
+        alone(app)
         stand(app, home, "south")
         app.will_charge.charge = Will.MAX_CHARGE
         app.input:keypressed("z")
@@ -137,7 +141,6 @@ end
 -- Each spell's own frame plays out, Cure's and Mute's too.
 local function assert_spells(app, home)
     for spell_id = 1, 8 do
-        -- The flying sword may have come back into the room, and its enemies with it.
         alone(app)
         stand(app, home, "east")
         app.will_charge.charge = 0

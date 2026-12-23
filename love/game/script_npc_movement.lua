@@ -413,6 +413,7 @@ function Movement:_apply(entry, actor, result)
             end
         end
     end
+    if result.restore_collision_flags and type(actor.land) == "function" then actor:land() end
     if result.direction ~= nil then entry.direction = result.direction end
     if result.movement_speed ~= nil then entry.movement_speed = result.movement_speed end
     if result.action_counter ~= nil then entry.action_counter = result.action_counter end

@@ -85,6 +85,16 @@ function NpcActor:refresh_pose(direction)
     return { ok = true, pose_direction = pose_direction, pose_animation = animation }
 end
 
+-- A gridless flight keeps the height it began at; its end puts the NPC on the ground there.
+function NpcActor:land()
+    local entry, world = self.entry, self.world
+    local floor = world and type(world.floor_at) == "function" and world:floor_at(entry.position)
+    if floor then
+        entry.position = { x = entry.position.x, y = floor, z = entry.position.z }
+        entry.y = floor
+    end
+end
+
 function NpcActor:consume_pose_override()
     local selector = self.entry.pending_pose_selector
     if selector == 0xFF then
@@ -250,6 +260,7 @@ function NpcActor:tick(player_position, player_hp, due)
         self.entry.runtime_direction_byte = result.collision_preflight.runtime_direction_byte
     end
     if result.restore_collision_flags then
+        self:land()
         self.entry.collision_flags = self.entry.default_collision_flags
     end
     if result.movement_speed ~= nil then

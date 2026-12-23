@@ -123,7 +123,6 @@ function NpcObjectJump.fly(action, phase, direction, position, floor_query, cont
     result.collision_preflight = preflight
     if result.complete then
         result.restore_collision_flags = true
-        result.position = { x = position.x, y = floor_query(position, position) or position.y, z = position.z }
         return result
     end
     result.movement, result.rise = "object_jump", rise

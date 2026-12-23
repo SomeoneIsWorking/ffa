@@ -69,6 +69,8 @@ std::vector<std::uint8_t> actions() {
 
 std::vector<std::uint8_t> directions(std::uint8_t action) {
     if (action == 0x04 || action == 0x05) return {1, 2, 4, 8, 5, 6, 9, 10};
+    // The highest leap facing north rises further than one room is tall.
+    if (action == 0x71) return {1, 2, 8};
     return {1, 2, 4, 8};
 }
 
