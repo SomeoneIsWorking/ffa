@@ -51,8 +51,8 @@ spawns, so 03(0,1), 04(6,2) and 0F(1,5) stop there; walked into, all three play 
 ## What stays as it is
 
 - A snowman or an empty chest pushed onto a floor switch is not tried on a real switch, and nothing stops it against another object.
-- The ride in the minecart is not in the save; FFA never lets the player save in one.
-- The names of the unused items are FFA's leftover Japanese text and show as codes; no shop, chest or script gives them.
+- The ride in the minecart is not in the save: a game saved during one comes back on foot. Whether FFA's menu opens there is not checked.
+- About twenty item and equipment names in the ROM's table are still Japanese and show partly as codes.
 - Actions `call_03_4ef0`, `npcDeathAction` and the undefined rows refuse by name; no NPC type picks them.
 
 ## Opcodes that stop a script
