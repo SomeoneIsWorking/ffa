@@ -1,21 +1,90 @@
-# The Shrine of Mana, the halls of water ($01 (0,1), (0,2), (0,6), (5,1)).
+# The Shrine of Mana, the halls of water ($01 (0,1), (0,2), (0,6), (5,1)): blue floors, beasts' heads that pour, and channels that carry it on.
 dungeon mana-water
-look wall=marble floor=tiles hour=day
-colour wall=ivory trim=slate earth=masonry cloth=lake glow=lake
+look wall=marble floor=paving hour=day
+colour wall=ivory trim=ivory earth=slate cloth=lake glow=lake
 
+# The great basin.
 room 02 7,4
+fountain 2 0 2
+relief 4 0 2
+fountain 6 0 2
+ripple 3 3 2 2
+
 room 02 7,5
+stained 1
+stained 8
+rill 1 3 8 1
+
 room 02 4,6
+fountain 2 0 2
+stained 4 0 2
+fountain 6 0 2
+
 room 02 7,6
+stained 2 0 2
+stained 6 0 2
+ripple 3 2 4 4
+
 room 02 2,7
+stained 2 0 2
+relief 4 0 2
+stained 6 0 2
+inlay 3 2 4 4
+
 room 02 3,7
+fountain 2 0 2
+banner 6 0 2
+rill 2 1 2 6
+
 room 02 4,7
+banner 1
+banner 8
+inlay 2 1 6 5
+
 room 02 5,7
+stained 2 0 2
+niche 4 0 2
+trickle 7
+ripple 2 4 2 2
+puddle 7 3
+
 room 02 6,7
+niche 2 0 2
+niche 6 0 2
+ripple 4 3 2 2
+
 room 02 7,7
+torch 2 0 2
+torch 6 0 2
+ripple 3 2 4 4
+
 room 03 3,3
+candles 2 0 2
+fountain 4 0 2
+candles 6 0 2
+
 room 03 5,3
+banner 2 0 2
+stained 4 0 2
+banner 6 0 2
+inlay 3 2 4 4
+
 room 03 3,4
+fountain 2 0 2
+stained 8
+rill 2 1 2 6
+
 room 03 4,4
+stained 2 0 2
+fountain 4 0 2
+stained 6 0 2
+rill 4 1 2 6
+
 room 03 5,4
+stained 1
+stained 8
+ripple 3 3 4 4
+
 room 03 4,5
+relief 2 0 2
+relief 6 0 2

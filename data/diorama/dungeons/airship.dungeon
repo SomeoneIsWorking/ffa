@@ -1,31 +1,208 @@
-# The airship, inside: cabins, engine rooms and holds (map $0E (2..7,0..2) is its deck and hull).
+# The airship, inside (map $0E (2..7,0..2) is its deck and hull): cabins of honey wood with the clouds at the portholes,
+# and between them the engine rooms, all iron plates, pipes and dials.
 dungeon airship
-look wall=panel floor=boards hour=dusk
-colour wall=timber wood=log cloth=slate trim=steel floor=timber
+look wall=hull floor=boards hour=dusk
+colour wall=timber wood=log cloth=slate trim=steel floor=timber earth=steel glass=lake
 
+# The galley's store.
 room 02 0,2
+porthole 1
+shelf 2 0 4
+lantern 7
+coil 2 5
+
 room 02 3,2
+lantern 1
+shelf 2 0 4
+porthole 6 0 2
+porthole 8
+straw 2 5
+coil 6 5
+
+# The hold.
 room 02 4,2
-room 02 5,2
+porthole 1
+porthole 2 0 2
+lantern 4 0 2
+porthole 8
+coil 2 1
+straw 3 5
+mat 8 4
+
+room 02 5,2 floor=tiles
+pipe 1
+gauge 2 0 2
+pipe 4 0 2
+gauge 6 0 2
+stain 7 3
+stain 2 5
+
+# The gangway amidships.
 room 02 0,3
+porthole 1
+lantern 2 0 2
+lantern 6 0 2
+porthole 8
+rug 1 3 8 2
+
 room 02 1,3
-room 02 2,3
+porthole 1
+map 4 0 2
+lantern 6 0 2
+porthole 8
+coil 1 5
+
+# The great engine.
+room 02 2,3 floor=tiles
+pipe 1
+gauge 2 0 2
+pipe 4 0 2
+gauge 6 0 2
+pipe 8
+stain 2 4
+stain 6 1
+
 room 02 3,3
+lantern 1
+porthole 2 0 2
+rack 6 0 2
+porthole 8
+mat 6 1
+
 room 02 4,3
-room 02 5,3
-room 02 6,3
+porthole 2 0 2
+lantern 6 0 2
+porthole 8
+coil 8 6
+rug 2 4 4 2
+
+room 02 5,3 floor=tiles
+pipe 1 0 3
+gauge 4 0 2
+pipe 6 0 3
+stain 4 6
+
+room 02 6,3 floor=tiles
+gauge 1
+pipe 2 0 4
+gauge 6 0 2
+lantern 8
+drain 4 4
+
+# The chart room.
 room 02 7,3
+books 1 0 2
+map 4 0 2
+porthole 6 0 2
+rug 3 2 4 4
+papers 6 6
+
 room 02 0,4
+porthole 2 0 2
+lantern 6 0 2
+porthole 8
+coil 2 5
+
 room 02 1,4
+lantern 2 0 2
+shelf 6 0 2
+porthole 8
+straw 3 2
+straw 7 6
+coil 6 2
+
 room 03 0,2
+porthole 1
+curtain 2 0 2
+painting 4 0 2
+curtain 6 0 2
+porthole 8
+rug 2 1 6 2
+
 room 03 3,2
-room 03 4,2
+porthole 1
+porthole 2 0 2
+lantern 4 0 2
+porthole 6 0 2
+rug 2 4 5 2
+
+room 03 4,2 floor=tiles
+lantern 1
+pipe 2 0 4
+gauge 6 0 2
+pipe 8
+stain 2 5
+
 room 03 5,2
+porthole 1
+cupboard 2 0 2
+lantern 4 0 2
+porthole 7
+coil 2 2
+mat 3 5
+
+# The binnacle.
 room 03 0,3
-room 03 4,3
+porthole 1
+lantern 2 0 2
+lantern 6 0 2
+porthole 8
+star 4 4 2 2
+
+# The brig.
+room 03 4,3 hour=dark
+chains 1
+bars 2 0 2
+lantern 6 0 2
+chains 8
+straw 3 2
+straw 8 4
+stain 4 5
+
+# Forward, where one looks out ahead.
 room 03 0,4
+map 2 0 2
+porthole 1
+gauge 6 0 2
+porthole 8
+star 3 3 4 4
+
+# The master's cabin.
 room 04 2,2
+porthole 2 0 2
+map 4 0 2
+books 6 0 2
+porthole 8
+rug 4 4 4 3
+
 room 04 2,3
+lantern 1
+banner 2 0 2
+banner 6 0 2
+lantern 8
+star 3 2 4 4
+
 room 04 3,3
-room 04 4,3
+porthole 1
+porthole 2 0 2
+gauge 4 0 2
+porthole 6 0 2
+porthole 8
+bones 6 3
+stain 2 5
+
+room 04 4,3 floor=tiles
+pipe 1
+gauge 2 0 2
+lantern 4 0 2
+pipe 6 0 3
+stain 6 4
+
+# Where the crew sleeps.
 room 04 2,4
+lantern 1
+cupboard 2 0 2
+shelf 6 0 2
+lantern 8
+mat 2 5
+rug 3 1 4 2

@@ -4,3 +4,10 @@ look wall=brick floor=cobble hour=dark
 colour wall=masonry floor=stone
 
 room 02 5,6
+chains 1
+bars 2
+bars 7
+chains 8
+bones 6 4
+straw 2 5
+drain 4 4

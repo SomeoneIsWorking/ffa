@@ -1,6 +1,10 @@
-# The stair between the high ledges ($0F (3,0), (6,4)).
+# The stair between the high ledges ($0F (3,0), (6,4)): a landing with the sky at its slits.
 dungeon sky-stair
 look wall=ashlar floor=flags hour=day
-colour wall=slate trim=ivory earth=masonry
+colour wall=slate trim=ivory earth=masonry cloth=slate
 
 room 06 7,1
+slit 5
+vines 6 0 2
+star 3 3 4 4
+moss 8 5
