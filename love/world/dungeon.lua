@@ -9,7 +9,7 @@ local Dungeon = {}
 
 local WIDTH, DEPTH = 10, 8
 -- What a file may ask for, and what hangs or lies in a room beyond FFA's picture.
-Dungeon.WALLS = { ashlar = true, brick = true, panel = true, rock = true, ice = true, crystal = true, bark = true, marble = true }
+Dungeon.WALLS = { ashlar = true, brick = true, hull = true, panel = true, rock = true, ice = true, crystal = true, bark = true, marble = true }
 Dungeon.FLOORS = { cobble = true, flags = true, boards = true, chequer = true, earth = true, tiles = true, paving = true, bricks = true }
 Dungeon.DRESSING = { window = true, banner = true, torch = true, shelf = true, arms = true, chains = true, painting = true, roots = true, niche = true,
     tapestry = true, crack = true, moss = true, trickle = true, gems = true, web = true, mirror = true, clock = true, ore = true, icicles = true,

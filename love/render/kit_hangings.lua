@@ -7,6 +7,10 @@ local round, bar = Paint.round, Paint.bar
 local OUT = 0.13
 local BRIGHT = { 1, 1, 1 }
 
+-- One looks down on the wall, which shortens it: a round thing is drawn taller by this to be seen round.
+local TALL = 1.35
+local function wheel(self, role, shade, light, x, y, z, size, sides) round(self, role, shade, light, x, y, z, size, sides, size * TALL) end
+
 local Hung = {}
 
 -- An upright shape with a pointed or a round head.
@@ -65,10 +69,10 @@ end
 -- A round window of a ship, in a ring of brass.
 function Hung.porthole(self, x, z)
     local light, at = self:light(x, 1.5, z + 0.4), z + OUT
-    for ring, look in ipairs({ { "gold", 3, 0.4 }, { "gold", 1, 0.37 }, { "gold", 2, 0.3 }, { "iron", 3, 0.27 } }) do round(self, look[1], look[2], light, x, 1.55, at + ring * LAYER, look[3], 18) end
-    round(self, "glass", 1, BRIGHT, x, 1.55, at + LAYER * 5, 0.25, 18)
+    for ring, look in ipairs({ { "gold", 3, 0.4 }, { "gold", 1, 0.37 }, { "gold", 2, 0.3 }, { "iron", 3, 0.27 } }) do wheel(self, look[1], look[2], light, x, 1.55, at + ring * LAYER, look[3], 18) end
+    wheel(self, "glass", 1, BRIGHT, x, 1.55, at + LAYER * 5, 0.25, 18)
     for _, cloud in ipairs({ { -0.08, 1.46, 0.09 }, { 0.03, 1.49, 0.1 }, { 0.12, 1.45, 0.07 } }) do round(self, "glass", 0, BRIGHT, x + cloud[1], cloud[2], at + LAYER * 6, cloud[3], 9, cloud[3] * 0.6) end
-    for bolt = 0, 7 do local angle = (bolt + 0.5) * math.pi / 4; round(self, "gold", 0, light, x + math.cos(angle) * 0.335, 1.55 + math.sin(angle) * 0.335, at + LAYER * 6, 0.022, 5) end
+    for bolt = 0, 7 do local angle = (bolt + 0.5) * math.pi / 4; wheel(self, "gold", 0, light, x + math.cos(angle) * 0.335, 1.55 + math.sin(angle) * TALL * 0.335, at + LAYER * 6, 0.022, 5) end
 end
 
 -- Dials of brass on a board, with the pipes that feed them.
@@ -224,11 +228,11 @@ end
 -- A beast's head of stone that pours water into a bowl.
 function Hung.fountain(self, x, z)
     local light, at = self:light(x, 1.2, z + 0.5), z + OUT
-    round(self, "trim", 3, light, x, 1.45, at, 0.36, 16); round(self, "trim", 2, light, x, 1.45, at + LAYER, 0.33, 16)
-    for lock = 0, 9 do local angle = lock * math.pi / 5; round(self, "trim", 1, light, x + math.cos(angle) * 0.24, 1.45 + math.sin(angle) * 0.24, at + LAYER * 2, 0.085, 7) end
-    round(self, "trim", 3, light, x, 1.43, at + LAYER * 3, 0.215, 12); round(self, "trim", 1, light, x, 1.44, at + LAYER * 4, 0.195, 12); round(self, "trim", 0, light, x, 1.4, at + LAYER * 5, 0.09, 8, 0.07)
-    for _, side in ipairs({ -0.085, 0.085 }) do round(self, "trim", 3, light, x + side, 1.5, at + LAYER * 6, 0.03, 6) end
-    round(self, "trim", 3, light, x, 1.32, at + LAYER * 6, 0.055, 8)
+    wheel(self, "trim", 3, light, x, 1.45, at, 0.36, 16); wheel(self, "trim", 2, light, x, 1.45, at + LAYER, 0.33, 16)
+    for lock = 0, 9 do local angle = lock * math.pi / 5; wheel(self, "trim", 1, light, x + math.cos(angle) * 0.24, 1.45 + math.sin(angle) * TALL * 0.24, at + LAYER * 2, 0.085, 7) end
+    wheel(self, "trim", 3, light, x, 1.43, at + LAYER * 3, 0.215, 12); wheel(self, "trim", 1, light, x, 1.44, at + LAYER * 4, 0.195, 12); wheel(self, "trim", 0, light, x, 1.4, at + LAYER * 5, 0.09, 8, 0.07)
+    for _, side in ipairs({ -0.085, 0.085 }) do wheel(self, "trim", 3, light, x + side, 1.5, at + LAYER * 6, 0.03, 6) end
+    wheel(self, "trim", 3, light, x, 1.32, at + LAYER * 6, 0.055, 8)
     plate(self, "glass", 2, light, x - 0.055, 0.5, x + 0.055, 1.31, at + 0.12); plate(self, "glass", 0, BRIGHT, x - 0.035, 0.5, x + 0.01, 1.3, at + 0.13)
     Paint.turned(self, "trim", x, 0, z + 0.2, { { 0.17, 0, 2 }, { 0.1, 0.1, 1 }, { 0.12, 0.3, 2 }, { 0.36, 0.48, 0 }, { 0.38, 0.55, 2 } }, 14)
     Paint.disc(self, "glass", 2, light, x, 0.56, z + 0.2, 0.32, 14); Paint.disc(self, "glass", 1, light, x - 0.03, 0.57, z + 0.2, 0.22, 10); Paint.disc(self, "glass", 0, BRIGHT, x, 0.58, z + 0.29, 0.08, 8)
@@ -238,19 +242,19 @@ end
 function Hung.starchart(self, x, z, thing)
     local size, y, at = thing.width > 1 and 0.66 or 0.42, 1.42, z + OUT
     local light = self:light(x, 1.4, z + 0.4)
-    for ring, look in ipairs({ { "gold", 3, 1 }, { "gold", 1, 0.95 }, { "glow", 3, 0.86 }, { "gold", 2, 0.66 }, { "glow", 3, 0.63 }, { "gold", 2, 0.4 }, { "glow", 3, 0.37 } }) do round(self, look[1], look[2], light, x, y, at + ring * LAYER, size * look[3], 20) end
-    for star = 0, 11 do local angle, out = star * 2.4, size * (0.45 + 0.36 * chance(star, 5, 521)); round(self, "bone", 0, BRIGHT, x + math.cos(angle) * out, y + math.sin(angle) * out, at + LAYER * 8, 0.018 + 0.012 * (star % 3 == 0 and 1 or 0), 4) end
-    for _, planet in ipairs({ { 0.7, 0.65, "cloth", 1 }, { 2.9, 0.65, "glass", 1 }, { 4.4, 0.39, "bone", 0 } }) do round(self, planet[3], planet[4], BRIGHT, x + math.cos(planet[1]) * size * planet[2], y + math.sin(planet[1]) * size * planet[2], at + LAYER * 9, size * 0.1, 8) end
-    for ray = 0, 7 do local angle = ray * math.pi / 4; bar(self, "gold", 1, BRIGHT, x, y, at + LAYER * 9, x + math.cos(angle) * size * 0.27, y + math.sin(angle) * size * 0.27, at + LAYER * 9, 0.035) end
-    round(self, "gold", 0, BRIGHT, x, y, at + LAYER * 10, size * 0.16, 12)
+    for ring, look in ipairs({ { "gold", 3, 1 }, { "gold", 1, 0.95 }, { "glow", 3, 0.86 }, { "gold", 2, 0.66 }, { "glow", 3, 0.63 }, { "gold", 2, 0.4 }, { "glow", 3, 0.37 } }) do wheel(self, look[1], look[2], light, x, y, at + ring * LAYER, size * look[3], 20) end
+    for star = 0, 11 do local angle, out = star * 2.4, size * (0.45 + 0.36 * chance(star, 5, 521)); wheel(self, "bone", 0, BRIGHT, x + math.cos(angle) * out, y + math.sin(angle) * TALL * out, at + LAYER * 8, 0.018 + 0.012 * (star % 3 == 0 and 1 or 0), 4) end
+    for _, planet in ipairs({ { 0.7, 0.65, "cloth", 1 }, { 2.9, 0.65, "glass", 1 }, { 4.4, 0.39, "bone", 0 } }) do wheel(self, planet[3], planet[4], BRIGHT, x + math.cos(planet[1]) * size * planet[2], y + math.sin(planet[1]) * TALL * size * planet[2], at + LAYER * 9, size * 0.1, 8) end
+    for ray = 0, 7 do local angle = ray * math.pi / 4; bar(self, "gold", 1, BRIGHT, x, y, at + LAYER * 9, x + math.cos(angle) * size * 0.27, y + math.sin(angle) * TALL * size * 0.27, at + LAYER * 9, 0.035) end
+    wheel(self, "gold", 0, BRIGHT, x, y, at + LAYER * 10, size * 0.16, 12)
 end
 
 -- A disc of the sun cut in the wall, as desert builders cut it.
 function Hung.sun(self, x, z)
-    local light, y, at = self:light(x, 1.4, z + 0.4), 1.5, z + OUT - 0.04
-    round(self, "trim", 3, light, x, y, at, 0.42, 18); round(self, "trim", 1, light, x, y, at + LAYER, 0.39, 18); round(self, "trim", 3, light, x, y, at + LAYER * 2, 0.33, 18); round(self, "cloth", 2, light, x, y, at + LAYER * 3, 0.31, 18)
-    for ray = 0, 11 do local angle, wide = ray * math.pi / 6, 0.07; polygon(self, "gold", ray % 2 == 0 and 1 or 2, light, { { x + math.cos(angle - wide * 2.6) * 0.17, y + math.sin(angle - wide * 2.6) * 0.17, at + LAYER * 4 }, { x + math.cos(angle) * 0.29, y + math.sin(angle) * 0.29, at + LAYER * 4 }, { x + math.cos(angle + wide * 2.6) * 0.17, y + math.sin(angle + wide * 2.6) * 0.17, at + LAYER * 4 } }) end
-    round(self, "gold", 3, light, x, y, at + LAYER * 5, 0.17, 14); round(self, "gold", 1, light, x, y, at + LAYER * 6, 0.145, 14); round(self, "gold", 0, light, x - 0.03, y + 0.03, at + LAYER * 7, 0.07, 10)
+    local light, y, at = self:light(x, 1.4, z + 0.4), 1.45, z + OUT - 0.04
+    wheel(self, "trim", 3, light, x, y, at, 0.42, 18); wheel(self, "trim", 1, light, x, y, at + LAYER, 0.39, 18); wheel(self, "trim", 3, light, x, y, at + LAYER * 2, 0.33, 18); wheel(self, "cloth", 2, light, x, y, at + LAYER * 3, 0.31, 18)
+    for ray = 0, 11 do local angle, wide = ray * math.pi / 6, 0.07; polygon(self, "gold", ray % 2 == 0 and 1 or 2, light, { { x + math.cos(angle - wide * 2.6) * 0.17, y + math.sin(angle - wide * 2.6) * TALL * 0.17, at + LAYER * 4 }, { x + math.cos(angle) * 0.29, y + math.sin(angle) * TALL * 0.29, at + LAYER * 4 }, { x + math.cos(angle + wide * 2.6) * 0.17, y + math.sin(angle + wide * 2.6) * TALL * 0.17, at + LAYER * 4 } }) end
+    wheel(self, "gold", 3, light, x, y, at + LAYER * 5, 0.17, 14); wheel(self, "gold", 1, light, x, y, at + LAYER * 6, 0.145, 14); wheel(self, "gold", 0, light, x - 0.03, y + 0.03, at + LAYER * 7, 0.07, 10)
 end
 
 -- Rows of cut and painted signs in a sunk band.

@@ -63,4 +63,4 @@ FFA composes these 521 rooms of one shell, four ways out and about fifty kinds o
 
 Progress: the kit and all 68 dungeons' looks are done; dressing the rooms by hand is under way.
 
-Castles dressed: Kett's and Davias' mansions, Glaive (gate, east, inner, keep, lost floors), the ramparts' keeps, stair and ward.
+Castles dressed: Kett's and Davias' mansions, Glaive (gate, east, inner, keep, lost floors), the ramparts' keeps, stair and ward, the airship (planked hull), the arena's cells, Bogard's back room, the cathedral, the desert ruins, the Tower of Dime (a trade to each storey), the giants' hollow, the hermit's tower.

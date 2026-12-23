@@ -158,15 +158,21 @@ function Broad.chalk(self, x0, x1, z0, z1)
     for sign = 0, 7 do local ax, az = at((sign + 0.5) * math.pi / 4, 0.88); stroke(ax - 0.07, az, ax + 0.07, az, 0.045); if sign % 2 == 0 then stroke(ax, az - 0.07, ax, az + 0.07, 0.045) else stroke(ax - 0.06, az + 0.07, ax + 0.05, az - 0.06, 0.04) end end
 end
 
--- Sand blown in and never swept: low banks, palest on their crowns.
+-- Sand blown in and never swept: one bank with an uneven edge, the wind's ripples across it.
 function Broad.drift(self, x0, x1, z0, z1)
-    local count = math.floor((x1 - x0) * (z1 - z0) * 1.6 + 1.5)
-    for ring, look in ipairs({ { "earth", 2, 1.08 }, { "earth", 1, 1 }, { "earth", 0, 0.55 } }) do
+    local wide, deep = x1 - x0, z1 - z0
+    local count = math.max(2, math.floor(math.max(wide, deep) * 1.7))
+    for ring, look in ipairs({ { 2, 0.05 }, { 1, 0 } }) do
         for bank = 0, count - 1 do
-            local cx, cz = x0 + 0.35 + (x1 - x0 - 0.7) * chance(bank, x0, 581), z0 + 0.25 + (z1 - z0 - 0.5) * chance(z0, bank, 582)
-            local across, deep = 0.32 + 0.24 * chance(bank, z0, 583), 0.17 + 0.12 * chance(x0, bank, 584)
-            oval(self, look[1], look[2], ring, cx - (ring - 1) * 0.02, cz - (ring - 1) * 0.02, across * look[3], deep * look[3], 11, bank)
+            local along = (bank + 0.5) / count
+            local cx, cz = x0 + wide * (wide >= deep and along or 0.5), z0 + deep * (wide >= deep and 0.5 or along)
+            local across, down = (wide >= deep and 0.62 or wide * 0.42) + 0.12 * chance(bank, x0, 583), (wide >= deep and deep * 0.4 or 0.55) * (0.72 + 0.4 * chance(x0, bank, 584))
+            oval(self, "bone", look[1], ring * 2 - 1 + bank % 2, math.max(x0 + across, math.min(x1 - across, cx)), cz + (chance(bank, z0, 582) - 0.5) * 0.3, across + look[2], down + look[2], 11, bank)
         end
+    end
+    for ripple = 0, count * 2 - 1 do
+        local cx, cz = x0 + 0.5 + (wide - 1) * chance(ripple, x0, 585), z0 + deep * (0.3 + 0.4 * chance(z0, ripple, 586))
+        for part = 0, 2 do oval(self, "bone", 0, 5, cx + (part - 1) * 0.17, cz + (part == 1 and -0.03 or 0.015), 0.11, 0.022, 6) end
     end
 end
 

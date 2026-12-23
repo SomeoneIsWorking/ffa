@@ -16,7 +16,7 @@ local Kit = {}
 local WIDTH, DEPTH = 10, 8
 -- The near wall is low so that the room is seen over it; the far one is high, and the side walls run down between them.
 local LOW, SOLE, INNER, RIM = 0.42, 0.22, 0.95, 0.17
-local HEIGHTS = { ashlar = 2.6, brick = 2.6, panel = 2.6, marble = 2.7, rock = 2.3, ice = 2.3, crystal = 2.3, bark = 2.5 }
+local HEIGHTS = { ashlar = 2.6, brick = 2.6, panel = 2.6, hull = 2.6, marble = 2.7, rock = 2.3, ice = 2.3, crystal = 2.3, bark = 2.5 }
 local WATER, CHASM = -0.2, -1.7
 local LAYER = Paint.LAYER
 -- Walls with no masonry on top but their own stuff, and the colour of it.
