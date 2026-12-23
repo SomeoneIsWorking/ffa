@@ -71,7 +71,7 @@ window 18 18 43 y=1 high=4.4
 banner 8 8 43 y=1 high=5
 banner 21 21 43 y=1 high=5
 hall 7 22 42 high=1.6 depth=8
-battlement 6 23 43
+crenel 6 23 43
 tower 3 6 45 y=0 high=9.5
 tower 23 26 45 y=0 high=9.5
 cornice 6 13 45 high=0.12

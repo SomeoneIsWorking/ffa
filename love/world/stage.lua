@@ -68,7 +68,7 @@ end
 function Stage.compose(sources, lend)
     local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {},
         plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, sands = {}, footbridges = {}, caves = {}, vaults = {}, moats = {}, skulls = {}, vapours = {}, pools = {}, castles = {},
-        village = {}, things = {}, works = {},
+        village = {}, things = {}, masonry = {},
         raised = {}, blocked = {}, decided = {}, drawn = {}, town = {}, walls = {},
         x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
     local by_name = {}

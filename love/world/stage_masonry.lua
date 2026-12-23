@@ -1,16 +1,16 @@
 -- The records of what people built on designed ground, beside its huts and castles: columns, balustrades, towers, battlements and
 -- halls (models: love/render/stage_temple.lua, stage_bastion.lua, stage_alps.lua). Each reads as `KIND x0 x1 z AREA? name=value…`
--- and joins `stage.works`; love/world/stage_records.lua takes them in.
-local StageWorks = {}
+-- and joins `stage.masonry`; love/world/stage_records.lua takes them in.
+local StageMasonry = {}
 
 -- What may be said of each kind, and whether the player is kept off its cells.
 local KINDS = {
     column = { high = 6, blocks = true, engaged = 0 }, entablature = { high = 6 }, rail = { high = 0.85, blocks = true }, cornice = { drop = 1, high = 0.3 },
     emblem = {}, lattice = { high = 4 }, stairwell = {}, pilaster = { high = 5 }, doorway = { high = 3 }, banner = { high = 4 }, window = { high = 3 },
-    tower = { high = 6, blocks = true, roof = "cone" }, battlement = { side = "south", z1 = false }, gatehouse = { high = 4, gate = "open" },
+    tower = { high = 6, blocks = true, roof = "cone" }, crenel = { side = "south", z1 = false }, gatehouse = { high = 4, gate = "open" },
     hall = { high = 1.6, depth = 3, blocks = false }, peak = { high = 3, wide = 3 }, puff = { size = 1, over = 0 }, steps = { drop = 1, runs = 0.45 },
 }
-StageWorks.KINDS = KINDS
+StageMasonry.KINDS = KINDS
 
 local function value_of(token)
     return tonumber(token) or token
@@ -43,7 +43,7 @@ local function reader(kind, known)
                 for x = work.x, work.x1 do stage.blocked[z * 65536 + x] = true end
             end
         end
-        stage.works[#stage.works + 1] = work
+        stage.masonry[#stage.masonry + 1] = work
     end
 end
 
@@ -60,9 +60,9 @@ local function seal(stage, row, where)
 end
 
 -- Adds the records to a sheet's parser.
-function StageWorks.register(parser)
+function StageMasonry.register(parser)
     for kind, known in pairs(KINDS) do parser[kind] = reader(kind, known) end
     parser.seal = seal
 end
 
-return StageWorks
+return StageMasonry

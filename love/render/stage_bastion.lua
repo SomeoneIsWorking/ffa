@@ -41,7 +41,7 @@ local function merlon(builder, light, x0, x1, y, front, back)
 end
 
 -- Merlons on a wall's edge: `side=south` or `north` runs from x0 to x1, `east` or `west` from z to `z1` along that side of x0.
-local function battlement(builder, work)
+local function crenel(builder, work)
     local y = work.y
     if work.side == "south" then
         Parts.cornice(builder, work.x, work.x1 + 1, y, work.z + 1)
@@ -135,7 +135,7 @@ local function blockade(builder, at, vertices)
     polygon(builder, PAVING, light, { { x, y + high, front, 0, 1 }, { x + 1, y + high, front, 1, 1 }, { x + 1, y + high, front - 1, 1, 0 }, { x, y + high, front - 1, 0, 0 } }, vertices)
 end
 
-StageBastion.MODELS = { tower = tower, battlement = battlement, gatehouse = gatehouse, hall = hall }
+StageBastion.MODELS = { tower = tower, crenel = crenel, gatehouse = gatehouse, hall = hall }
 StageBastion.SEALS = { portcullis = portcullis, rubble = rubble, unseen = function() end }
 StageBastion.CHANGED = { [0x1F] = portcullis, [0x0F] = function() end, [0x6C] = blockade }
 StageBastion.HEIGHTS = {
