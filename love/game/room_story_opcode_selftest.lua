@@ -307,8 +307,8 @@ local function check_set_location_flags()
 end
 
 local function check_loop()
-    -- sLOOP count 3 around a single sSET_FLAG: the flag is written three times, and the script then
-    -- completes -- which is only true if the body's end re-entered the body and then stopped.
+    -- sLOOP count 3 around a single sSET_FLAG: the flag is written three times, the body's last end reads
+    -- on after the loop ($32EF), and the script's own end completes it.
     RECORDED = {}
     local root, ok, programs = decode(string.char(0x03, 0x03, 0x00, 0xDA, 0x05, 0x00, 0x00))
     local runner = Runner.new(programs, recorder())
@@ -321,8 +321,8 @@ local function check_loop()
     assert(state == Runner.COMPLETED, "the looped script did not complete")
     assert(#RECORDED == 3, "the loop body ran " .. #RECORDED .. " times, not the source's count")
     assert(RECORDED[1].op == "set_flag" and RECORDED[1].index == 5)
-    assert(steps == 7,
-        "a three-pass loop costs one instruction for the loop plus two per pass, not " .. steps)
+    assert(steps == 8, "a three-pass loop costs one instruction for the loop plus two per pass, and the "
+        .. "script's end one, not " .. steps)
     local once_root, once_ok, once = decode(string.char(0x03, 0x01, 0x00, 0xDA, 0x05, 0x00, 0x00))
     local once_runner = Runner.new(once, recorder())
     assert(once_runner:start(once_root, { collision_flags = 0xC9, player_facing = 0 }).ok)
@@ -333,6 +333,20 @@ local function check_loop()
     until once_state == Runner.COMPLETED or once_steps > 32
     assert(once_state == Runner.COMPLETED and #RECORDED == 4,
         "a count of one must run the body exactly once")
+    -- Two passes of (flag 5, two passes of flag 6), then flag 7: what follows a loop runs, nested or not.
+    RECORDED = {}
+    local nested_root, _, nested = decode(string.char(0x03, 0x02, 0x00, 0xDA, 0x05, 0x03, 0x02, 0x00, 0xDA, 0x06,
+        0x00, 0x00, 0xDA, 0x07, 0x00))
+    local nested_runner = Runner.new(nested, recorder())
+    assert(nested_runner:start(nested_root, { collision_flags = 0xC9, player_facing = 0 }).ok)
+    local nested_steps = 0
+    while nested_runner:tick().state ~= Runner.COMPLETED do
+        nested_steps = nested_steps + 1
+        assert(nested_steps < 64, "the nested loops did not complete")
+    end
+    local order = {}
+    for _, command in ipairs(RECORDED) do order[#order + 1] = command.index end
+    assert(table.concat(order, " ") == "5 6 6 5 6 6 7", "nested loops ran as " .. table.concat(order, " "))
 end
 
 local function check_rewards()
