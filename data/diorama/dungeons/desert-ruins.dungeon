@@ -1,22 +1,129 @@
-# The ruins under the desert ($00 (7,0), $0E (5,7)): the Mantis Ant, and the stone that wakes the Rusty Sword.
+# The ruins under the desert ($00 (7,0), $0E (5,7)): the Mantis Ant, and the stone that wakes the Rusty Sword. Brown brick
+# with gilded suns and painted signs; the sand has found its way into most of it.
 dungeon desert-ruins
 look wall=brick floor=cobble hour=dusk
-colour wall=dune trim=strand floor=dune earth=dune cloth=glaze
+colour wall=tilled trim=dune floor=cavern earth=dune cloth=glaze leaf=sage bone=dune
 
+# The Mantis Ant's nest.
 room 04 6,0
+crack 2
+glyphs 3 0 4
+crack 7
+bones 3 4
+bones 6 3
+drift 5 5 2 1
+
+# The stone that wakes the sword.
 room 04 7,0
+colour glow=drift
+torch 1
+relief 2 0 2
+sun 4 0 2
+relief 6 0 2
+torch 8
+
 room 04 6,1
+glyphs 1 0 3
+crack 7
+drift 1 5 3 2
+scatter 7 5
+
 room 04 7,1
+skull 2
+sun 4 0 2
+skull 7
+bones 6 2
+drift 6 5 3 2
+
 room 04 7,2
+torch 2
+torch 7
+glyphs 6
+drift 1 5 2 2
+crack 5 5
+
+# The deepest of the sand.
 room 04 5,3
+roots 2 0 2
+glyphs 5 0 3
+drift 1 1 4 2
+drift 5 4 4 3
+drift 1 5 2 2
+
 room 04 7,3
+chains 2
+sun 3
+sun 6
+chains 7
+bones 5 5
+drift 1 1 3 1
+
 room 04 3,4
+torch 2
+glyphs 3 0 4
+torch 7
+inlay 2 2 6 4
+
 room 04 4,4
+crack 2
+niche 4
+niche 6
+drift 5 5 3 2
+tuft 2 2
+
+# The hall of orbs and signs.
 room 04 5,4
+torch 1
+sun 2
+sun 7
+torch 8
+
 room 04 6,4
+sun 2
+glyphs 4 0 4
+drift 1 1 2 2
+scatter 5 4
+
+# The floor split when the tower rose.
 room 04 7,4
+crack 1
+crack 3
+roots 6 0 2
+scatter 5 2
+drift 6 5 3 2
+
 room 04 5,5
+torch 2
+torch 7
+star 3 2 4 4
+
 room 04 4,6
+crack 2
+glyphs 3 0 2
+crack 6
+web 8
+drift 6 1 3 2
+
 room 04 5,6
+torch 1
+relief 2 0 2
+relief 6 0 2
+torch 8
+
+# Their dead.
 room 04 6,6
+niche 1
+niche 3
+skull 4 0 2
+niche 6
+niche 8
+drift 5 5 4 2
+bones 2 5
+
+# Somebody has camped at the foot of the stair, and not long ago.
 room 04 5,7
+lantern 2
+glyphs 6 0 3
+mat 2 3
+papers 3 2
+coil 6 5

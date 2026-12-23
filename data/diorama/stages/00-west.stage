@@ -57,12 +57,12 @@ area i west-green-13 13   $00  -  rock
 area g west-green-6 6     $00  -  rock
 area e step         5     $00  -  rock
 area f west-green-2 2     $00  -  rock
-area A west-rock-27 27    $41  -  rock
-area B west-rock-21 21    $41  -  rock
+area A west-rock-27 27    $41  -  rock growth=crags
+area B west-rock-21 21    $41  -  rock growth=crags
 area D crag         19    $41  -  rock
 area a west         10    $41  -  rock
-area 3 west-rock-3  3     $41  -  rock
-area 2 west-rock-2  2     $41  -  rock
+area 3 west-rock-3  3     $41  -  rock growth=crags
+area 2 west-rock-2  2     $41  -  rock growth=rubble
 area b west-green-3 3     $00  -  rock
 area h west-green-4 4     $00  -  rock
 area 1 knoll        1     $41  -  rock

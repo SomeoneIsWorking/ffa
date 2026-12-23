@@ -1,18 +1,92 @@
-# Davias' mansion, behind Jadd: a rich house with something wrong in it. Lester is held here.
+# Davias' mansion, behind Jadd: a rich house with something wrong in it. Lester is held here. The state rooms are all blue
+# silk and mirrors; what its master studies hangs on the walls behind them.
 dungeon davias-mansion
 look wall=panel floor=chequer hour=dusk
-colour wood=walnut cloth=slate earth=strand trim=stone wall=masonry
+colour wood=walnut cloth=slate earth=masonry trim=stone wall=masonry
 
 room 02 3,5
+painting 1 0 2
+mirror 4 0 2
+clock 7
+inlay 1 2 5 4
+
+# The long gallery of his forebears.
 room 02 4,5
+painting 1 0 2
+painting 3 0 2
+painting 5 0 2
+painting 7 0 2
+
+# Davias' seat, and Lester before it.
 room 02 5,5
+mirror 2
+curtain 3 0 4
+mirror 7
+star 3 4 4 3
+
 room 02 6,5
+curtain 1 0 2
+curtain 7 0 2
+rug 4 1 2 6
+
 room 02 6,6
+trophy 1 0 2
+cupboard 7 0 2
+rug 3 3 5 2
+
+# The hall that visitors see.
 room 03 3,5
-room 03 5,5
-room 03 6,5
+painting 1 0 2
+hearth 4 0 2
+candles 7
+inlay 2 1 6 4
+
+# His observatory, laid out in standing stones.
+room 03 5,5 hour=dark
+colour glow=slate
+starchart 1 0 2
+map 3 0 2
+candles 7
+papers 3 5
+
+room 03 6,5 floor=boards
+clock 1
+books 3 0 4
+books 7 0 2
+rug 4 2 4 4
+papers 7 1
+
 room 03 7,5
-room 03 6,6
+cupboard 1 0 2
+crack 5
+web 7
+shards 5 5
+
+# The pantry.
+room 03 6,6 floor=cobble
+colour floor=stone earth=stone
+lantern 1
+shelf 3 0 4
+cupboard 7 0 2
+straw 2 2
+stain 6 3
+
 room 03 7,6
+colour glow=slate
+starchart 1 0 2
+starchart 7 0 2
+
 room 03 6,7
-room 03 7,7
+arms 1 0 2
+painting 7 0 2
+crack 5 3
+
+# The cells under the state rooms.
+room 03 7,7 wall=brick floor=flags hour=dark
+bars 1 0 2
+chains 3
+chains 6
+bars 7 0 2
+straw 1 5
+straw 8 2
+drain 5 6

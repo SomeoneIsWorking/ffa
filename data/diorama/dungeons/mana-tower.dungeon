@@ -1,15 +1,62 @@
-# The Shrine of Mana, the tower stair ($01 (2,3)).
+# The Shrine of Mana, the tower stair ($01 (2,3)): brown stone, green cloth, and ivy finding its way in.
 dungeon mana-tower
-look wall=marble floor=tiles hour=day
-colour wall=ivory trim=glaze earth=strand cloth=glaze glow=glaze
+look wall=marble floor=paving hour=day
+colour wall=ivory trim=stone earth=walnut cloth=pine glow=glaze
 
 room 02 6,0
+crack 3
+vines 4 0 2
+crack 7
+moss 3 5
+petals 6 4
+
 room 02 7,0
+niche 2 0 2
+lantern 4 0 2
+shelf 6 0 2
+mat 6 4
+
 room 02 6,1
+relief 2 0 2
+relief 6 0 2
+rug 4 1 2 6
+
 room 02 7,1
+candles 1
+banner 2 0 2
+banner 6 0 2
+candles 8
+inlay 2 2 6 5
+
 room 02 6,2
+shelf 2 0 2
+lantern 4 0 2
+vines 6 0 2
+petals 2 3
+
 room 02 7,2
+map 2 0 2
+lantern 6 0 2
+papers 2 2
+
 room 03 7,0
+niche 2 0 2
+stained 4 0 2
+niche 6 0 2
+crack 5 5
+
 room 03 7,1
+banner 1
+banner 8
+rug 4 1 2 4
+
 room 03 6,2
+skull 2 0 2
+stained 4 0 2
+skull 6 0 2
+bones 6 4
+
 room 03 7,2
+candles 1
+candles 8
+tree 3 3 4 4

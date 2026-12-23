@@ -1,22 +1,106 @@
-# The Shrine of Mana, western halls ($01 (0,3)).
+# The Shrine of Mana, western halls ($01 (0,3)): sea-green floors. The shrine's people lived in these, and left their pots, shelves and tables.
 dungeon mana-west
-look wall=marble floor=tiles hour=day
-colour wall=ivory trim=masonry earth=strand cloth=glaze glow=glaze
+look wall=marble floor=paving hour=day
+colour wall=ivory trim=masonry earth=glaze cloth=clay glow=glaze
 
 room 02 1,0
+stained 2 0 2
+relief 4 0 2
+lantern 6 0 2
+mat 2 5
+
 room 02 2,0
+banner 1
+stained 4 0 2
+banner 8
+
+# The hall that is coming down: the tree on its floor lies under what fell.
 room 02 3,0
+crack 3
+crack 5
+vines 6 0 2
+tree 3 2 4 4
+moss 7 2
+
 room 02 1,1
+torch 2 0 2
+torch 6 0 2
+crack 5 2
+
 room 02 2,1
+shelf 2 0 2
+shelf 6 0 2
+inlay 2 1 6 4
+
 room 02 3,1
+banner 2 0 2
+lantern 6 0 2
+mat 7 1
+stain 2 5
+
+# The refectory.
 room 02 1,2
+lantern 1
+shelf 2 0 2
+shelf 6 0 2
+lantern 8
+stain 6 4
+mat 2 5
+
 room 02 2,2
+stained 2 0 2
+stained 4 0 2
+rug 2 2 3 4
+
 room 03 1,0
+banner 2 0 2
+relief 4 0 2
+banner 6 0 2
+
 room 03 2,0
+stained 2 0 2
+stained 4 0 2
+stained 6 0 2
+rug 4 2 2 5
+
 room 03 1,1
+niche 1
+niche 8
+star 4 3 2 2
+
 room 03 2,1
+curtain 2 0 2
+relief 4 0 2
+curtain 6 0 2
+stain 6 5
+
+# The store.
 room 03 1,2
+cupboard 2 0 2
+shelf 6 0 2
+straw 2 4
+shards 2 2
+
 room 03 2,2
+vines 2 0 2
+vines 6 0 2
+moss 2 4
+petals 7 3
+moss 6 6
+
 room 05 2,0
+stained 2 0 2
+tapestry 4 0 2
+stained 6 0 2
+moon 3 1 4 4
+
 room 05 3,0
+candles 2 0 2
+starchart 4 0 2
+candles 6 0 2
+star 3 1 4 4
+
 room 05 3,1
+map 2 0 2
+lantern 6 0 2
+papers 5 2

@@ -64,3 +64,11 @@ FFA composes these 521 rooms of one shell, four ways out and about fifty kinds o
 Map $0E is done: `town_reach_selftest` walks its new places from FFA's landings to their ways out.
 
 Progress: the kit and all 68 dungeons' looks are done; dressing the rooms by hand is under way.
+
+Castles dressed: Kett's and Davias' mansions, Glaive (gate, east, inner, keep, lost floors), the ramparts' keeps, stair and ward, the airship (planked hull), the arena's cells, Bogard's back room, the cathedral, the desert ruins, the Tower of Dime (a trade to each storey), the giants' hollow, the hermit's tower,
+and all nine parts of the Shrine of Mana, each with a floor and a theme of its own. That is every dungeon of maps $02-$06.
+
+## The overworld once more
+
+- The hills of map $00 were bare blocks. Their high rock now rises in peaks and their low rock lies strewn with blocks and moss (`growth=crags`,
+  `growth=rubble` of map $0F); a peak never rises so high that it hides ground the player walks on behind it (`love/render/stage_crag.lua`).

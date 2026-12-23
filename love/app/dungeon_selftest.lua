@@ -1,6 +1,7 @@
 -- The dungeons against FFA: every room of maps $02-$06 and $08-$0D that FFA uses is one dungeon's or a stage of its own, the kit
 -- models every tile it shows, one walks exactly where FFA lets one walk, and what a file adds to a room is in nobody's way.
 local Activation = require("love.app.room_story_activation_selftest")
+local Dungeon = require("love.world.dungeon")
 local Kit = require("love.render.kit")
 local KitTiles = require("love.world.kit_tiles")
 local MapHeader = require("love.assets.map_header")
@@ -24,7 +25,8 @@ function Selftest.dressing_faults(chunk, stage)
         for x = thing.x, thing.x + thing.width - 1 do
             local kind, below = chunk:kind(x, thing.z), chunk:kind(x, 1)
             local clear
-            if thing.z == 0 then clear = kind == "wall" and x >= 1 and x <= 8 and below ~= "wall" and below ~= "stairs_up"
+            if Dungeon.BROAD[thing.kind] then clear = thing.x >= 1 and thing.x + thing.width <= 9 and thing.z >= 1 and thing.z + thing.depth <= 7
+            elseif thing.z == 0 then clear = kind == "wall" and x >= 1 and x <= 8 and below ~= "wall" and below ~= "stairs_up"
             else clear = BARE[kind] == true end
             if not clear then faults[#faults + 1] = string.format("%s: the %s at %d,%d is where FFA has %s", stage.name, thing.kind, x, thing.z, thing.z == 0 and below or kind) end
         end
