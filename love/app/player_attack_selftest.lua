@@ -137,6 +137,8 @@ end
 -- Each spell's own frame plays out, Cure's and Mute's too.
 local function assert_spells(app, home)
     for spell_id = 1, 8 do
+        -- The flying sword may have come back into the room, and its enemies with it.
+        alone(app)
         stand(app, home, "east")
         app.will_charge.charge = 0
         cast(app, spell_id)
@@ -179,6 +181,35 @@ local function assert_spell_damage(app, home)
         assert(enemy.current_hp < 200 and enemy.current_hp >= 200 - struck_at,
             string.format("spell %d: HP %d after a blow of %d", spell_id, enemy.current_hp, struck_at))
     end
+end
+
+-- 03:418B: Slep holds an enemy that is not immune where it stands, and it walks again when the time is up.
+local function assert_slep(app, home)
+    stand(app, home, "east")
+    local enemy = add_enemy(app, { x = home.x + 1, y = home.y, z = home.z + 2 })
+    enemy.behavior_delay = 1
+    app.will_charge.charge = 0
+    cast(app, 4)
+    assert(enemy.status_flags >= 0x80, "Slep marks an enemy")
+    run_out(app, 900)
+    local slept = app.player_effects.npc_status
+    local function wanders(ticks)
+        local x, z = enemy.position.x, enemy.position.z
+        for _ = 1, ticks do
+            stand(app, home, "east")
+            step(app)
+            if enemy.position.x ~= x or enemy.position.z ~= z then return true end
+        end
+        return false
+    end
+    -- What it had begun before the spell it ends.
+    slept.sleep_remaining_ticks = 6000
+    local rests = 0
+    while rests < 8 and wanders(300) do rests = rests + 1 end
+    assert(rests < 8 and not wanders(600), "a sleeping enemy moves")
+    slept.sleep_remaining_ticks = 1
+    assert(wanders(2000), "an enemy wakes when Slep is over")
+    alone(app)
 end
 
 -- A row of the room with nothing in the way for `length` units.
@@ -243,6 +274,7 @@ function Selftest.run(filesystem, rom)
     assert_spin(app, home)
     assert_spells(app, home)
     assert_spell_damage(app, home)
+    assert_slep(app, home)
     assert_snowman(app, home)
     print(string.format("player attacks: %d swings of 16 weapons end by themselves (%d thrown), the sword flies out and "
         .. "back, the spin lasts while A is held, eight spells play, three of them spend their damage at the "

@@ -21,6 +21,7 @@ function RoomArea.install(app, current)
     app.chest_session = chest_session
     app.npc_runtime:set_targets(app.targets, app.world, app.random_state, app.behavior_table,
         app.prop_collision, app.progression, current.spawn_types)
+    app.npc_runtime:set_status_effects(app.player_effects.npc_status)
     app.npc_runtime:set_tile_words(LiveTiles.words(app, current.room))
     -- removeNpcObjects 00:0375 destroys enemy projectiles with the NPCs.
     app.projectile_runtime:clear()

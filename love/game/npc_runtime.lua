@@ -57,6 +57,11 @@ function NpcRuntime:set_tile_words(word_at)
     self.word_at = word_at
 end
 
+-- The player's Slep and Mute, which the actors ask before they begin an action.
+function NpcRuntime:set_status_effects(effects)
+    self.status_effects = effects
+end
+
 function NpcRuntime:set_room_spawn_types(spawn_types)
     if type(spawn_types) ~= "table" or #spawn_types ~= 3 then
         return { ok = false, error = "room NPC runtime requires three active spawn types" }
@@ -164,7 +169,7 @@ function NpcRuntime:tick(player_position, player_hp)
             self:_spend_damage(target, chest_selections)
         end
         local actor = self.actors[index]
-        if actor then actor.word_at = self.word_at end
+        if actor then actor.word_at, actor.status_effects = self.word_at, self.status_effects end
         -- A companion the player rides has no HP and only stands out of sight (03:4EA0).
         if actor and target.active ~= false and target.current_hp > 0 and (not recoiling or due)
             and player_position then

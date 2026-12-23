@@ -33,18 +33,20 @@ function NpcStatusEffects:apply(status_mask, element_mask, duration_base, will_c
     end
     local affected = 0
     for _, target in ipairs(targets) do
-        if type(target) ~= "table" or not is_u8(target.immunity_mask)
+        -- getNpcElementalImmunities 03:4AE3 reads the NPC's stat row.
+        local immunity = type(target) == "table" and (target.stats or target).immunity_mask
+        if not is_u8(immunity)
             or not is_u8(target.status_flags or 0) then
             return failure("NPC status target lacks bounded status and immunity masks")
         end
         local immune = false
         local bit = 1
         while bit <= 0x80 do
-            if has_bit(element_mask, bit) and has_bit(target.immunity_mask, bit) then immune = true end
+            if has_bit(element_mask, bit) and has_bit(immunity, bit) then immune = true end
             bit = bit * 2
         end
         if not immune then
-            target.status_flags = set_bit(target.status_flags, status_mask)
+            target.status_flags = set_bit(target.status_flags or 0, status_mask)
             affected = affected + 1
         end
     end
