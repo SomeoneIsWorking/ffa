@@ -161,6 +161,11 @@ where the counts contradict each other, which the climbing bridge already settle
 - The western mountains climb by FFA's own counts to about 24 above their foot.
 - Where grounds of different `row` meet north to south, the rock between them in FFA's picture is the room for the shift.
 
+   - All twelve sheets joined 2026-12-23: every room of map $00 is drawn, all picture cells are checked together, every room was entered.
+     Open in the look: boxy hills on the south shore and the west coast, plain high walls (x 30-33 in the west, the long ridge at
+     x 149-150), grass meeting sand in square steps, the deep shadow on the shell coast's west, the huts' outside (parked by the user).
+9. The insides, place by place: Topple and Wendel first, then the castles and caves. Until then an unbuilt door stays shut.
+
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 
 - Enemies started on the river bank with their bodies over the water. Fixed: on a stage a random spawn

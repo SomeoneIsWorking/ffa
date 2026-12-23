@@ -17,7 +17,7 @@
 # - Invented: old firs, green shelves and what grows on them, the range behind the southern shore (z 127-130) with its cliff to the sea.
 #
 # Borders, for the next sheets (picture row on low land = z + 1)
-# - North, x 130-159, z 87 (row 88): rock 3 at x 130-140, 2 at x 141, 1 at x 142 (cut south-east); plain -1 at x 143-148; rock 2 at x 149-150 and
+# - North, x 130-159, z 87 (row 88): rock 3 at x 130, 1 at x 131-137 (rising southward, so that the marsh's last row stays in view), 2 at x 138, 3 at x 139-140, 2 at x 141, 1 at x 142 (cut south-east); plain -1 at x 143-148; rock 2 at x 149-150 and
 #   1 at x 151-156; sea from x 157. The rock is the southern half of two ridges that FFA begins at rows 84-86. The next sheet ends with z 86;
 #   the marsh and plain north of it are -1, so the ridges' northern edge there should be 0 to 1. x 129 is the south-eastern sheet's (3).
 # - West, x 90: hill 1 to 2 at z 94-96, wood, river at z 108, rock 1 to 2 at z 109-116, 3 at z 119-121, sand, sea from z 123.
@@ -60,8 +60,8 @@ area e southeast-green-3 3 $00 - rock
 
 #         x 90        100       110       120       130       140       150       160
 #           |         |         |         |         |         |         |         |
-plan 87   ........................................33333eeee3321pppppp22111111~~~~~~~~~~~~~
-plan 88   ........................................333vvv333321ppppppp221ppppp~~~~~~~~~~~~~
+plan 87   ........................................31111bbbd3321pppppp22111111~~~~~~~~~~~~~
+plan 88   ........................................322vvv223321ppppppp221ppppp~~~~~~~~~~~~~
 plan 89   ........................................33ppppppppppppppppppppppppp~~~~~~~~~~~~~
 plan 90   ........................................33ppppppppppppppppppppppppp~~~~~~~~~~~~~
 plan 91   ........................................22ppppppppppp00pppp00ppppp~~~~~~~~~~~~~~
