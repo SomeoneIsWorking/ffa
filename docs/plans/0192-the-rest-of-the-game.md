@@ -72,6 +72,9 @@ FFA draws a pit's sides with its wall pictures turned inward; the kit makes them
 Castles dressed: Kett's and Davias' mansions, Glaive (gate, east, inner, keep, lost floors), the ramparts' keeps, stair and ward, the airship (planked hull), the arena's cells, Bogard's back room, the cathedral, the desert ruins, the Tower of Dime (a trade to each storey), the giants' hollow, the hermit's tower,
 and all nine parts of the Shrine of Mana, each with a floor and a theme of its own. That is every dungeon of maps $02-$06.
 
+Corrected by the user: stairs were turned the wrong way, so one met them at their high end. Stairs in a corner climb or sink sideways into the
+wall beside them, as FFA draws them; only those before the far wall climb north.
+
 ## The overworld once more
 
 - The hills of map $00 were bare blocks. Their high rock now rises in peaks and their low rock lies strewn with blocks and moss (`growth=crags`,
