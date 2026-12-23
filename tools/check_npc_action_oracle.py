@@ -29,7 +29,8 @@ NATIVE = SCRATCH / "native.jsonl"
 SCHEMA = "ffa.npc-action-oracle/v1"
 GUEST_PRODUCER = "sameboy-byte-identical-guest"
 NATIVE_PRODUCER = "love-native-actor"
-EXPECTED_ACTIONS = (0x04, 0x05, 0x0E, 0x0F, *range(0x90, 0xA0), *range(0xB0, 0xC0), *range(0xC4, 0xE0))
+EXPECTED_ACTIONS = (0x04, 0x05, 0x0E, 0x0F, *range(0x20, 0x40), *range(0x44, 0x60), *range(0x64, 0x80),
+                    *range(0x90, 0xA0), *range(0xB0, 0xC0), *range(0xC4, 0xE0))
 EXPECTED_DIRECTIONS = {1: "east", 2: "west", 4: "north", 8: "south", 5: "northeast",
                        6: "northwest", 9: "southeast", 10: "southwest"}
 # Every guest behaviour tick: the collision checks it made, whether its preflight was live, and the

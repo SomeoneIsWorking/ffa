@@ -83,6 +83,7 @@ LUA_FILES = (
     "love/app/player_contact_selftest.lua",
     "love/app/jingle_selftest.lua",
     "love/app/live_tiles.lua",
+    "love/app/player_jump.lua",
     "love/app/player_placement.lua",
     "love/app/save_resume.lua",
     "love/app/save_resume_selftest.lua",

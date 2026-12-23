@@ -58,12 +58,26 @@ function Diorama.sprite_anchor(world, position, stage)
     return { x = projected.x, y = projected.y, z = projected.z }
 end
 
+-- Where a jumper's sprite stands and the ground under it. FFA draws a jump as a smaller Y, so the height comes off
+-- the position's z first.
+function Diorama.jump_anchors(world, item, stage)
+    local height = math.max(0, item.jump_height or 0) / 16
+    if height == 0 then
+        local anchor = Diorama.sprite_anchor(world, item.position, stage)
+        return anchor, anchor
+    end
+    local position = item.position
+    local ground = Diorama.sprite_anchor(world, { x = position.x, y = position.y, z = position.z + height }, stage)
+    if not ground then return nil end
+    return { x = ground.x, y = ground.y + height * Projection.UPRIGHT, z = ground.z, climbing = ground.climbing }, ground
+end
+
 local function draw_sprites(world, list, projection, colors, anchors, stage)
     for _, item in ipairs(list or {}) do
         if item.active ~= false and not item.out_of_view then
-            local anchor = Diorama.sprite_anchor(world, item.position, stage)
+            local anchor, ground = Diorama.jump_anchors(world, item, stage)
             if anchor then
-                if anchors and not anchor.climbing then anchors[#anchors + 1] = anchor end
+                if anchors and not ground.climbing then anchors[#anchors + 1] = ground end
                 sprite_gpu:draw(item, item.pose, anchor, projection, colors)
             end
         end
@@ -135,7 +149,8 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     presentation)
     local scheme, settings = presentation.scheme, presentation.settings
     local stage = art and world:stage_at(player.position) or nil
-    local player_anchor = assert(Diorama.sprite_anchor(world, player.position, stage), "player has no authored presentation surface")
+    local player_anchor, player_ground = Diorama.jump_anchors(world, player, stage)
+    assert(player_anchor, "player has no authored presentation surface")
     local map = art and art.map or 0
     -- bank00 setDarkGraphicEffect writes one palette register per DMG surface from the player's
     -- authoritative status byte, so both surfaces resolve here, once per frame.
@@ -148,7 +163,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local base_ramp = scheme:base_ramp()
     local scene = stage and stage_scene_for(stage, art, presentation.outdoor_art)
         or scene_for(world, props, art, settings:get("diorama_base"), presentation.tree)
-    local focus, leaving = Diorama.sliding_focus(stage, player_anchor, love.timer and love.timer.getTime() or 0)
+    local focus, leaving = Diorama.sliding_focus(stage, player_ground, love.timer and love.timer.getTime() or 0)
     leaving = not presentation.view and leaving and stage_scenes[leaving] or nil
     local projection = Projection.new(presentation.view or focus, width, height,
         scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view)
@@ -162,7 +177,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
         sprite_gpu:begin_frame()
         local anchors = {}
-        if not player_anchor.climbing then anchors[1] = player_anchor end
+        if not player_ground.climbing then anchors[1] = player_ground end
         local standing = {}
         draw_sprites(world, actors, projection, npc_colors, standing, stage)
         draw_sprites(world, chests, projection, npc_colors, standing, stage)

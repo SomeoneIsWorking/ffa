@@ -7,12 +7,12 @@
 local BossFight = require("love.app.boss_fight")
 local ChestScripts = require("love.app.scripted_chest")
 local Follower = require("love.app.follower")
-local JumpHandler = require("love.game.npc_object_jump_handler")
 local MapOverview = require("love.app.map_overview")
 local NameEntry = require("love.game.name_entry")
 local Overview = require("love.assets.overview")
 local PlayerAttack = require("love.app.player_attack")
 local PlayerForm = require("love.game.player_form")
+local PlayerJump = require("love.app.player_jump")
 local PlayerPlacement = require("love.app.player_placement")
 local StoryScroll = require("love.app.story_scroll")
 local PlayerStep = require("love.game.room_story_player_step")
@@ -22,11 +22,8 @@ StoryOperations.__index = StoryOperations
 
 -- scriptOpCodeCheckIfCanOpenMap 00:0D5F: the flag that answers.
 StoryOperations.CAN_OPEN_MAP_FLAG = 0x7F
--- playerJumpInit 00:0D51 holds the first phase one frame and every later one eight (00:0D47).
-StoryOperations.JUMP_PHASE_FRAMES = 8
 
 local DONE = { ok = true }
-local JUMP_DIRECTIONS = { east = 1, west = 2, north = 4, south = 8 }
 
 local function failure(message)
     return { ok = false, error = message }
@@ -83,35 +80,12 @@ function HANDLERS:player_set_position(command)
     return DONE
 end
 
-local Jump = {}
-Jump.__index = Jump
-
--- scriptOpCodePlayerJump 00:0D1B: objectJumpHandler one phase at a time. The base profile moves the player
--- over the floor; the hop itself is height, which the guest can only draw as a smaller Y.
-function Jump:tick()
-    self.frames = self.frames - 1
-    if self.frames > 0 then return { ok = true, complete = false } end
-    local simulation = self.simulation
-    local result = JumpHandler.dispatch(self.action, self.phase, JUMP_DIRECTIONS[simulation.facing],
-        simulation.position, self.floor_query)
-    if not result.ok then return result end
-    if result.complete then
-        simulation.lift = nil
-        return { ok = true, complete = true }
-    end
-    simulation.position = result.position
-    self.phase, self.frames = result.action_result, StoryOperations.JUMP_PHASE_FRAMES
-    return { ok = true, complete = false }
-end
-
 function HANDLERS:player_jump(command)
-    if not JumpHandler.is_action(command.operand) then
-        return failure(string.format("$8B PlayerJump argument $%02x is outside objectJumpHandler", command.operand))
-    end
-    local Walkability = require("love.world.walkability")
-    self.active = setmetatable({ simulation = self.app.simulation, action = command.operand, phase = 0, frames = 1,
-        floor_query = Walkability.step_query(self.app.world, self.app.prop_collision) }, Jump)
-    return self.active:tick()
+    if self.app.room_session:offstage() then return DONE end
+    local jump, jump_error = PlayerJump.start(self.app, command.operand)
+    if not jump then return failure(jump_error) end
+    self.active = jump
+    return jump:tick()
 end
 
 function HANDLERS:wait_movement()

@@ -20,6 +20,7 @@
 -- tile through updateNpcPosition (03:4AF9) once nothing is moving; `place` and `remove` are the host's.
 
 local NpcAction = require("love.game.npc_action")
+local NpcObjectJumpHandler = require("love.game.npc_object_jump_handler")
 
 local Movement = {}
 Movement.__index = Movement
@@ -402,6 +403,7 @@ function Movement:_apply(entry, actor, result)
     end
     if result.position ~= nil then
         entry.position = result.position
+        entry.jump_height = NpcObjectJumpHandler.height_after(entry.jump_height, result)
         entry.y = result.position.y
         if type(actor.refresh_pose) == "function" then
             local refreshed = actor:refresh_pose(result.direction)

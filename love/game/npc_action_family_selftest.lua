@@ -13,6 +13,8 @@
 
 local Npc = require("love.assets.npc")
 local NpcAction = require("love.game.npc_action")
+local NpcObjectJump = require("love.game.npc_object_jump")
+local NpcObjectJumpHandler = require("love.game.npc_object_jump_handler")
 local NpcActor = require("love.game.npc_actor")
 local NpcBehavior = require("love.game.npc_behavior")
 local NpcRoster = require("love.assets.npc_roster")
@@ -57,6 +59,44 @@ end
 -- low end when it has one and its first action's address otherwise.
 local function first_address(family)
     return family.span and family.span[1] or NpcAction.address(family.first)
+end
+
+-- Every movement profile and height profile, against data_01_776f and data_01_78ef of bank 01.
+local function check_jump_profiles_against_rom(rom)
+    local function word(address) return rom:byte(address + 1) + rom:byte(address + 2) * 256 end
+    local function signed(address)
+        local value = rom:byte(address + 1)
+        return value > 0x7F and value - 0x100 or value
+    end
+    local checked = 0
+    for action = 0x20, 0x7F do
+        local index = action - 0x20
+        local handler = NpcObjectJumpHandler.is_action(action)
+        if handler or NpcObjectJump.is_action(action) then
+            local address = word(0x776F + index * 2)
+            local heights = handler and word(0x78EF + index % 0x20 * 2)
+            for phase = 0, 0xFF do
+                local ended = rom:byte(address + phase * 2 + 1) == 0x80
+                -- The first phase's preflight reaches eight tiles ahead, so one of two rows has the room.
+                local result
+                for _, row in ipairs({ 24, 112 }) do
+                    result = NpcAction.dispatch(action, 1, phase, { x = 0, y = 0, z = 0 },
+                        function() return 0 end, { collision_flags = 0, actor_source = { x = 80, y = row } })
+                    if result.movement ~= "preflight_blocked" then break end
+                end
+                local where = string.format("action $%02x phase %d ", action, phase)
+                assert(result.ok, where .. tostring(result.error))
+                assert((result.complete == true) == ended, where .. "ends at another phase than the ROM's profile")
+                if ended then break end
+                local rise = heights and signed(heights + phase) or 0
+                assert(result.position.x * 16 == signed(address + phase * 2)
+                    and result.position.z * 16 == signed(address + phase * 2 + 1) - rise,
+                    where .. "does not move by the ROM's profile")
+                checked = checked + 1
+            end
+        end
+    end
+    assert(checked > 1000, "too few profile phases were compared: " .. checked)
 end
 
 -- The families love/game/npc_action declares must be the families the ROM dispatches: same actions,
@@ -516,6 +556,7 @@ end
 
 function Selftest.run()
     local rom = read_rom()
+    check_jump_profiles_against_rom(rom)
     local targets = check_family_table_against_rom(rom)
     local behavior = assert(Npc.decode_behavior_table(rom))
     local refusals = check_every_action_owns_or_names_itself(targets)

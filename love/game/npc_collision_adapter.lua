@@ -93,7 +93,7 @@ end
 
 local function validate(action, collision_flags, source, position, direction, floor_query)
     if not NpcCollisionAdapter.uses_preflight(action) then
-        return "NPC collision preflight requires an action in $90-$9f, $b0-$bf, or $c4-$df"
+        return "NPC collision preflight requires an action in $20-$3f, $44-$5f, $64-$7f, $90-$9f, $b0-$bf, or $c4-$df"
     end
     if not is_byte(collision_flags) then
         return "NPC collision flags must be an unsigned byte"
@@ -121,6 +121,8 @@ end
 
 function NpcCollisionAdapter.uses_preflight(action)
     return NpcCollisionAdapter.is_action(action)
+        or (is_byte(action) and (action >= 0x20 and action <= 0x3F or action >= 0x44 and action <= 0x5F
+            or action >= 0x64 and action <= 0x7F))
         or (is_byte(action) and action >= 0x90 and action <= 0x9F)
         or (is_byte(action) and action >= 0xB0 and action <= 0xBF)
 end

@@ -3,6 +3,7 @@ local DeathChestPosition = require("love.game.death_chest_position")
 local NpcAction = require("love.game.npc_action")
 local NpcBehavior = require("love.game.npc_behavior")
 local Npc = require("love.assets.npc")
+local NpcObjectJumpHandler = require("love.game.npc_object_jump_handler")
 local NpcSlide = require("love.game.npc_slide")
 local Target = require("love.game.target")
 local Walkability = require("love.world.walkability")
@@ -189,6 +190,12 @@ function NpcActor:tick(player_position, player_hp, due)
             return behavior
         end
         self.current_action = behavior.candidate_action
+        -- call_03_418b: Slep and Mute turn the chosen action into standing; class $d0 knows neither.
+        if self.status_effects and math.floor(self.entry.collision_flags / 0x10) ~= 0x0D then
+            local filtered = self.status_effects:resolve_action(self.entry, self.current_action)
+            assert(filtered.ok, filtered.error)
+            if filtered.suppressed then self.current_action = 0 end
+        end
         self.action_phase = 0
     end
     local result = NpcAction.dispatch(self.current_action, self.entry.direction, self.action_phase,
@@ -216,6 +223,7 @@ function NpcActor:tick(player_position, player_hp, due)
         return self.last_result
     end
     self.entry.position = result.position
+    self.entry.jump_height = NpcObjectJumpHandler.height_after(self.entry.jump_height, result)
     self.entry.direction = result.direction
     self.entry.y = result.position.y
     self.entry.current_behavior = self.current_action

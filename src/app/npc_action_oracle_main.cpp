@@ -58,6 +58,9 @@ bool parse_args(int argc, char** argv, Options& options) {
 
 std::vector<std::uint8_t> actions() {
     std::vector<std::uint8_t> result{0x04, 0x05, 0x0E, 0x0F};
+    for (int action = 0x20; action <= 0x3F; ++action) result.push_back(static_cast<std::uint8_t>(action));
+    for (int action = 0x44; action <= 0x5F; ++action) result.push_back(static_cast<std::uint8_t>(action));
+    for (int action = 0x64; action <= 0x7F; ++action) result.push_back(static_cast<std::uint8_t>(action));
     for (int action = 0x90; action <= 0x9F; ++action) result.push_back(static_cast<std::uint8_t>(action));
     for (int action = 0xB0; action <= 0xBF; ++action) result.push_back(static_cast<std::uint8_t>(action));
     for (int action = 0xC4; action <= 0xDF; ++action) result.push_back(static_cast<std::uint8_t>(action));

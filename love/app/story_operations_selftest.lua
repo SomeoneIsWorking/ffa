@@ -67,7 +67,15 @@ local function assert_player(app, operations)
     assert(simulation.form == "normal" and simulation.speed == 1)
 
     run(operations, "player_jump", { operand = 104 })
-    assert(finish(operations, 400) > 8, "a jump holds the script for its phases")
+    local top, ticks = 0, 0
+    repeat
+        local result = operations:tick()
+        assert(result.ok, result.error)
+        top, ticks = math.max(top, simulation.jump_height or 0), ticks + 1
+    until result.complete or ticks > 400
+    assert(ticks > 8 and ticks <= 400 and simulation.jump_height == nil,
+        "a jump holds the script for its phases and ends on the ground")
+    assert(top == 32, "a jump rises by its secondary profile: " .. top)
 end
 
 local function assert_session_state(app, operations, effects)

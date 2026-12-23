@@ -268,10 +268,10 @@ function NpcAction.dispatch(action, direction, phase, position, floor_query, con
         return pass_through(action, direction, position, phase)
     end
     if NpcObjectJump.is_action(action) then
-        return NpcObjectJump.dispatch(action, phase, direction, position, floor_query)
+        return NpcObjectJump.dispatch(action, phase, direction, position, floor_query, context)
     end
     if NpcObjectJumpHandler.is_action(action) then
-        return NpcObjectJumpHandler.dispatch(action, phase, direction, position, floor_query)
+        return NpcObjectJumpHandler.dispatch(action, phase, direction, position, floor_query, context)
     end
     if NpcCadencedMotion.is_action(action) then
         return NpcCadencedMotion.dispatch(action, phase, context.action_counter,

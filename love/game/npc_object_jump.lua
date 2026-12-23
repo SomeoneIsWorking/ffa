@@ -1,3 +1,4 @@
+local NpcCollisionAdapter = require("love.game.npc_collision_adapter")
 local EncodedProfiles = require("love.game.npc_object_jump_profiles")
 
 local NpcObjectJump = {}
@@ -96,65 +97,45 @@ function NpcObjectJump.step_profile(argument, phase, direction)
     }
 end
 
-local function validate(action, phase, direction, position, floor_query)
-    if not NpcObjectJump.is_action(action) then
-        return "NPC action is not one of the ported $20-$3f or $44-$5f wrappers"
-    end
-    if type(phase) ~= "number" or phase ~= math.floor(phase) or phase < 0 then
-        return "NPC object-jump phase must be a non-negative integer"
-    end
-    if not valid_direction(direction) then
-        return "NPC direction must be one of the FFA direction masks"
-    end
+-- One tick of a gridless action (jr_03_5141 and jr_03_5241): the phase-zero preflight call_03_5499 settles whether
+-- the object may go, and clears the low nibble of its collision flags, so the flight itself meets no tile
+-- (moveGridlessObject 00:08D4 through noCollision 00:1909). `rise` is what the action takes off the object's Y.
+function NpcObjectJump.fly(action, phase, direction, position, floor_query, context, rise)
     if type(position) ~= "table" or not is_finite(position.x) or not is_finite(position.y)
         or not is_finite(position.z) then
-        return "NPC object-jump position must be finite"
+        return failure("NPC object-jump position must be finite")
     end
-    if type(floor_query) ~= "function" then
-        return "NPC object-jump requires the authored floor query"
-    end
-    return nil
-end
-
-function NpcObjectJump.dispatch(action, phase, direction, position, floor_query)
-    local error_message = validate(action, phase, direction, position, floor_query)
-    if error_message then
-        return failure(error_message)
+    if type(floor_query) ~= "function" then return failure("NPC object-jump requires the authored floor query") end
+    if not valid_direction(direction) then return failure("NPC direction must be one of the FFA direction masks") end
+    local preflight
+    if phase == 0 then
+        preflight = NpcCollisionAdapter.preflight(action, context.collision_flags, context.actor_source, position,
+            direction, floor_query)
+        if not preflight.ok then return preflight end
+        if not preflight.allowed then
+            return { ok = true, action = action, action_result = 0, complete = true, direction = direction,
+                position = position, movement = "preflight_blocked", collision_preflight = preflight }
+        end
     end
     local argument = action - 0x20
-    local step = NpcObjectJump.step_profile(argument, phase, direction)
-    if not step.ok then
-        return step
+    local result = NpcObjectJump.dispatch_unobstructed_profile(argument, action, phase, direction, position)
+    if not result.ok then return result end
+    result.collision_preflight = preflight
+    if result.complete then
+        result.restore_collision_flags = true
+        result.position = { x = position.x, y = floor_query(position, position) or position.y, z = position.z }
+        return result
     end
-    if step.complete then
-        return {
-            ok = true, action = action, action_result = 0, complete = true,
-            direction = direction, position = position, movement = "profile_complete",
-            profile_argument = argument, restore_collision_flags = true,
-        }
+    result.movement, result.rise = "object_jump", rise
+    if rise then result.position.z = result.position.z - rise * NpcObjectJump.VOXEL_SIZE end
+    return result
+end
+
+function NpcObjectJump.dispatch(action, phase, direction, position, floor_query, context)
+    if not NpcObjectJump.is_action(action) then
+        return failure("NPC action is not one of the ported $20-$3f or $44-$5f wrappers")
     end
-    local destination = {
-        x = position.x + step.delta.x * NpcObjectJump.VOXEL_SIZE,
-        y = position.y,
-        z = position.z + step.delta.z * NpcObjectJump.VOXEL_SIZE,
-    }
-    local floor = floor_query(position, destination)
-    if floor == nil then
-        return {
-            ok = true, action = action, action_result = phase + 1, complete = false,
-            direction = direction, position = position, movement = "blocked",
-            profile_argument = argument,
-        }
-    end
-    if not is_finite(floor) then
-        return failure("NPC object-jump floor must be finite or an explicit obstruction")
-    end
-    destination.y = floor
-    return {
-        ok = true, action = action, action_result = phase + 1, complete = false,
-        direction = direction, position = destination, movement = "object_jump",
-        source_delta = step.source_delta, profile_argument = argument,
-    }
+    return NpcObjectJump.fly(action, phase, direction, position, floor_query, context)
 end
 
 function NpcObjectJump.dispatch_unobstructed_profile(argument, action, phase, direction, position)
