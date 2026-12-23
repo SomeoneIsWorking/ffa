@@ -27,6 +27,7 @@ local StageSnow = require("love.render.stage_snow")
 local StageTown = require("love.render.stage_town")
 local StageRoom = require("love.render.stage_room")
 local StageVillage = require("love.render.stage_village")
+local StageVine = require("love.render.stage_vine")
 local KitThings = require("love.render.kit_things")
 local StageWorks = require("love.render.stage_works")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
@@ -41,7 +42,7 @@ StageGeometry.PICTURES = PICTURES
 -- Pictures laid over something else, without the ground FFA draws round them.
 StageGeometry.CUTOUTS = { PICTURES.door }
 -- The vine without the rock FFA draws behind it.
-StageGeometry.MASKED = { [PICTURES.vine] = StageModels.VINE_MASK }
+StageGeometry.MASKED = { [PICTURES.vine] = StageVine.MASK }
 -- The top of rock is its face's picture one shade lighter, so what is high and what is a wall part at a
 -- glance; so is the sunny side of trees and shrubs.
 StageGeometry.LIGHTENED = { PICTURES.rock, PICTURES.tree, PICTURES.bush }
@@ -510,7 +511,7 @@ function StageGeometry.chunks(field)
         if climb.look then
             table.insert(chunk_at(climb.x, climb.z).plants, { kind = climb.look, x = climb.x, z = climb.z, row = climb.first_row, tile = climb.tile, climb = climb })
         else
-            stand({ climb }, StageModels, nil, "x")
+            stand({ climb }, climb.kind == "vine" and StageVine or StageModels, nil, "x")
         end
     end
     stand(stage.things, FURNITURE, nil, "x")

@@ -81,3 +81,5 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
 
 - The hills of map $00 were bare blocks. Their high rock now rises in peaks and their low rock lies strewn with blocks and moss (`growth=crags`,
   `growth=rubble` of map $0F); a peak never rises so high that it hides ground the player walks on behind it (`love/render/stage_crag.lua`).
+- Corrected by the user: vines ended as if cut. `love/render/stage_vine.lua` gives them ends: the stem creeps over the edge and thins out on the
+  turf, roots in a clump of young leaves at the foot, and tapers to a tip where it hangs free on a wall.
