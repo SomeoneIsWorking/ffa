@@ -153,6 +153,17 @@ function Parser.stone(stage, row, where)
     end
 end
 
+-- Banks of vapour in a chasm: x z size, and how far over its floor.
+function Parser.vapour(stage, row, where)
+    assert(#row % 4 == 1, where .. ": vapours are x z size over")
+    for index = 2, #row, 4 do
+        local x, z = tonumber(row[index]), tonumber(row[index + 1])
+        local area = assert(stage:area_at(math.floor(x), math.floor(z)), where .. ": vapour is off the plan")
+        assert(area.kind ~= "walk", where .. ": vapour lies where the player walks")
+        stage.vapours[#stage.vapours + 1] = { x = x, z = z, y = area.level + tonumber(row[index + 3]), size = tonumber(row[index + 2]) }
+    end
+end
+
 -- A room's furniture: kind, x and z of its north-west cell, its size in cells, and with `on=H` that FFA lets
 -- the player stand on it, H high.
 function Parser.thing(stage, row, where)
@@ -216,7 +227,7 @@ local function plants(kind)
         end
     end
 end
-for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "entrance" }) do Parser[kind] = plants(kind) end
+for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "entrance", "palm", "fellable" }) do Parser[kind] = plants(kind) end
 
 StageRecords.read = Parser
 

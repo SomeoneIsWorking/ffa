@@ -3,7 +3,9 @@
 -- south faces and angled faces are built. A stage is built in chunks, which share one field: its heights,
 -- pictures and light. What stands on it is love/render/stage_models.lua.
 local Stage = require("love.world.stage")
+local StageChasm = require("love.render.stage_chasm")
 local StageFurniture = require("love.render.stage_furniture")
+local StageGrove = require("love.render.stage_grove")
 local StageModels = require("love.render.stage_models")
 local StageVillage = require("love.render.stage_village")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
@@ -111,7 +113,7 @@ function Builder:light(x, y, z)
         local height = self:height(x + math.cos(angle) * CORNER_REACH, z + math.sin(angle) * CORNER_REACH)
         if height > y + 0.3 then walls = walls + 1 / 8 end
     end
-    local shade = 1 - CORNER_DARKNESS * walls * 2
+    local shade = (1 - CORNER_DARKNESS * walls * 2) * StageChasm.daylight(y, self:height(x, z))
     -- A plant shades the ground at its foot, so only the cells just north-west of the point matter.
     local plants = self.stage.plant_cells
     for plant_z = math.floor(z - 0.8 - PLANT_RADIUS), math.floor(z - 0.8 + PLANT_RADIUS) do
@@ -321,7 +323,7 @@ function Builder:dressing(art)
     for _, plant in ipairs(self.plants) do
         local tile = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row)
         if not tile or tile == PICTURES[plant.kind] then
-            (StageModels[plant.kind] or StageVillage[plant.kind])(self, plant, vertices)
+            (StageModels[plant.kind] or StageVillage[plant.kind] or StageGrove[plant.kind])(self, plant, vertices)
         end
     end
     if art.base then
@@ -410,6 +412,7 @@ function StageGeometry.chunks(field)
     stand(stage.bridges, StageModels, "bridge", "x")
     stand(stage.village, StageVillage, nil, "x")
     stand(stage.stones, StageModels, "stone", "x")
+    stand(stage.vapours, StageChasm, "vapour", "x")
     return chunks
 end
 
