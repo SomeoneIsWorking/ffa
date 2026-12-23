@@ -1,0 +1,161 @@
+# The pass among the peaks: map $01, rooms (2..3, 2), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# A meadow between two rows of peaks, with a cave at its eastern end and one tile of steps down at its western one.
+# No script or trigger of the game leads here.
+#
+# How FFA's picture was read
+# - $24 is long grass. The pointed pictures are peaks one behind another; the white behind them is air.
+# - $25 at (28-29, 16-18) is that same white: no ground.
+# What was decided
+# - The pass lies between two shoulders of rock. Cloud fills the valleys, and the farther peaks stand out of it.
+stage peak-pass map=01 rooms=2,2:3,2 origin=9,4 colours=hillside apart=1
+
+colour castle  $0c $55 $54 $6c $58
+colour cloud   $5c
+colour lawn    $00
+colour path    $49
+colour rock    $33 $41
+
+#    letter name          level picture row ground
+area g peak-pass-meadow       0      $24  0   walk
+area o peak-pass-foot         -1     $24  -1  walk
+area c peak-pass-cloud        -3.6   $5c  -   rock growth=cloud
+area 2 peak-pass-rock2h5      2.5    $41  -   rock growth=scree
+area 3 peak-pass-rock1        1      $41  -   rock growth=scree
+area 4 peak-pass-rockm1h5     -1.5   $41  -   rock growth=scree
+area 5 peak-pass-rockm3       -3     $41  -   rock growth=scree
+area 6 peak-pass-rock0        0      $41  -   rock growth=scree
+area 7 peak-pass-rock3h5      3.5    $41  -   rock growth=scree
+area 8 peak-pass-rock2        2      $41  -   rock growth=scree
+area 9 peak-pass-rockm0h5     -0.5   $41  -   rock growth=scree
+area A peak-pass-rockm2       -2     $41  -   rock growth=scree
+area B peak-pass-rock3        3      $41  -   rock growth=scree
+area C peak-pass-rock0h5      0.5    $41  -   rock growth=scree
+
+plan 4   cccccccccccccccccccccccccccccccccccccccccc
+plan 5   cccccccccccccccccccccccccccccccccccccccccc
+plan 6   cccccccccccccccccccccccccccccccccccccccccc
+plan 7   cccccccccccccccccccccccccccccccccccccccccc
+plan 8   cccccccccccccccccccccccccccccccccccccccccc
+plan 9   cccccccccccccccccccccccccccccccccccccccccc
+plan 10  cccccccccccccccccccccccccccccccccccccccccc
+plan 11  cccccccccccccccccccccccccccccccccccccccccc
+plan 12  cccccccccccccccccccccccccccccccccccccccccc
+plan 13  cccccccccccccccccccccccccccccccccccccccccc
+plan 14  cccccccccccccccccccccccccccccc777ccccccccc
+plan 15  ccccccccccccccccccccccccccccc77777cc777c7c
+plan 16  ccccccccccccccc777ccccccccccc787777c777777
+plan 17  2cccccccccccc77777cccc77cccc77888877787787
+plan 18  2222cccccc22c777887cc7777777788888878888cc
+plan 19  22222cccc222c88888877778777BBBB773888ccccc
+plan 20  333322c22232288888888888888BBBB77338cccccc
+plan 21  3333322223332ggggggggggggggggAA77733cccccc
+plan 22  cccc622333333g66gggggggggg9AAAA877733ccccc
+plan 23  ccccc63223333oCC9999999999AAAcc97733cccccc
+plan 24  ccccc6622233ooCCA999A9AA99cccccA999399cc99
+plan 25  ccccc6624443ooo6AAAAAAAAAAcccccAAAA9A9999A
+plan 26  ccccc66455545ooocAAcccccAcccccccAAAAAA99AA
+plan 27  cccccc4555555554cccccccccccccccccccAcAAAcc
+plan 28  c4c44455ccc5c555ccccccccccccccccccccccAAcc
+plan 29  4544445ccccccccccccccccccccccccccccccccccc
+plan 30  554555cccccccccccccccccccccccccccccccccccc
+plan 31  cc5555cccccccccccccccccccccccccccccccccccc
+plan 32  cc5ccccccccccccccccccccccccccccccccccccccc
+plan 33  cccccccccccccccccccccccccccccccccccccccccc
+plan 34  cccccccccccccccccccccccccccccccccccccccccc
+plan 35  cccccccccccccccccccccccccccccccccccccccccc
+plan 36  cccccccccccccccccccccccccccccccccccccccccc
+plan 37  cccccccccccccccccccccccccccccccccccccccccc
+plan 38  cccccccccccccccccccccccccccccccccccccccccc
+
+wedge 39 14 nw c  41 14 ne c  38 15 nw c  42 15 ne c  45 15 nw c  47 15 ne c  49 15 nw c
+wedge 24 16 nw c  26 16 ne c  40 16 sw 8  43 16 ne c  9 17 ne c  31 17 nw c  32 17 ne c
+wedge 37 17 nw c  38 17 se 8  43 17 sw 8  45 17 se 8  48 17 se 8  12 18 ne c  19 18 nw c
+wedge 20 18 ne c  24 18 se 8  27 18 sw 8  30 18 nw c  44 18 sw 8  13 19 ne c  18 19 nw c
+wedge 31 19 se 8  33 19 sw 8  43 19 sw 3  45 19 se c  14 20 ne c  18 20 se 3  44 20 sw 3
+wedge 17 21 se 3  21 21 ne g  38 21 nw g  42 21 ne 3  13 22 sw c  15 22 se 3  35 22 se A
+wedge 43 22 se 3  45 22 se c  16 23 nw 3  17 23 ne 3  21 23 se o  37 23 se c  41 23 sw 9
+wedge 23 24 sw o  26 24 sw A  28 24 se A  30 24 sw A  33 24 sw A  41 24 sw A  46 24 ne c
+wedge 49 24 nw c  16 25 se 4  20 25 sw 4  24 25 sw o  34 25 se c  40 25 sw c  46 25 sw A
+wedge 14 26 sw c  15 26 se 4  16 26 se 5  20 26 sw 5  26 26 sw c  27 26 se c  33 26 sw c
+wedge 41 26 sw c  47 26 sw A  48 26 se A  15 27 se 5  24 27 sw 5  46 27 sw c  10 28 nw c
+wedge 22 28 sw c  24 28 se c  47 28 sw c  48 28 se c  9 29 se 5  14 29 se 5  11 30 sw 5
+wedge 14 31 se c  11 32 sw c
+
+peak 21 21 19 high=3.6 wide=4
+peak 24 24 17 high=5.5 wide=6
+peak 27 27 20 high=2.4 wide=2.6
+peak 26 26 19 high=3 wide=3
+peak 31 31 19 high=3.2 wide=3.6
+peak 34 34 17 high=5.6 wide=6
+peak 33 33 20 high=2.2 wide=2.6
+peak 38 38 16 high=6 wide=7
+peak 41 41 18 high=4 wide=5
+peak 18 18 18 high=4.5 wide=5
+peak 15 15 21 high=4 wide=5
+peak 44 44 21 high=4.5 wide=5
+peak 29 29 9 high=5 wide=6
+peak 22 22 11 high=6 wide=6
+peak 36 36 10 high=6.5 wide=7
+peak 13 13 12 high=7 wide=7
+peak 45 45 11 high=7 wide=7
+peak 30 30 6 high=7 wide=7
+peak 26 26 25 high=2.4 wide=3.4
+peak 29 29 24 high=2 wide=2.8
+peak 33 33 25 high=2.6 wide=3.6
+peak 36 36 24 high=2.2 wide=3
+peak 38 38 25 high=3 wide=4
+peak 18 18 26 high=3 wide=4
+peak 16 16 31 high=3.4 wide=5
+peak 28 28 31 high=3 wide=5
+peak 40 40 32 high=3.6 wide=5
+peak 34 34 35 high=3 wide=5
+peak 22 22 33 high=2.6 wide=4
+peak 47 47 28 high=4 wide=5
+peak 11 11 27 high=4 wide=5
+cave 37 20
+decided 37 20 the cave is entered by touching its mouth
+climb stairs 22 22 g o
+steps 22 22 22 drop=1
+decided 28 16 the white between two peaks is air
+decided 28 17 the white between two peaks is air
+decided 28 18 the white between two peaks is air
+decided 29 16 the white between two peaks is air
+decided 29 17 the white between two peaks is air
+decided 29 18 the white between two peaks is air
+puff 28 28 6 size=1.8
+puff 19 19 5 size=1.9
+puff 37 37 37 size=3.1
+puff 46 46 28 size=2.3
+puff 13 13 36 size=2.6
+puff 9 9 37 size=2.1
+puff 46 46 10 size=2.4
+puff 29 29 29 size=2.2
+puff 27 27 33 size=2.2
+puff 24 24 8 size=2.5
+puff 46 46 13 size=2.5
+puff 46 46 33 size=3.0
+puff 40 40 5 size=2.7
+puff 20 20 32 size=3.1
+puff 27 27 28 size=3.0
+puff 20 20 34 size=3.2
+puff 50 50 10 size=2.7
+puff 39 39 25 size=1.9
+puff 10 10 7 size=3.0
+puff 13 13 33 size=3.1
+puff 21 21 15 size=3.0
+puff 12 12 8 size=2.5
+puff 32 32 35 size=2.7
+puff 11 11 11 size=1.9
+puff 30 30 14 size=2.9
+puff 46 46 22 size=2.5
+puff 39 39 11 size=2.1
+puff 42 42 33 size=1.7
+puff 39 39 35 size=3.0
+puff 44 44 10 size=3.2
+puff 19 19 12 size=1.7
+puff 37 37 28 size=2.9
+puff 16 16 16 size=2.3
+puff 11 11 25 size=1.8
+stone 30.6 20.5 0.63  25.6 19.4 0.57  37.3 19.7 0.38  32.7 23.3 0.69  37.4 20.5 0.77  26.3 23.3 0.81  21.5 27.3 0.84  27.7 19.3 0.56  19.3 23.4 0.66  26.3 28.6 0.38
+stone 30.3 23.6 0.55  25.5 20.5 0.59  36.4 23.3 0.71  29.7 24.7 0.68
+flowers 25 21  30 22  34 21  27 21

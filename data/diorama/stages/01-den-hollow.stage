@@ -1,0 +1,122 @@
+# The hollow of the dens: map $01, rooms (3..4, 4), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# A meadow under a cliff with six dark dens in it, where a guardian waits. Two tiles of stairs lead down between blocks of masonry to $08(6,3).
+#
+# How FFA's picture was read
+# - $0c in the cliff, six times over, is a mouth in the rock; the pointed pictures between them are its spurs.
+# - $6c and $67 are the masonry beside the stairs, $24 long grass, $00 the trodden middle.
+# What was decided
+# - The dens are caves two deep in one cliff. The hollow lies high: the rock goes on up behind it and falls away to a wood in front.
+stage den-hollow map=01 rooms=3,4:4,4 origin=19,18 colours=hillside apart=1
+
+colour castle  $0c $55 $54 $6c $58
+colour cloud   $5c
+colour lawn    $00 $24
+colour path    $49
+colour rock    $33 $41
+
+#    letter name          level picture row ground
+area g den-hollow-grass       0      $24  0   walk
+area t den-hollow-trodden     0      $00  0   walk
+area o den-hollow-landing     -2     $24  -2  walk
+area b den-hollow-masonry     1      $58  -   rock face=$55
+area 1 den-hollow-rock7       7      $41  -   rock growth=scree
+area 2 den-hollow-rock5h5     5.5    $41  -   rock growth=scree
+area 3 den-hollow-rock4       4      $41  -   rock growth=scree
+area 4 den-hollow-rock2       2      $41  -   rock growth=scree
+area 5 den-hollow-rock5       5      $41  -   rock growth=scree
+area 6 den-hollow-rockm2h5    -2.5   $00  -   rock growth=bracken
+area 7 den-hollow-rockm3h5    -3.5   $00  -   rock growth=bracken
+area 8 den-hollow-rock3       3      $41  -   rock growth=scree
+area 9 den-hollow-rock9       9      $00  -   rock growth=bracken
+area A den-hollow-rock7h5     7.5    $00  -   rock growth=bracken
+area B den-hollow-rock6       6      $41  -   rock growth=scree
+area C den-hollow-rockm0h5    -0.5   $41  -   rock growth=scree
+area D den-hollow-rockm1h5    -1.5   $41  -   rock growth=scree
+area E den-hollow-rock2h5     2.5    $41  -   rock growth=scree
+area F den-hollow-rock1       1      $41  -   rock growth=scree
+
+plan 18  111111111111999999999999999999999999999999
+plan 19  111111111111999999999999999999999999999999
+plan 20  111111111111999999999999999999999999999999
+plan 21  1111111111119999999999999999999999999999A9
+plan 22  1111111111119999999999999999999999AAAA99AA
+plan 23  1111111111119A99999A99A99A99999999AAAAAAAA
+plan 24  1111111111119A99A99AA9AA9AAAA9999AAAAAAAAA
+plan 25  2111111111119AAAAAAAAAAAAAAAA9999AAAAAAABB
+plan 26  221111111111AAAAAAABAABAAAAAAA99AABBBBABBB
+plan 27  222221221111ABAAAAABAABBABBABAAAAABBBBBBBB
+plan 28  222222221111ABAABABBBBBBBBBBBAAAABBBBBBB33
+plan 29  332222222111BBBBBBB3BB3BBBBBBAAAAB3333B333
+plan 30  333222232112B3BBBBB3BB33B33B3BBBBB33333333
+plan 31  3333333322233333333333333333333BB333333333
+plan 32  4433333332233333333333333333333BB351113311
+plan 33  4443333432223gE8gE8g33g8Eg8Eg3333311111111
+plan 34  4444444433333gggggggEEggttttg3333551111111
+plan 35  554444444333gggggggggggttttttg333555111111
+plan 36  55544444433bggFFggggFFgttttttg333555111111
+plan 37  55555448444bgbCCCDDDDDggttttgg333DC5111111
+plan 38  55555888444bobCCDDDD6DCggggggCCCCDD5111111
+plan 39  55555888444bobo6D66666DCCCCCCCCDD6DCC11111
+plan 40  55555588844oooo6666776DDDDDCCDDD666DDC1DC1
+plan 41  555558884446oo677777776DDDDDCDD6677D6DDDDC
+plan 42  655576664466666777777776666DD66677766DD6DC
+plan 43  76677776667776777777777767666777777776676D
+plan 44  77777777667777777777777777776777777777677D
+plan 45  777777777777777777777777777777777777777776
+plan 46  777777777777777777777777777777777777777777
+plan 47  777777777777777777777777777777777777777777
+plan 48  777777777777777777777777777777777777777777
+plan 49  777777777777777777777777777777777777777777
+plan 50  777777777777777777777777777777777777777777
+
+wedge 60 21 sw A  57 22 sw A  39 23 sw A  42 23 sw A  45 23 sw A  52 23 se A  33 24 sw A
+wedge 34 24 se A  40 24 sw A  31 25 se A  48 25 sw A  58 25 se B  42 26 sw B  49 26 sw A
+wedge 50 26 se A  57 26 sw B  24 27 sw 2  37 27 se B  39 27 sw B  40 27 se B  43 27 sw B
+wedge 46 27 sw B  52 27 se B  27 28 sw 2  31 28 se B  33 28 sw B  34 28 se B  36 28 sw B
+wedge 21 29 sw 3  42 29 sw 3  48 29 sw B  51 29 se B  57 29 sw 3  22 30 sw 3  25 30 se 3
+wedge 28 30 sw 2  33 30 sw 3  37 30 se 3  39 30 sw 3  40 30 se 3  43 30 sw 3  48 30 sw 3
+wedge 52 30 se 3  27 31 sw 3  51 32 se 3  53 32 nw 3  56 32 ne 3  59 32 nw 3  22 33 sw 4
+wedge 25 33 se 4  28 33 sw 3  30 33 se 3  33 33 sw g  34 33 se g  36 33 sw g  37 33 se g
+wedge 42 33 sw g  43 33 se t  45 33 sw t  46 33 se t  27 34 sw 4  31 34 se g  39 34 sw g
+wedge 40 34 se g  48 34 sw g  52 34 nw 3  20 35 ne 4  49 35 nw g  21 36 ne 4  28 36 sw 4
+wedge 30 36 se g  33 36 nw g  34 36 ne g  39 36 nw g  40 36 ne g  23 37 ne 4  26 37 nw 4
+wedge 35 37 ne g  36 37 nw g  37 37 ne g  38 37 nw g  53 37 sw D  38 38 se 6  40 38 sw 6
+wedge 41 38 ne g  48 38 nw g  51 38 se D  35 39 sw 6  42 39 sw D  49 39 se D  51 39 se 6
+wedge 53 39 sw 6  56 39 sw C  40 40 sw 7  50 40 se 6  56 40 sw D  57 40 se D  59 40 sw D
+wedge 29 41 se 6  41 41 sw 7  47 41 sw D  51 41 se 7  54 41 se 6  22 42 se 7  28 42 se 6
+wedge 33 42 se 7  42 42 sw 7  46 42 sw 6  47 42 se 6  54 42 sw 7  56 42 sw 6  57 42 se 6
+wedge 59 42 sw 6  21 43 se 7  26 43 sw 7  32 43 sw 7  43 43 sw 7  45 43 sw 7  56 43 sw 7
+wedge 27 44 sw 7  28 44 se 7  47 44 sw 7  57 44 sw 7
+
+cave 32 32
+cave 35 32
+cave 38 32
+cave 41 32
+cave 44 32
+cave 47 32
+climb stairs 31 37 g o
+steps 31 31 37 drop=2 runs=0.8
+stone 33.4 41.5 0.77  34.6 37.3 0.49  45.3 40.6 0.75  49.7 32.6 0.72  49.7 40.6 0.48  50.7 37.5 0.73  31.5 33.5 0.53  44.5 40.4 0.41  33.7 31.6 0.84  45.6 32.5 0.72
+stone 30.3 41.6 0.57  50.3 35.4 0.61  32.4 42.5 0.65  44.4 39.4 0.6  47.4 32.4 0.45  30.4 34.3 0.68  29.7 38.5 0.71  40.7 39.3 0.42  32.7 32.6 0.67  47.3 40.5 0.78
+tree 19 42  19 44  19 46  19 47  19 49  20 43  20 44  20 45  20 46  20 48  20 49  20 50  21 44  21 45  21 47
+tree 21 48  21 49  22 43  22 45  22 47  22 49  23 44  23 45  23 47  23 48  24 44  24 45  24 47  24 49  25 46
+tree 25 47  25 50  26 46  26 47  26 48  26 49  26 50  27 43  27 45  27 48  27 49  27 50  28 46  28 48  28 49
+tree 29 42  29 43  29 44  29 45  29 46  29 47  29 48  29 50  30 41  30 42  30 43  30 45  30 50  31 18  31 19
+tree 31 20  31 23  31 26  31 42  31 44  31 49  32 18  32 19  32 21  32 22  32 23  32 24  32 26  32 42  32 44
+tree 32 47  32 48  32 49  32 50  33 18  33 19  33 20  33 25  33 26  33 27  33 41  33 47  33 48  34 19  34 26
+tree 34 27  34 41  34 48  34 50  35 18  35 21  35 22  35 42  35 43  35 44  35 47  35 48  35 50  36 18  36 19
+tree 36 21  36 22  36 25  36 27  36 39  36 43  36 47  36 50  37 23  37 26  37 39  37 43  37 47  37 48  38 19
+tree 38 24  38 25  38 39  38 40  38 42  38 44  38 45  38 46  38 47  38 48  38 50  39 18  39 19  39 20  39 22
+tree 39 24  39 40  39 43  39 48  39 49  39 50  40 18  40 20  40 25  40 45  40 46  40 49  41 18  41 19  41 21
+tree 41 25  41 42  41 47  41 48  41 49  41 50  42 19  42 22  42 25  42 43  42 45  42 47  42 50  43 19  43 23
+tree 43 26  43 42  43 44  43 45  43 46  43 47  43 49  44 18  44 19  44 22  44 23  44 24  44 25  44 26  44 43
+tree 44 49  45 18  45 20  45 22  45 25  45 44  45 46  45 47  45 48  46 18  46 19  46 21  46 24  46 26  46 44
+tree 46 45  46 46  46 48  46 49  47 22  47 24  47 26  47 45  47 47  47 49  48 21  48 22  48 23  48 28  48 44
+tree 48 46  48 47  48 48  48 49  49 18  49 19  49 21  49 24  49 25  49 29  49 46  49 48  49 50  50 18  50 28
+tree 50 29  50 43  50 44  50 45  50 48  51 18  51 19  51 21  51 22  51 26  51 28  51 40  51 44  51 46  51 50
+tree 52 22  52 24  52 39  52 41  52 43  52 45  52 46  52 47  52 48  52 49  52 50  53 18  53 23  53 24  53 46
+tree 53 47  53 48  53 50  54 18  54 44  54 45  54 46  54 49  55 20  55 25  55 42  55 46  55 47  55 48  55 49
+tree 55 50  56 18  56 21  56 23  56 24  56 25  56 47  56 48  56 49  56 50  57 18  57 19  57 21  57 24  57 25
+tree 57 43  57 45  57 50  58 19  58 20  58 21  58 22  58 23  58 24  58 45  58 47  58 50  59 23  59 24  59 46
+tree 59 48  59 49  59 50  60 19  60 20  60 22  60 23  60 24  60 45  60 46  60 48
+flowers 33 35  37 34  40 37  47 37  36 35

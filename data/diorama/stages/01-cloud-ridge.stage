@@ -1,0 +1,210 @@
+# The ridge over the clouds: map $01, rooms (7, 2..5), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# A grass path that winds down the ridge of a mountain high over the clouds, from $0F(7,3) to the steps of the hall of three ways, 01(0,0).
+#
+# How FFA's picture was read
+# - $7e is white with nothing in it: here, air. $33, $34, $50 and $53 are the bends of the rock along the path.
+# - The vines at x 70-72 hang in the rock beside the path; nobody reaches them.
+# What was decided
+# - The path falls three and a half levels on its way, half a level at a time. The rock stands over it on its northern sides and falls to the cloud on its southern ones.
+stage cloud-ridge map=01 rooms=7,2:7,5 origin=58,3 colours=hillside apart=1
+
+colour castle  $0c $55 $54 $6c $58
+colour cloud   $5c
+colour lawn    $00
+colour path    $49
+colour rock    $33 $41
+
+#    letter name          level picture row ground
+area c cloud-ridge-cloud      -3.6   $5c  -   rock growth=cloud
+area s cloud-ridge-path-1     3.5    $00  0   walk
+area t cloud-ridge-path-2     3      $00  0   walk
+area u cloud-ridge-path-3     2.5    $00  0   walk
+area v cloud-ridge-path-4     2      $00  0   walk
+area w cloud-ridge-path-5     1.5    $00  0   walk
+area x cloud-ridge-path-6     1      $00  0   walk
+area y cloud-ridge-path-7     0.5    $00  0   walk
+area z cloud-ridge-path-8     0      $00  0   walk
+area o cloud-ridge-landing    -1     $00  -1  walk
+area n cloud-ridge-head       3.5    $00  -   rock growth=bracken
+area 1 cloud-ridge-rock3      3      $41  -   rock growth=scree
+area 2 cloud-ridge-rock4h5    4.5    $41  -   rock growth=scree
+area 3 cloud-ridge-rock5h5    5.5    $41  -   rock growth=scree
+area 4 cloud-ridge-rock5      5      $41  -   rock growth=scree
+area 5 cloud-ridge-rock2h5    2.5    $41  -   rock growth=scree
+area 6 cloud-ridge-rock4      4      $41  -   rock growth=scree
+area 7 cloud-ridge-rock2      2      $41  -   rock growth=scree
+area 8 cloud-ridge-rock1      1      $41  -   rock growth=scree
+area 9 cloud-ridge-rock3h5    3.5    $41  -   rock growth=scree
+area A cloud-ridge-rock1h5    1.5    $41  -   rock growth=scree
+area B cloud-ridge-rock0      0      $41  -   rock growth=scree
+area C cloud-ridge-rock0h5    0.5    $41  -   rock growth=scree
+area D cloud-ridge-rockm1     -1     $41  -   rock growth=scree
+area E cloud-ridge-rockm0h5   -0.5   $41  -   rock growth=scree
+area F cloud-ridge-rockm2     -2     $41  -   rock growth=scree
+area G cloud-ridge-rock6      6      $41  -   rock growth=scree
+
+plan 3   cccccccccccccccccccccccccccccccccc
+plan 4   cccccccccccccccccccccccccccccccccc
+plan 5   cccccccccccccccccccccccccccccccccc
+plan 6   cccccccccccccccccccccccccccccccccc
+plan 7   cccccccccccccccccccccccccccccccccc
+plan 8   cccccccccccccccccccccccccccccccccc
+plan 9   cccccccccccccccGGGGGcccccccccccccc
+plan 10  ccccccccccccccc33nnn444ccccccccccc
+plan 11  ccccccccccccc333nnn444cccccccccccc
+plan 12  ccccccccccccc333nnn444cccccccccccc
+plan 13  ccccccccccccccc33nnn44cccccccccccc
+plan 14  ccccccccccccccc33nnn44cccccccccccc
+plan 15  cccccccccccc3c33nnn444cccccccccccc
+plan 16  ccccccccccc12233sss3111ccccccccccc
+plan 17  ccccccccccc112332s2411cccccccccccc
+plan 18  cccccccccccccc332sss1ccccccccccccc
+plan 19  ccccccccccccc234sss51ccccccccccccc
+plan 20  ccccccccccccc62ttt775ccccccccccccc
+plan 21  ccccccccccccc6ttt6785ccccccccccccc
+plan 22  ccccccccccccc6ttt6685ccccccccccccc
+plan 23  ccccccccccccc66ttt6ccccccccccccccc
+plan 24  ccccccccccccc99uuu9ccccccccccccccc
+plan 25  ccccccccccccc9uuu99ccccccccccccccc
+plan 26  ccccccccccccc9uuu92ccccccccccccccc
+plan 27  ccccccccccccc9Auuu627ccccccccccccc
+plan 28  ccccccccccccc188vvv9Accccccccccccc
+plan 29  ccccccccccccc1B81vvvAccccccccccccc
+plan 30  ccccccccccccc1B11vvvAccccccccccccc
+plan 31  ccccccccccccccc1vvv1Accccccccccccc
+plan 32  ccccccccccccccc5www58ccccccccccccc
+plan 33  ccccccccccccccc55www8ccccccccccccc
+plan 34  ccccccccccccccc95www8ccccccccccccc
+plan 35  ccccccccccccc591wwwC8ccccccccccccc
+plan 36  ccccccccccccc75xxxBBCccccccccccccc
+plan 37  ccccccccccccc7xxx7BDCccccccccccccc
+plan 38  ccccccccccccc7xxx77DCccccccccccccc
+plan 39  ccccccccccccc77xxx77Cccccccccccccc
+plan 40  cccccccccccccAAyyyAABccccccccccccc
+plan 41  cccccccccccccAyyyAA5Bccccccccccccc
+plan 42  cccccccccccccAyyyA5ccccccccccccccc
+plan 43  cccccccccccccAEyyy75Bccccccccccccc
+plan 44  ccccccccccccc8DDzzzA7ccccccccccccc
+plan 45  ccccccccccccc8FDDzzz7ccccccccccccc
+plan 46  ccccccccccccc8FFDzzz7ccccccccccccc
+plan 47  cccccccccccccccFF8o87ccccccccccccc
+plan 48  cccccccccccccccFFooo7EEEcccccccccc
+plan 49  cccccccccccccccFFoooAEEccccccccccc
+plan 50  ccccccccccccccc8FDoooEEEcccccccccc
+plan 51  ccccccccccccccc88DDDDEEccccccccccc
+plan 52  cccccccccccccccc8FDDDEcccccccccccc
+plan 53  cccccccccccccccc8FFFFEEccccccccccc
+plan 54  ccccccccccccccc88FFFFEEccccccccccc
+plan 55  ccccccccccccccc88FFFFEEEcccccccccc
+plan 56  cccccccccccccccccccccccccccccccccc
+plan 57  cccccccccccccccccccccccccccccccccc
+plan 58  cccccccccccccccccccccccccccccccccc
+plan 59  cccccccccccccccccccccccccccccccccc
+plan 60  cccccccccccccccccccccccccccccccccc
+
+wedge 73 9 nw c  77 9 ne c  74 10 se n  80 10 se c  71 11 nw c  77 11 nw n  71 12 sw c
+wedge 77 12 sw n  74 13 ne n  74 14 se n  70 15 nw c  72 15 nw c  77 15 nw n  69 16 nw c
+wedge 73 16 ne s  77 16 sw s  80 16 se c  69 17 sw c  74 17 ne s  76 17 nw s  79 17 se c
+wedge 74 18 se s  78 18 nw s  71 19 nw c  73 19 se t  77 19 nw s  72 20 se t  76 20 nw s
+wedge 71 21 se t  75 21 nw t  71 22 ne t  75 22 sw t  78 22 se c  72 23 ne t  76 23 sw t
+wedge 72 24 se u  76 24 nw u  71 25 se u  75 25 nw u  71 26 ne u  75 26 sw u  72 27 ne u
+wedge 76 27 sw v  78 27 ne c  73 28 ne u  77 28 sw v  74 29 ne v  78 29 sw v  71 30 sw c
+wedge 74 30 se v  78 30 nw v  73 31 se v  77 31 nw v  73 32 ne w  77 32 sw w  74 33 ne w
+wedge 78 33 sw w  74 34 se w  78 34 nw w  73 35 se x  77 35 nw w  72 36 se x  76 36 nw w
+wedge 71 37 se x  75 37 nw x  71 38 ne x  75 38 sw x  72 39 ne x  76 39 sw x  72 40 se y
+wedge 76 40 nw y  71 41 se y  75 41 nw y  77 41 nw A  78 41 se c  71 42 ne y  75 42 sw y
+wedge 72 43 ne y  76 43 sw z  78 43 ne c  73 44 ne y  77 44 sw z  74 45 ne z  78 45 sw z
+wedge 71 46 sw c  74 46 sw F  78 46 nw z  75 47 se o  77 47 sw o  81 48 se c  78 49 sw o
+wedge 81 50 se c  80 51 se c  80 53 ne c  73 54 nw c  73 55 sw c  81 55 se c
+
+climb stairs 76 46 z o
+steps 76 76 46 drop=1
+decided 71 16 the vine hangs in the rock beside the path
+decided 72 16 the vine hangs in the rock beside the path
+decided 72 17 the vine hangs in the rock beside the path
+decided 71 24 the vine hangs in the rock beside the path
+peak 75 75 6 high=7 wide=8
+peak 70 70 9 high=6 wide=6
+peak 81 81 10 high=6 wide=6
+peak 66 66 14 high=6 wide=6
+peak 85 85 18 high=7 wide=6
+peak 63 63 22 high=7 wide=6
+peak 87 87 27 high=6 wide=6
+peak 64 64 32 high=6 wide=6
+peak 84 84 36 high=7 wide=6
+peak 65 65 42 high=7 wide=6
+peak 87 87 45 high=6 wide=6
+peak 68 68 52 high=5 wide=5
+peak 83 83 54 high=5 wide=6
+peak 75 75 57 high=4 wide=5
+peak 61 61 51 high=6 wide=6
+peak 61 61 12 high=7 wide=6
+peak 89 89 9 high=7 wide=6
+peak 79 79 24 high=3 wide=3.4
+peak 70 70 33 high=3.4 wide=3.6
+peak 79 79 43 high=2.4 wide=3
+puff 66 66 22 size=2.1
+puff 68 68 44 size=2.3
+puff 61 61 40 size=2.0
+puff 89 89 42 size=2.0
+puff 73 73 7 size=2.9
+puff 81 81 6 size=1.7
+puff 63 63 30 size=2.3
+puff 61 61 13 size=3.2
+puff 60 60 23 size=2.4
+puff 58 58 43 size=2.6
+puff 74 74 5 size=2.7
+puff 83 83 38 size=1.8
+puff 68 68 15 size=2.7
+puff 91 91 16 size=1.7
+puff 60 60 7 size=3.1
+puff 65 65 51 size=2.6
+puff 82 82 36 size=2.3
+puff 83 83 12 size=1.9
+puff 70 70 49 size=2.3
+puff 67 67 47 size=2.5
+puff 91 91 45 size=2.6
+puff 64 64 8 size=1.9
+puff 61 61 46 size=2.1
+puff 67 67 17 size=2.9
+puff 65 65 36 size=2.7
+puff 58 58 55 size=2.0
+puff 86 86 51 size=2.5
+puff 67 67 14 size=3.0
+puff 67 67 37 size=1.8
+puff 64 64 51 size=3.1
+puff 63 63 50 size=2.1
+puff 68 68 57 size=1.6
+puff 68 68 16 size=2.2
+puff 86 86 23 size=1.7
+puff 90 90 5 size=3.1
+puff 71 71 32 size=2.1
+puff 61 61 6 size=2.7
+puff 85 85 37 size=2.1
+puff 69 69 58 size=2.1
+puff 87 87 56 size=2.1
+puff 72 72 48 size=1.8
+puff 82 82 7 size=2.6
+puff 66 66 48 size=3.0
+puff 64 64 19 size=3.0
+puff 66 66 45 size=2.7
+puff 80 80 46 size=1.7
+puff 67 67 54 size=2.6
+puff 61 61 11 size=3.0
+puff 83 83 34 size=2.1
+puff 68 68 37 size=2.0
+puff 58 58 17 size=2.6
+puff 68 68 20 size=1.9
+puff 84 84 27 size=2.5
+puff 89 89 8 size=2.2
+puff 69 69 3 size=2.3
+puff 82 82 12 size=2.2
+puff 64 64 54 size=2.9
+puff 76 76 8 size=3.2
+puff 77 77 59 size=2.5
+puff 85 85 23 size=2.3
+tree 74 12  74 15  75 11  75 14  76 11  76 12  77 10  77 13  77 14
+stone 73.4 17.7 0.61  71.4 23.5 0.56  77.3 21.5 0.53  78.5 52.7 0.67  71.5 28.6 0.85  72.5 35.7 0.36  73.3 33.4 0.82  71.6 24.6 0.49  71.5 36.7 0.4  78.3 35.3 0.58
+stone 72.7 29.5 0.55  78.5 36.4 0.82  75.4 15.4 0.51  79.7 49.4 0.8  72.4 17.5 0.39  74.7 50.6 0.59  76.3 41.5 0.54  74.7 52.7 0.72  73.4 48.3 0.8  75.7 52.4 0.6
+stone 73.5 46.7 0.37  74.3 51.6 0.63  73.5 30.6 0.65  80.6 50.4 0.39  78.3 32.4 0.67  74.4 47.4 0.66
+flowers 74 18  72 23  73 27  76 30  75 35  73 38  75 41  76 44

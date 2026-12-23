@@ -1,0 +1,106 @@
+# The arena under the vine: map $01, rooms (0, 4..5), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# A high ledge with a locked door ($08(4,7)), a vine five tiles long, and a floor of loose stone under it where a guardian waits.
+# Once the guardian is beaten a star opens at (2, 41); it leads out to the overworld.
+#
+# How FFA's picture was read
+# - The vine is five tiles, so the ledge lies five over the arena, and its row is five more than the arena's.
+# - $0c under the lip $23 is the dark: at three places the arena ends over a drop.
+# - The two vines above the ledge are out of reach: they hang from the rock over it.
+# What was decided
+# - The arena is a shelf in a gorge. The dark mouth under the ledge is a cave that goes nowhere the player can.
+stage vine-arena map=01 rooms=0,4:0,5 origin=-17,24 colours=hillside apart=1
+
+drawn aloe $46
+colour castle  $0c $55 $54 $6c $58
+colour cloud   $5c
+colour path    $49
+colour rock    $33 $41
+
+#    letter name          level picture row ground
+area u vine-arena-ledge       5      $49  5   walk
+area g vine-arena-arena       0      $49  0   walk
+area a vine-arena-depth       -9     $41  -   rock
+area 1 vine-arena-rock12h5    12.5   $41  -   rock growth=scree
+area 2 vine-arena-rock11      11     $41  -   rock growth=scree
+area 3 vine-arena-rock9       9      $41  -   rock growth=scree
+area 4 vine-arena-rock12      12     $41  -   rock growth=scree
+area 5 vine-arena-rock7       7      $41  -   rock growth=scree
+area 6 vine-arena-rockm2      -2     $41  -   rock growth=scree
+area 7 vine-arena-rockm4      -4     $41  -   rock growth=scree
+area 8 vine-arena-rockm6      -6     $41  -   rock growth=scree
+area 9 vine-arena-rockm8      -8     $41  -   rock growth=scree
+area A vine-arena-rock5       5      $41  -   rock growth=scree
+area B vine-arena-rock10      10     $41  -   rock growth=scree
+area C vine-arena-rock3       3      $41  -   rock growth=scree
+area E vine-arena-rock1h5     1.5    $41  -   rock growth=scree
+area F vine-arena-rock1       1      $41  -   rock growth=scree
+area G vine-arena-rockm0h5    -0.5   $41  -   rock growth=scree
+area H vine-arena-rock0h5     0.5    $41  -   rock growth=scree
+
+plan 24  11111111111111111111111111111111111111111111
+plan 25  11111111111111111111111111111111111111111111
+plan 26  11111111111111111111111111111111111111111111
+plan 27  11111111111111111111111111111111111111111111
+plan 28  11111111111111111111111111111111111111111111
+plan 29  11111112111111111111111111111111111111111122
+plan 30  22221122111111111111111111111111111122122222
+plan 31  22222222211111111111111111111111111222222222
+plan 32  22222222221111111111111111111111111222222233
+plan 33  33332223222111111111112111111211112223223333
+plan 34  33333233322111112111222222222221122233333333
+plan 35  44443333332222222212222222222222222334333334
+plan 36  44444334333222222222222222222322222344444444
+plan 37  44444444433222223222233322323332223444444444
+plan 38  44444444444233333323333333333333234444444444
+plan 39  44444444444333333333333333333344344444444444
+plan 40  444444444444445555uuuuuuuu555544444444444444
+plan 41  444444444444444BBuCggggggCuAA555555555555555
+plan 42  55555555555555ACCEggggggggECCA55555555555555
+plan 43  aaaaaaaaaaaaaaaaaaggggggggaaaaaaaaaaaaaaaaaa
+plan 44  aaaaaaaaaaaaaaaaaaggggggggaaaaaaaaaaaaaaaaaa
+plan 45  aaaaaaaaaaaaaaaaCFggggggggFCaaaaaaaaaaaaaaaa
+plan 46  aaaaaaaaaaaaa66566GHGaaGHGCA55aaaaaaaaaaaaaa
+plan 47  aaaaa55555a5566666777aa7776666555776655aaaaa
+plan 48  665675765555677677787aa77776666667777655555a
+plan 49  766777776666777777888aa878777766788777677655
+plan 50  777777876666788788888aa888877767788887777766
+plan 51  777888887777888888898aaa88888877888887787776
+plan 52  8888888877778888889999aaa9888878899888888877
+plan 53  888888988888899899999aaa99988888899998888887
+plan 54  888999998888999999999aaa99999988999998898888
+plan 55  999999998888999999999aaa99999989999999999988
+plan 56  999999999999999999999aaa99999999999999999998
+plan 57  99999999999999999999aaa999999999999999999999
+plan 58  99999999999999999999aaa999999999999999999999
+
+wedge -11 29 se 2  -13 30 sw 2  -12 30 se 2  -9 30 sw 2  18 30 se 2  -8 31 sw 2  -7 32 sw 2
+wedge 17 32 se 2  24 32 se 3  -13 33 sw 3  -11 33 se 3  -9 33 sw 3  4 33 se 2  6 33 sw 2
+wedge 13 33 sw 2  16 33 se 2  19 33 se 3  21 33 sw 3  22 33 se 3  -12 34 sw 3  -8 34 sw 3
+wedge -6 34 sw 2  -2 34 se 2  0 34 sw 2  15 34 se 2  18 34 se 3  -7 35 sw 3  1 35 sw 2
+wedge 20 35 nw 3  26 35 nw 3  -13 36 ne 3  -10 36 nw 3  11 36 se 3  13 36 sw 3  17 36 se 3
+wedge 19 36 nw 3  -9 37 ne 3  -2 37 se 3  0 37 sw 3  3 37 se 3  7 37 sw 3  8 37 se 3
+wedge 10 37 sw 3  16 37 se 3  18 37 nw 3  -6 38 se 3  1 38 sw 3  17 38 nw 3  0 40 se u
+wedge 9 40 sw u  1 41 se g  8 41 sw g  12 41 sw A  0 42 se g  9 42 sw g  -1 45 nw a
+wedge 0 45 ne g  9 45 nw g  10 45 ne a  -4 46 nw a  12 46 ne a  -12 47 nw a  -8 47 ne a
+wedge -6 47 nw a  -5 47 se 6  0 47 se 7  9 47 sw 7  13 47 sw 6  18 47 sw 7  20 47 sw 6
+wedge 21 47 ne a  -15 48 sw 6  -14 48 se 7  -12 48 sw 7  -10 48 sw 7  -6 48 se 6  -5 48 se 7
+wedge -2 48 sw 7  1 48 se 8  3 48 sw 8  10 48 sw 7  15 48 se 7  20 48 sw 7  25 48 ne a
+wedge -16 49 sw 7  0 49 se 8  7 49 sw 8  9 49 sw 8  14 49 se 7  21 49 sw 7  25 49 sw 6
+wedge -10 50 sw 8  -6 50 se 7  -5 50 se 8  -2 50 sw 8  10 50 sw 8  13 50 sw 7  25 50 sw 7
+wedge -15 51 se 8  1 51 se 9  3 51 sw 9  7 51 sw a  21 51 se 8  23 51 sw 8  -6 52 se 8
+wedge 0 52 se 9  4 52 se a  13 52 sw 8  25 52 sw 8  -12 53 se 9  -5 53 se 9  -2 53 sw 9
+wedge 7 53 nw a  10 53 sw 9  26 53 sw 8  -15 54 se 9  14 54 se 9  20 54 sw 9  21 54 se 9
+wedge 23 54 sw 9  -9 55 sw 9  -6 55 se 9  25 55 sw 9  3 56 se a  26 56 sw 9  6 57 nw a
+
+vault 3 39
+decided 3 34 the door is entered by touching it
+cave 4 40 width=2
+climb vine 7 40 u g
+ivy 7 39 9 5
+ivy 8 39 9 5
+decided 7 32 the vine over the ledge is out of reach
+decided 8 32 the vine over the ledge is out of reach
+decided 8 33 the vine over the ledge is out of reach
+aloe 1 40  2 40  8 40  0 41  9 41
+stone -0.4 47.3 0.46  11.7 42.4 0.48  4.7 39.6 0.42  5.5 38.6 0.43  4.6 46.3 0.52  5.3 47.4 0.84  8.5 38.7 0.57  -1.4 43.6 0.69  7.3 38.5 0.67  3.3 46.3 0.79
+stone 1.5 39.4 0.58  3.4 47.6 0.6  7.3 39.6 0.39  10.4 38.3 0.72  2.3 47.5 0.4  9.5 46.6 0.62
