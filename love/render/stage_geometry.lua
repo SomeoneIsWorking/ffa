@@ -10,6 +10,7 @@ local StageFootbridge = require("love.render.stage_footbridge")
 local StageFrost = require("love.render.stage_frost")
 local StageFurniture = require("love.render.stage_furniture")
 local StageGrove = require("love.render.stage_grove")
+local StageHighland = require("love.render.stage_highland")
 local StageModels = require("love.render.stage_models")
 local StageSkull = require("love.render.stage_skull")
 local StageSnow = require("love.render.stage_snow")
@@ -354,7 +355,7 @@ function Builder:each_walked(visit)
 end
 
 -- The files that model plants, each kind in one of them.
-local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageVillage }
+local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageVillage }
 
 function Builder:plant(plant, vertices)
     for _, models in ipairs(PLANT_MODELS) do
@@ -470,6 +471,7 @@ function StageGeometry.chunks(field)
     stand(stage.bridges, StageModels, "bridge", "x")
     stand(stage.village, StageVillage, nil, "x")
     stand(stage.stones, StageModels, "stone", "x")
+    stand(stage.highland, StageHighland, nil, "x")
     stand(stage.vapours, StageChasm, "vapour", "x")
     stand(stage.caves, StageCave, "cave", "x")
     stand(stage.skulls, StageSkull, "skull", "x")

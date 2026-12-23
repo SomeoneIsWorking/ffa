@@ -1,0 +1,251 @@
+# The western mountains and the lake at their foot: map $00, rooms x 3-5, y 2-7, designed by hand
+# (docs/plans/0188-hand-designed-3d-map.md). README.md beside this file explains the records.
+#
+# How FFA's picture was read. Every number is a vine, a flight of stairs or a fall counted in FFA's tiles.
+# - The bank west of the river is the low land (-1). Stairs of 3 lead to the shelf with the bridge (2), stairs of 6 to
+#   the gallery with the cave (8). The great fall is 18 tall and lands in the river (-1.25): the alp it leaves is 17.
+# - West: the ledge at the foot stands 5 over the low land (4), vines of 13 and 20 climb from it to the hut's croft (17)
+#   and to the top meadow (24), the highest ground of the overworld.
+# - The dark hole in the rock at x 39-40, row 62, is the head of the poisoned chasm that runs on in 00-south.stage; the
+#   hump of rock over it (rows 60-61) closes it.
+# What had to be decided, because FFA's drawing is not one solid place
+# - The vine from the gallery (8) to the hut by the river (-1) is 12 tiles, three more than the drop. It moves sideways
+#   at row 37, so there it is a balcony (3): a vine of 5, three cells of ground, a vine of 4.
+# - The top meadow and the croft are 7 apart with room for a cliff of 4: the meadow's south-east corner, a wood nobody
+#   passes, gives way to the hut and the cliff behind it.
+# - The alp hangs on no climb in these rooms. At 17 it is where the fall comes from: a tarn in a notch of its edge, which
+#   FFA draws as bare rock.
+# - One stairs has a run of one cell (the gallery's), so what is north of it lies one cell nearer the south.
+# - The ground between the shelf and the gallery, and the rock between the two groups, are invented: stepped shoulders with
+#   shrubs and firs on them, falling from the meadow's crags (27) to the river bank.
+# - The vine that ends in bare rock under the gallery (x 54) ends on a small perch.
+# Borders, for whoever draws the next sheet
+# - North: x 33-38 the top meadow (24, row 23) from z 39; x 43-59 the alp (17, row 11) from z 27; x 54-58, z 27 the landing
+#   the alp's stairs climb to (21, row 14). West: the meadow (24) z 40-44, the ledge (4, row 3) z 45-47, a ridge of rock
+#   (1-4) on low land from z 48. South, z 62: low land, rock 1-4, the chasm at -5, the lake at -1.25.
+stage west map=00 rooms=3,2:5,7 origin=30,27 colours=hillside
+
+colour rock  $0c
+colour tree  $7f
+colour aloe  $48
+colour bloom $4a
+colour vapour $0f
+colour hut-face $29
+
+#    letter name      level  picture row  ground
+area T west-meadow  24    $00  23 walk
+area O west-landing 21    $00  14 walk
+area U west-alp     17    $00  11 walk
+area C west-croft   17    $00  16 walk
+area E west-gallery 8     $00  7  walk
+area L west-ledge   4     $00  3  walk
+area V west-perch   4     $00  3  walk
+area M west-balcony 3     $00  2  walk
+area F west-shelf   2     $00  2  walk
+area Y west-yard    -1    $00  -2 walk
+area p plain        -1    $00  -1 walk
+area s west-sand    -1    $24  -1 walk
+area w wood         0     $00  0  walk
+area K west-tarn    16.75 $17  -  water
+area ~ river        -1.25 $17  -  water
+area # south-chasm  -5    $0c  -  rock
+# Ground that is seen and never walked: behind the huts, turf on the shoulders, and rock.
+area c west-croftback 17  $00  -  rock
+area y west-yardback -1   $00  -  rock
+area H west-rim     17    $00  -  rock
+area i west-green-13 13   $00  -  rock
+area g west-green-6 6     $00  -  rock
+area e step         5     $00  -  rock
+area f west-green-2 2     $00  -  rock
+area A west-rock-27 27    $41  -  rock
+area B west-rock-21 21    $41  -  rock
+area D crag         19    $41  -  rock
+area a west         10    $41  -  rock
+area 3 west-rock-3  3     $41  -  rock
+area 2 west-rock-2  2     $41  -  rock
+area b west-green-3 3     $00  -  rock
+area h west-green-4 4     $00  -  rock
+area 1 knoll        1     $41  -  rock
+
+#        x 30        40        50
+#          |         |         |
+plan 27  .........BBBBUBBBBBBBBBBOOOOOD
+plan 28  .........BBBBUUUUBBBBBUUBBHBBU
+plan 29  .........BBBBUUUUUUUUUUUUUUUUU
+plan 30  .........BBUUUUUUUUUUUUUUUUUUH
+plan 31  .........BBUUUUUUUUUUUUUUUUUUH
+plan 32  .........BBUUUUHHUUHHUUUUUUUUH
+plan 33  .........BBHHKKKKHHHHHHHUUHHHH
+plan 34  .........BBHHKKKKHHHHHEEEEEEHi
+plan 35  .........iiiiHKKHEEEEEEEEEEEEi
+plan 36  .........iiii~~~~EEEEEEEEEEEEa
+plan 37  .........iggg~~~~gggfffhVhMbMa
+plan 38  .........igFF~~~~FFFFFFFbbMbMa
+plan 39  AAATTTAAAigFF~~~~FFFFFFyyyMMMa
+plan 40  TTTTTTTTAigps~~~~~~~~~YYYYYYfe
+plan 41  TTTTTcccBigps~~~~~~~~~YYYYYYfe
+plan 42  TTTTCCCCBigppss~~~~~~~YYYYYYfe
+plan 43  TTTTCCCCBigspss~~~~~~~~~~~~~~~
+plan 44  TTTTCCCCCig3pss~~~~~~~~~~~~~~~
+plan 45  LLLLCCCCCg33pss~~~~~~~~~~~~~~~
+plan 46  LLLLLLLLLg3spss~~~~~~~~~~~~~~~
+plan 47  LLLLLLLLLg3spss~~~~wwwwwwwwwww
+plan 48  33LLLLLLLssspss~~~~wwwwwwwwwww
+plan 49  33sssssssssspss~~~~wwwppppppww
+plan 50  3ssssssssssppss~~~~wwppppppppw
+plan 51  3sspppppppppsss~~~~wwppppppppp
+plan 52  3ssppppssssssss~~~~~~~~~pppppp
+plan 53  ffppsssssssssss~~pppppp~pppppp
+plan 54  ffpss~~~~~~~~~~~~pppppp~pppppp
+plan 55  ffpss~~~~~~~~~~~~pppppp~pppppp
+plan 56  ffpps~~~~~~~~~~~~pppppp~~~~~~~
+plan 57  2sspsppppppppppppppppppppppppp
+plan 58  2sspsssppppppppppppppppppppppp
+plan 59  2sspppppp22ppppppppppppppppppp
+plan 60  2ssss22pp22ppppppppppppppppppp
+plan 61  3bbb332pp##ppppp2ff1pppp~~~~~~
+plan 62  33bb332pp##pp1122ff1pppp~~~~~~
+
+# Angled edges: the named corner of the cell belongs to the other area.
+# The alp's rim, the tarn's banks and the rock beside the fall.
+wedge 41 34 sw i
+wedge 43 33 nw H
+wedge 46 33 ne H
+wedge 43 34 sw H
+wedge 46 34 se H
+wedge 43 35 sw i
+wedge 46 35 se E
+wedge 51 34 se E
+wedge 58 34 sw E
+# The crags behind the alp and beside the top meadow, each one mass with its corners cut.
+wedge 44 27 sw U
+wedge 47 28 sw U
+wedge 51 28 se U
+wedge 54 28 sw U
+wedge 58 28 se U
+wedge 42 29 se U
+wedge 40 34 se i
+wedge 32 39 se T
+wedge 36 39 sw T
+# The gallery, the shelf and the balcony.
+wedge 47 36 sw ~
+wedge 58 36 se M
+wedge 40 38 se F
+wedge 47 39 sw ~
+# The croft and the ledge below it.
+wedge 34 45 sw L
+wedge 38 43 sw C
+wedge 38 48 se s
+wedge 40 36 se g
+wedge 39 44 se g
+wedge 40 44 se 3
+wedge 39 47 se s
+wedge 40 47 se s
+wedge 32 48 sw 3
+wedge 30 52 se s
+wedge 41 45 se p
+# The yard, the river's banks and the lake's.
+wedge 58 42 sw ~
+wedge 43 41 sw p
+wedge 53 52 ne p
+wedge 35 54 nw s
+wedge 35 56 sw s
+wedge 46 56 se p
+wedge 53 56 sw p
+wedge 54 61 nw p
+# The ridge on the western border, the southern rocks and the hump over the chasm.
+wedge 31 49 se s
+wedge 31 56 se s
+wedge 39 59 nw p
+wedge 40 59 ne p
+wedge 35 60 nw s
+wedge 36 60 ne p
+wedge 46 61 nw p
+wedge 43 62 nw p
+
+# Climbs on the south face of a cell: x, z of the cell on top, and the areas they join.
+climb vine   32 44 T L    # 20 tiles
+climb vine   36 45 C L    # 13
+climb stairs 52 36 E F depth=1    # 6
+climb stairs 41 39 F p    # 3
+climb vine   56 36 E M    # 5, and the balcony's three cells
+climb vine   57 39 M Y    # 4
+climb vine   54 36 E V    # 4, to nowhere, as in FFA
+climb stairs 56 27 O U depth=1    # 4, its upper half in the next room
+
+fall 44 45 35 K ~         # 18 tiles
+
+# The plank bridge under the fall: first and last cell across, z, the ground at both its ends.
+span 43 46 38 F
+
+# The mouth in the rock under the alp: x, z of the cliff's cell.
+cave 48 34
+
+hut 35 37 42 C 36
+hut 53 55 40 Y 54
+
+# FFA's plants, in its own places.
+tree 30 41  30 42  31 42  32 42  33 42  49 47  50 47  51 47  52 47  53 47  54 47  55 47
+tree 56 47  57 47  58 47  59 47  49 48  50 48  51 48  52 48  53 48  54 48  55 48  56 48
+tree 57 48  58 48  59 48  49 49  50 49  51 49  58 49  59 49  49 50  50 50  59 50  49 51
+tree 50 51  59 52  58 53  59 53  49 54  50 54  54 54  55 54  56 54  57 54  58 54  59 54
+tree 49 55  50 55  54 55  55 55  56 55  57 55  58 55  59 55  49 56  50 56  49 57  50 57
+tree 49 58  50 58  51 58  48 59  49 59  50 59  51 59  47 60  48 60  49 60  50 60  51 60
+tree 52 60  50 61  51 61  52 61  53 61  50 62  51 62  52 62  53 62
+fellable 32 40  36 40  32 41  33 41  34 41  33 49  34 49  35 49  32 50  33 50  34 50  35 50
+fellable 36 50  37 50  35 51  36 51  37 51  34 52  35 52  36 52  35 53  36 53  37 53  38 53
+bush 35 57  36 57  37 57  38 57  39 57  40 57  41 57  42 57  43 57  44 57  45 57  37 58
+bush 38 58  39 58  40 58  41 58  42 58  43 58  41 59  42 59
+thistle 52 28  53 28  59 28  53 29  54 29  55 29  57 29  58 29  59 29  55 30  57 30
+flowers 35 43  37 43
+
+# Invented: firs and shrubs on the shoulders.
+tree 39 35  41 35  40 37  39 38  39 41  39 43  42 36
+bush 40 35  42 35  41 37  40 39  40 41  40 43  39 46  57 37  57 38
+bush 47 37  48 37  58 41  47 61  48 62
+bush 47 33  52 33  42 33
+tree 49 33  59 40  59 42  59 30  59 32  59 33
+bush 53 37  55 38  58 33  59 35  30 54  31 55  30 56  31 61  32 62  33 61
+# Ivy in the rock that nobody can reach: x, z of the cell on top, and its two heights.
+ivy 53 33 14 12
+ivy 56 33 14 12
+ivy 57 33 15 14
+ivy 50 34 14 13
+# Boulders: x z size. By the tarn, at the fall's foot, under the cliffs.
+stone 39.5 60.5 0.9  40.4 60.6 0.7  43.4 36.4 0.7  46.5 36.5 0.8  46.2 37.3 0.4  43.7 37.2 0.35  44.2 33.3 0.35
+stone 45.6 32.5 1.1  46.5 32.7 0.7  49.7 32.5 1  50.5 32.4 0.6  50.6 37.4 0.7  51.4 37.7 0.4  55.5 37.6 0.5  54.4 38.3 0.5  40.5 46.5 0.6  41.5 44.6 0.5
+
+# The gas at the chasm's head: x z size, and how far over the floor.
+vapour 39.7 62.2 0.9 0.4
+
+# Where the walked ground leaves FFA's collision on purpose: picture x and row, and why.
+decided 54 34 the perch where the vine to nowhere ends
+decided 38 34 a nook in the cliff nobody can reach
+decided 34 37 a nook in the cliff nobody can reach
+decided 51 24 ivy nobody can reach
+decided 53 24 ivy nobody can reach
+decided 53 25 ivy nobody can reach
+decided 56 24 ivy nobody can reach
+decided 56 25 ivy nobody can reach
+decided 57 24 ivy nobody can reach
+decided 35 18 the meadow's corner gives way to the croft
+decided 36 18 the meadow's corner gives way to the croft
+decided 37 18 the meadow's corner gives way to the croft
+decided 38 18 the meadow's corner gives way to the croft
+decided 34 19 the meadow's corner gives way to the croft
+decided 35 19 the meadow's corner gives way to the croft
+decided 36 19 the meadow's corner gives way to the croft
+decided 37 19 the meadow's corner gives way to the croft
+decided 38 19 the meadow's corner gives way to the croft
+decided 34 20 the meadow's corner gives way to the croft
+decided 35 20 the meadow's corner gives way to the croft
+decided 36 20 the meadow's corner gives way to the croft
+decided 37 20 the meadow's corner gives way to the croft
+decided 38 20 the meadow's corner gives way to the croft
+decided 34 21 the meadow's corner gives way to the croft
+decided 35 21 the meadow's corner gives way to the croft
+decided 36 21 the meadow's corner gives way to the croft
+decided 37 21 the meadow's corner gives way to the croft
+decided 36 26 the hut's door is its front
+decided 54 42 the hut's door is its front
+decided 48 27 the cave's mouth is its front

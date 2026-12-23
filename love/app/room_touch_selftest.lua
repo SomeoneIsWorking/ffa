@@ -103,7 +103,31 @@ function Selftest.walk_into_topple(filesystem, rom)
     return app, #directions, inbound
 end
 
+-- A door whose far side is not built keeps the player outside: with Topple's rooms taken out of the
+-- authored set, 00(8,7)'s door starts no story, holds the player at the threshold and lets them leave.
+local function closed_door(filesystem, rom)
+    local app = Activation.new_session(filesystem, rom)
+    Activation.finish_story(app)
+    local below = assert(app.world:position_from_source({ x = BELOW_DOOR.room_x, z = BELOW_DOOR.room_z },
+        { x = BELOW_DOOR.x, y = BELOW_DOOR.y }))
+    assert(app.simulation:place(below))
+    app:update(App.FIXED_STEP_SECONDS)
+    local authors = app.room_session.authors
+    app.room_session.authors = function(session, location)
+        return location.map ~= 0x0E and authors(session, location)
+    end
+    local function started()
+        return app.room_story_session and app.room_story_session:is_active()
+    end
+    walk(app, "up", 3 * Reach.LATTICE_TICKS)
+    assert(not started() and app.room_session.location.map == 0x00, "a door to an unbuilt place must stay closed")
+    assert(app.simulation.position.z > below.z - 1, "a closed door must hold the player at its threshold")
+    walk(app, "down", 2 * Reach.LATTICE_TICKS)
+    assert(not started() and app.simulation.position.z > below.z, "the player must walk away from a closed door")
+end
+
 function Selftest.run(filesystem, rom)
+    closed_door(filesystem, rom)
     local app, steps, inbound = Selftest.walk_into_topple(filesystem, rom)
 
     -- Topple's exit metatile (7,7) lies one tile below the arrival at (120,112).

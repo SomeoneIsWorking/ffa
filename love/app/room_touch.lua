@@ -12,6 +12,22 @@ local function failure(message)
     return { ok = false, error = message }
 end
 
+-- Whether the port can carry a touch through: every operation of its programs is ported, and every room
+-- they load is authored. A place that is not built yet is a closed door, not a failure of the game.
+function RoomTouch.is_open(app, story)
+    if not story.programs[story.source.rom_offset] then return false end
+    for _, program in pairs(story.programs) do
+        if program.unsupported then return false end
+        for _, instruction in ipairs(program.instructions) do
+            if instruction.room_x and not app.room_session:authors({ map = instruction.map,
+                room = { x = instruction.room_x, z = instruction.room_y } }) then
+                return false
+            end
+        end
+    end
+    return true
+end
+
 -- `previous` is the player's authored position before this tick's move.
 function RoomTouch.after_move(app, previous)
     -- $0A1E: no probe while a script runs (wMainGameStateFlags bit 1).
@@ -37,6 +53,11 @@ function RoomTouch.after_move(app, previous)
     if found.touch.unused then
         return failure(string.format("map $%02X room (%d,%d) touch trigger $%02X names the unused script $ffff",
             app.room_session.map, room.x, room.z, found.touch.position))
+    end
+    if not RoomTouch.is_open(app, found.touch.story) then
+        -- The player is held at the threshold; one already on the metatile walks off it freely.
+        if found.direction < Touch.LEAVING then assert(app.simulation:place(previous)) end
+        return { ok = true, closed = true }
     end
     return { ok = true, touch = found.touch, direction = found.direction, story = found.touch.story,
         trigger = { player_facing = found.direction, collision_flags = PlayerForm.source_collision_flags(app.simulation.form) } }
