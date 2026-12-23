@@ -43,9 +43,9 @@ Invented: `window|shelf|arms` hang on the far wall and are placed on its cells, 
 High places (map $0F, `love/render/stage_heights.lua`, records in `love/world/stage_records_heights.lua`; only for `apart` places):
 `parapet x0 z0 x1 z1 s|n|e|w …` (battlements on that side of a run of unwalked cells), `portal x z door|dark|bars|sky [width=N] [high=H] [foot=LEVEL] [sill=1]` (an arched
 opening in masonry; a door needs a `decided`), `stairwell x z down|up`, `torch x z…`, `banner x z…`, `cloud x z height size…`, `giant x z radius height [crown=R]`
-(a giant tree; without a crown an ancient broken trunk), `fallen x0 x1 z area` (a fallen trunk as a bridge), `span … rope` (a rope bridge), `bridge … rows=N`,
+(a giant tree; without a crown an ancient broken trunk), `outfall x z height` (a drain's mouth in the wall that pours into the water before it), `fallen x0 x1 z area` (a fallen trunk as a bridge), `span … rope` (a rope bridge), `bridge … rows=N`,
 `plug x z $xx` (a block of wall on a walked cell while the room shows picture $xx there) and `planks x0 x1 z area $xx` (a landing a story lays over water).
-`growth=sky` is open sky, for ground no lower than -3.9; `growth=crags` (`love/render/stage_crag.lua`) grows peaks out of high rock and `growth=rubble` low blocks with moss between; `gloom=1` on the stage line lights a place by its torches alone.
+`growth=sky` is open sky, for ground no lower than -3.9; `growth=crags` (`love/render/stage_crag.lua`) grows peaks out of high rock and `growth=rubble` low blocks with moss between; `gloom=1` on the stage line lights a place by its torches alone, its water dark.
 Letters belong to one file. Area names belong to the world: the same name in two sheets is the same ground and must be declared alike.
 
 ## Designing

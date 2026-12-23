@@ -94,6 +94,8 @@ palette flags    #d2ccc8 #a29aa0 #6c6678 #282632
 palette cobble   #bcc4cc #8c96a6 #566072 #222836
 # The drains under the castle: wet stone, black water.
 palette drain    #c4ccc4 #8a9a94 #4e5e64 #161e28
+# The dark tops of walls the earth lies on.
+palette vault    #767c84 #4c525e #2c303c #10141c
 palette sump     #cfe8dc #5fa49c #2c6470 #0c2430
 
 map * grass=meadow path=tilled rock=stone vine=pine water=lake lava=clay bridge=timber stairs=stone
@@ -104,7 +106,7 @@ map * glaze=glaze
 map * bloom=bloom sedge=sedge marshleaf=bogleaf strand=strand nacre=nacre
 map * lawn=lawn fire=spark ivy=ivy shrub=shrub village=village hut=board hut-face=log desert=dune aloe=sage unseen=meadow
 map 0e path=village
-map 0f sky=azure cloud=cumulus bark=bark flags=flags cobble=cobble drain=drain leaves=shrub
+map 0f sky=azure cloud=cumulus bark=bark flags=flags cobble=cobble drain=drain sump=sump vault=vault leaves=shrub
 map 0d rock=cavern path=cavern boulder=cavern
 
 sprite player hero

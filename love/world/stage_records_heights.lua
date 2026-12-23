@@ -57,6 +57,18 @@ function Heights.portal(stage, row, where)
     add(stage, portal)
 end
 
+-- Water pouring out of a dark mouth in the south face of a wall: x z and how high the mouth's sill is over the water before it.
+-- The sheet falls clear of the wall, `mouth` cells south of the wall cell's north edge.
+function Heights.outfall(stage, row, where)
+    assert(#row == 4, where .. ": outfall is x z height")
+    local x, z = tonumber(row[2]), tonumber(row[3])
+    local wall, water = ground(stage, x, z, where, "outfall"), ground(stage, x, z + 1, where, "outfall's foot")
+    assert(water.kind == "water", where .. ": an outfall pours into water")
+    local mouth = add(stage, { kind = "outfall", x = x, x1 = x, z = z, y = water.level, sill = water.level + tonumber(row[4]), y1 = wall.level, mouth = 1.42 })
+    assert(wall.level - mouth.sill >= 1.2, where .. ": the wall is too low for the outfall's mouth")
+    stage.falls[#stage.falls + 1] = { x0 = x, x1 = x, z = z, bottom = water, mouth = mouth.mouth }
+end
+
 -- Steps in the floor: x z `down` (a dark well with steps going down) or `up` (steps rising to the east wall).
 function Heights.stairwell(stage, row, where)
     assert(row[4] == "down" or row[4] == "up", where .. ": a stairwell goes up or down")

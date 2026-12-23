@@ -154,6 +154,25 @@ function StageRampart.portal(builder, portal)
     end
 end
 
+-- A drain's mouth that pours: a dark arch, a stone lip on two corbels, and the sheet of water falling clear of the wall.
+function StageRampart.outfall(builder, mouth)
+    local x, sill, z = mouth.x, mouth.sill, mouth.z + mouth.mouth
+    StageRampart.portal(builder, { x = x, z = mouth.z, width = 1, y = sill, high = 1.15, style = "dark" })
+    local light = builder:light(x + 0.5, sill + 0.2, z + 0.2)
+    for _, side in ipairs({ 0.04, 0.8 }) do
+        plate(builder, INK, DARK, light, x + side, sill - 0.42, x + side + 0.16, sill - 0.1, z - 0.06)
+        plate(builder, INK, BLACK, light, x + side, sill - 0.45, x + side + 0.16, sill - 0.42, z - 0.06)
+    end
+    plate(builder, INK, LIGHT, light, x - 0.06, sill - 0.12, x + 1.06, sill, z - 0.02)
+    plate(builder, INK, BLACK, light, x - 0.06, sill - 0.15, x + 1.06, sill - 0.12, z - 0.02)
+    for _, side in ipairs({ -0.06, 0.92 }) do
+        plate(builder, INK, LIGHT, light, x + side, sill, x + side + 0.14, sill + 0.14, z)
+        flat(builder, INK, WHITE, light, x + side, x + side + 0.14, sill + 0.14, z, mouth.z + 1.05)
+    end
+    local falls = builder.water_falls
+    falls[#falls + 1] = { x = x, z0 = z, z1 = z, top = sill + 0.06, bottom = mouth.y }
+end
+
 -- Steps let into the floor, going east as FFA draws them. Down: a stone rim round a well whose steps sink into the dark.
 -- Up: a flight that rises to the wall beside it.
 function StageRampart.stairwell(builder, well)

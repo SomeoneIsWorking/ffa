@@ -6,6 +6,6 @@ local StageRampart = require("love.render.stage_rampart")
 local StageSky = require("love.render.stage_sky")
 
 return { parapet = StageRampart.parapet, portal = StageRampart.portal, stairwell = StageRampart.stairwell, torch = StageRampart.torch,
-    banner = StageRampart.banner, plug = StageRampart.plug, planks = StageRampart.planks, gloom = StageRampart.gloom,
+    banner = StageRampart.banner, plug = StageRampart.plug, outfall = StageRampart.outfall, planks = StageRampart.planks, gloom = StageRampart.gloom,
     cloud = StageSky.cloud, giant = StageGiants.giant, fallen = StageGiants.fallen,
     GROWTHS = { sky = StageSky.sky, crags = StageCrag.GROWTHS.crags, rubble = StageCrag.GROWTHS.rubble } }

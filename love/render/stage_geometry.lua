@@ -443,8 +443,8 @@ function StageGeometry.field(stage, art)
     end
     for _, fall in ipairs(stage.falls) do
         for x = fall.x0, fall.x1 do
-            field.fall_faces[Stage.key(x, fall.z)] = true
-            field.falls[#field.falls + 1] = { x = x, z = fall.z + 1, bottom = fall.bottom.level }
+            field.fall_faces[Stage.key(x, fall.z)] = not fall.mouth
+            field.falls[#field.falls + 1] = { x = x, z = fall.z + (fall.mouth or 1), bottom = fall.bottom.level }
         end
     end
     return setmetatable(field, Builder)
