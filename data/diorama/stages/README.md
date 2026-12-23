@@ -36,6 +36,7 @@ towns `townhouse x0 x1 z area door|- [sign=$xx] [storeys=2] [depth=4] [gables=15
 with a gable over either end, unless told otherwise; the sign is FFA's picture of the trade) and `barrel x z [full]`,
 `hedge x z…` (clipped low, joined to its neighbours), `drawn KIND $xx` (the picture this town's map draws a plant with), `decided x row reason` where the
 walk leaves FFA on purpose.
+on walls and sands (`love/render/stage_works.lua`): `battlement x0 z0 x1 z1 n|s|w|e` (a merlon to a cell along that edge of a wall), `dune x z width length height…` (unwalked).
 A town's pictures: `$00`-`$7f` are the overworld's, and `$80` + n is picture n of its own map.
 A room's walls: `walls plaster|log HEIGHT`, thick, their tops dark, low toward the camera; the room lies in the dark; the plan's rock cells are where they stand.
 A room's furniture: `thing KIND x z wide long [on=H]`, `on` where FFA lets the player stand on it, H high. FFA's: `brazier|bed|bedfoot|table|stool|bench|jar|crate|rug|carpet|shutter`.

@@ -26,6 +26,7 @@ local StageSnow = require("love.render.stage_snow")
 local StageTown = require("love.render.stage_town")
 local StageRoom = require("love.render.stage_room")
 local StageVillage = require("love.render.stage_village")
+local StageWorks = require("love.render.stage_works")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 
 local StageGeometry = {}
@@ -499,6 +500,7 @@ function StageGeometry.chunks(field)
     stand(stage.village, StageVillage, nil, "x")
     for _, thing in ipairs(stage.town) do stand({ thing }, StageTown, nil, thing.x and "x" or "x0") end
     stand(stage.stones, StageModels, "stone", "x")
+    stand(stage.works, StageWorks, nil, "x")
     stand(stage.highland, StageHighland, nil, "x")
     stand(stage.sands, StageSands, nil, "x")
     stand(stage.vapours, StageChasm, "vapour", "x")

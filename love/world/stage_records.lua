@@ -487,6 +487,8 @@ end
 for kind in pairs(StageRecords.PLANTS) do Parser[kind] = plants(kind) end
 for _, kind in ipairs(StageRecords.INVENTED_PLANTS) do Parser[kind] = plants(kind) end
 
+require("love.world.stage_records_works")(Parser, key, picture)
+
 StageRecords.read = Parser
 
 return StageRecords
