@@ -28,7 +28,7 @@ local function basis(lean)
     return { along, 0, across }, { sin * across, cos, -sin * along }, { cos * across, -sin, -cos * along }
 end
 
--- `view` widens the frame past the player's, for a picture of a whole place: { width, height } in units.
+-- `toward` is the way to the camera. `view` widens the frame past the player's, for a picture of a whole place: { width, height } in units.
 function Projection.new(camera, width, height, depth_extent, view, lean)
     assert(width > 0 and height > 0 and depth_extent > 0)
     local scale = math.min(width / (view and view.width or Projection.VIEW_WIDTH),
@@ -47,7 +47,8 @@ function Projection.new(camera, width, height, depth_extent, view, lean)
         row(forward, depth, 0),
         { 0, 0, 0, 1 },
     }
-    return setmetatable({ width = width, height = height, scale = scale, matrix = matrix }, Projection)
+    return setmetatable({ width = width, height = height, scale = scale, matrix = matrix,
+        toward = { -forward[1], -forward[2], -forward[3] } }, Projection)
 end
 
 function Projection:screen(position)

@@ -57,18 +57,18 @@ plan 63  2d33321pp##pp0b22d11pppp~~~~~~..............................
 plan 64  pp1b21ppp##pp0110ppppppp~~~~~~..............................
 plan 65  ppp1b1ppp##pp010pppppppp~~iiii..............................
 plan 66  ppp010ppp##pppppppp#pppp~~iiii..............................
-plan 67  1bppppppp##ppppppp##pppp~~ii~~..............................
+plan 67  0bppppppp##ppppppp##pppp~~ii~~..............................
 plan 68  21pppppp############pppp~~ii~~..............................
 plan 69  221pppp#############pppp~~~~~~~~~~~~~i~~~~~~~~~~~~~~~~pppppp
 plan 70  ############mmmmmm##pppp~~~~~~~~~~~~~i~~~~~~~~~~~~~~~~pppppp
 plan 71  00#######000pppppp0bpppp~~~~~~~~~~~~~p~~~~~~~~~~~~~~22vvvvvv
-plan 72  b100ssss0bb0pppppp0bpppp~~~~~~~~~~~~~ppppppp~~~iiiii322dd223
+plan 72  b100ssss0bb0pppppp0bpppp~~~~~~~~~~~~~ppppppp~~~iiiii322dd221
 plan 73  00sssssssb1pppppppp1pppp~~~~~~~~~~~~~piii~~~~~~~~~~i2222d222
 plan 74  sss~~~~ss2bppppppppdpppp~~~~~~~~~~~~ppi~~~~~~~~~~~~ii2uuuuuu
 plan 75  1ss~~~~ssddppppppppbpppppppppppppp~~pii~~~~~~~~~~~~iiuuuuuuu
 plan 76  2ssssssss33bpppppp1dpppppppppppppp~~pi~~~~~~~~i~~iiiiiiiuuuu
 plan 77  3sssssss1d42bppp0023pppppppppppppp~~pi~~~~~~~~i~~~~~~~~~~ppp
-plan 78  31b0s1b1244d1ppp1122pppppppppppppp~~pii~~~~~~ii~~~~~~~~~~ppp
+plan 78  30v0s1v0244d1ppp1122pppppppppppppp~~pii~~~~~~ii~~~~~~~~~~ppp
 plan 79  d2b1s1d234321ppp01b1pppppppppppppp~~pii~~~~~~ii~~~~~~~~~~ppp
 plan 80  1110sb1d23210ppppppppppppppppppppp~~ppiii~~~iii~~~~~~~~~~ppp
 plan 81  sssss01b2210pppppppppppppppppppppp~~~pppppiiii~~~~~~~~~~~ppp
@@ -76,7 +76,7 @@ plan 82  ssssssss0b1pppppppppppppp~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ppp
 plan 83  sssssssssb0ppp~~~~~~~~~~~~ppp0bppp~~~~~~~~~~~~~~pppp~~pppppp
 plan 84  sssssssss1bppp~pppppppppppppp1dppppppppppppppppppppp~~pppppp
 plan 85  0ssssssssbbppp~ppppppppppppp1d32ppppppppppppppppppppp~~~~~~~
-plan 86  11b0sssss2dppp~ppp1d2b11b2b12342ppppppppppppppppppppp~01b1b1
+plan 86  10v0sssss2dppp~ppp1v0v00v0v02342ppppppppppppppppppppp~01b1b1
 
 # The rounded banks of the lakes and the river.
 wedge 58 67 nw i

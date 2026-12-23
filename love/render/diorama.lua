@@ -193,6 +193,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         local pose = PlayerRender.pose(player.poses, player)
         if pose and not PlayerRender.hidden(player) then
             sprite_gpu:draw(player, pose, player_anchor, projection, player_colors)
+            if stage then sprite_gpu:draw_behind(player, player_anchor, projection) end
         elseif not pose then
             local px, py = projection:screen(player_anchor)
             PlayerRender.draw_fallback(player, px, py, projection.scale)

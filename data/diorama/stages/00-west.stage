@@ -69,7 +69,7 @@ area 1 knoll        1     $41  -  rock
 
 #        x 30        40        50
 #          |         |         |
-plan 27  .........BBBBUDDDDBBBBBBOOOOOD
+plan 27  .........BBBDUDDDDBBBBBBOOOOOD
 plan 28  .........BBBBUUUUBBBBBUUBBHBBU
 plan 29  .........BBBBUUUUUUUUUUUUUUUUU
 plan 30  .........BBUUUUUUUUUUUUUUUUUUH
@@ -87,7 +87,7 @@ plan 41  TTTTTcccBigps~~~~~~~~~YYYYYYfe
 plan 42  TTTTCCCCBigppss~~~~~~~YYYYYYfe
 plan 43  TTTTCCCCBigspss~~~~~~~~~~~~~~~
 plan 44  TTTTCCCCCig3pss~~~~~~~~~~~~~~~
-plan 45  LLLLCCCCCg33pss~~~~~~~~~~~~~~~
+plan 45  LLLLCCCCCg31pss~~~~~~~~~~~~~~~
 plan 46  LLLLLLLLLg3spss~~~~~~~~~~~~~~~
 plan 47  LLLLLLLLLg3spss~~~~wwwwwwwwwww
 plan 48  33LLLLLLLssspss~~~~wwwwwwwwwww
@@ -95,7 +95,7 @@ plan 49  33sssssssssspss~~~~wwwppppppww
 plan 50  3ssssssssssppss~~~~wwppppppppw
 plan 51  3sspppppppppsss~~~~wwppppppppp
 plan 52  3ssppppssssssss~~~~~~~~~pppppp
-plan 53  ffppsssssssssss~~pppppp~pppppp
+plan 53  fyppsssssssssss~~pppppp~pppppp
 plan 54  ffpss~~~~~~~~~~~~pppppp~pppppp
 plan 55  ffpss~~~~~~~~~~~~pppppp~pppppp
 plan 56  ffpps~~~~~~~~~~~~pppppp~~~~~~~
@@ -103,8 +103,8 @@ plan 57  2sspsppppppppppppppppppppppppp
 plan 58  2sspsssppppppppppppppppppppppp
 plan 59  2sspppppp22ppppppppppppppppppp
 plan 60  2ssss22pp22ppppppppppppppppppp
-plan 61  3bbb332pp##ppppp2ff1pppp~~~~~~
-plan 62  33bb332pp##pp1122ff1pppp~~~~~~
+plan 61  3yyy312pp##ppppp2yy1pppp~~~~~~
+plan 62  31bb132pp##pp1122ff1pppp~~~~~~
 
 # Angled edges: the named corner of the cell belongs to the other area.
 # The alp's rim, the tarn's banks and the rock beside the fall.

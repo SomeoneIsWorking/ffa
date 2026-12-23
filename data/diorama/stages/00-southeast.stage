@@ -65,7 +65,7 @@ plan 68  pppppppppppppppppppppppppppppppp~mmmmmmm
 plan 69  pppppppppppppppppppppppppppppppp~mmmmmm1
 plan 70  pppppppppppppppppppppppppppppppp~0000m11
 plan 71  vvvvvvvvvvvvbbbbbbbppppppppppppp~1111m11
-plan 72  32dddd3fff33bbbbbbbppppppppppppp~mmmmmm1
+plan 72  12dddd1aaa11bbbbbbbppppppppppppp~mmmmmm1
 plan 73  222dd2333333bbbbbbbppppp~~~~~~~~~mmmmmmm
 plan 74  uuuuuu3ppppggggpgggppppp~mmmmmmmmmmmmmmm
 plan 75  uuuuuuuppppggggpgggppppp~mmmmmmmmmmmmmmm
@@ -79,15 +79,15 @@ plan 82  p~ppppppppppp~ppbbbpdhhh~mhhhffmmmmmmmm2
 plan 83  p~ppppppppppp~pppppphhhh~mhhhffmmmmmmmmm
 plan 84  p~ppppppppppp~pppppppppp~mmmm33mmmmmmmmm
 plan 85  ~~11ppppppppp~~~~~~~~~~~~mmmm220mmmmmmm2
-plan 86  111111pppppppppppppppppp~mmmm2dd22mmmm22
-plan 87  333333pppppppppppppppppp~mmmm22222mmmm23
+plan 86  111101pppppppppppppppppp~mmmm2dd02mmmm22
+plan 87  333311pppppppppppppppppp~mmmm22222mmmm23
 plan 88  3ffff3pppppppppppppppppp~mmmm22mmmmmmmm3
 plan 89  333333pppppppppppppppppp~mmmmmmmmmmmmmm3
 plan 90  33eeeepppppppppppppppppp~mmmmmmmmmmmmmm3
 plan 91  2eeepppppppppppppppppppp~~~~~~~~~~~~~~~2
 plan 92  aeeppppppppppppppppppppppppppppppppppp~2
 plan 93  a1ppppppp11ppppppppppppppppppppppppppp~~
-plan 94  11cccc0001aa1ppppppppppppppppppppppppp~i
+plan 94  11cccc0001ac1ppppppppppppppppppppppppp~i
 
 # The river's bends and the banks.
 wedge 122 63 sw p
