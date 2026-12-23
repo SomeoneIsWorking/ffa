@@ -15,6 +15,10 @@ local ROOM_WIDTH, ROOM_HEIGHT = 10, 8
 local CLIMB_GAP = 3 / 16
 -- How far a bridge arches over the line between its banks.
 local BRIDGE_ARCH = 0.3
+-- How far before and behind the edge of a trail's step the walker rises over it.
+local STEP_REACH = 0.3
+-- What is higher over a trail than this is rock.
+local TRAIL_STEP = 1.5
 local CORNERS, key = StageRecords.CORNERS, StageRecords.key
 Stage.CORNERS, Stage.key = CORNERS, key
 -- The records that lay the ground out; the rest stand on it, whichever sheet drew it.
@@ -50,7 +54,7 @@ end
 -- The place that `sources` ({ path, text }) draw together.
 function Stage.compose(sources)
     local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {},
-        plants = {}, stones = {}, bridges = {}, highland = {}, footbridges = {}, caves = {}, vapours = {}, castles = {}, village = {}, things = {},
+        plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, footbridges = {}, caves = {}, vapours = {}, castles = {}, village = {}, things = {},
         raised = {}, blocked = {}, decided = {},
         x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
     local by_name = {}
@@ -152,6 +156,11 @@ function Stage:_walk()
     for _, bridge in ipairs(self.bridges) do
         self.walk[key(bridge.x, bridge.row)] = { area = bridge.south, level = bridge.south.level, bridge = bridge }
     end
+    for _, trail in ipairs(self.trails) do
+        local at = key(trail.x, trail.row)
+        assert(not self.walk[at], string.format("%s: a trail crosses walked ground at %d,%d", self.name, trail.x, trail.row))
+        self.walk[at] = { area = trail.north, level = trail.north.level, trail = trail }
+    end
     for _, bridge in ipairs(self.footbridges) do
         for x = bridge.x0, bridge.x1 do
             self.walk[key(x, bridge.z - bridge.area.row)] = { area = bridge.area, level = bridge.area.level, z = bridge.z }
@@ -163,6 +172,18 @@ end
 function Stage.bridge_height(bridge, along)
     local north, south = bridge.north.level, bridge.south.level
     return north + (south - north) * along + BRIDGE_ARCH * math.sin(math.pi * along)
+end
+
+-- The ground's height on a trail, its steps rounded off so that the walker does not jump. A step to the ground at
+-- either end is climbed on the trail's side of it, and rock beside the trail is no step.
+function Stage:trail_height(trail, z)
+    local cell = math.min(math.floor(z), trail.z1 - 1)
+    local level, down = self:area_at(trail.x, cell).level, z - cell
+    local other = down < 0.5 and cell - 1 or cell + 1
+    local beside, away = self:area_at(trail.x, other), math.min(down, 1 - down)
+    if not beside or math.abs(beside.level - level) > TRAIL_STEP then return level end
+    if beside.kind == "walk" then return level + (beside.level - level) * math.max(0, 1 - 2 * away) end
+    return level + (beside.level - level) * math.max(0, STEP_REACH - away) / (2 * STEP_REACH)
 end
 
 function Stage:has_room(room_x, room_z)
@@ -206,6 +227,11 @@ function Stage:lift(position)
     if bridge then
         local along = position.z - bridge.row
         return { x = position.x, y = Stage.bridge_height(bridge, along), z = bridge.z0 + (bridge.z1 - bridge.z0) * along }
+    end
+    local trail = walked.trail
+    if trail then
+        local z = trail.z0 + (trail.z1 - trail.z0) * (position.z - trail.row)
+        return { x = position.x, y = self:trail_height(trail, z), z = z }
     end
     local climb = walked.climb
     if climb then

@@ -293,6 +293,7 @@ LUA_FILES = (
     "love/render/stage_snow.lua",
     "love/render/stage_village.lua",
     "love/render/stage_cave.lua",
+    "love/render/stage_coast.lua",
     "love/render/stage_footbridge.lua",
     "love/render/stage_frost.lua",
     "love/render/stage_water.lua",

@@ -104,6 +104,11 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      (record `span`), two huts on their ledges, the cave, the lake and the chasm's head. The vine to the hut by the river is
      three tiles longer than its drop: where FFA moves it sideways it is a balcony. The top meadow's south-east corner is given
      up for the hut below it. Thistles, flowers, ivy and the bridge are `love/render/stage_highland.lua`.
+   - North-west done 2026-12-23, `00-northwest.stage`, rooms (0..5, 0..1) and (0..2, 2..7): the shore tableland (4) with its hut and the
+     cove below it, the northern alp (17, west's own), the croft (4), the open western grass (-1) with its beach and crags, and the
+     cape. FFA joins the alp to the top meadow by a pass although they lie 7 levels and 12 picture rows apart: record `trail`
+     lays each of the pass's nine rows over two or three cells, so the walker covers the ground there about twice as fast. The small wood west of the
+     top meadow is given up, as it would hide the croft. $3b is a rock a heavy weapon breaks (`love/render/stage_coast.lua`).
 
 ### Heights across the world (2026-12-23)
 

@@ -6,6 +6,7 @@ local Stage = require("love.world.stage")
 local StageChasm = require("love.render.stage_chasm")
 local StageCastle = require("love.render.stage_castle")
 local StageCave = require("love.render.stage_cave")
+local StageCoast = require("love.render.stage_coast")
 local StageFootbridge = require("love.render.stage_footbridge")
 local StageFrost = require("love.render.stage_frost")
 local StageFurniture = require("love.render.stage_furniture")
@@ -354,7 +355,7 @@ function Builder:each_walked(visit)
 end
 
 -- The files that model plants, each kind in one of them.
-local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageVillage }
+local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageVillage, StageCoast }
 
 function Builder:plant(plant, vertices)
     for _, models in ipairs(PLANT_MODELS) do

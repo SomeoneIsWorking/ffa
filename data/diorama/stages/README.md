@@ -19,13 +19,15 @@ sheets of one continuous world (`love/world/stage.lua` joins them); an `indoors=
 
 `stage NAME map=XX rooms=x0,y0:x1,y1[+more] origin=x,z [colours=SHEET] [indoors=1]`,
 `colour CLASS $xx…`, `area LETTER NAME level $top row|- walk|water|rock [face=$xx]`, `plan z LETTERS` (`.` is not this sheet's),
-`wedge x z corner LETTER`, `climb vine|stairs x z top bottom [depth=N]`, `bridge x z0 z1 north south row`, `fall x0 x1 z top bottom`,
+`wedge x z corner LETTER…` (any number to a line), `climb vine|stairs x z top bottom [depth=N]`, `bridge x z0 z1 north south row`,
+`trail x0 x1 row z0 z1 NORTH SOUTH` (one picture row of a mountain path stretched over the cells z0..z1, for two grounds whose rows lie apart;
+the plan draws its steps as unwalked ground), `fall x0 x1 z top bottom`,
 `shade x0 x1 z`, `hut x0 x1 z area door`, `castle x0 x1 z area door [gate=open|shut] [towers=2] [wall=5] [depth=3]`
 (z is its front wall's cell; the towers, `towers` cells wide, stand one cell before it; `124-125` is a door two wide; an open gate is walked into),
 `footbridge x0 x1 z area [jetty]` (a log bridge from west to east, `29` in the picture), `cave x z [width=N]` (a mouth in that cell's south face;
 over water the river runs in; needs a `decided` for its picture cell),
 `span x0 x1 z area` (a plank bridge on struts, high over water), `ivy x z top bottom` (vine in rock nobody climbs, between two heights),
-`flowers x z…` (walked through), plants `tree|fellable|bush|aloe|thistle|palm|thorn|drift|mound|snowpine|post|palisade|entrance x z…` in world cells (`StageRecords.PLANTS`), `stone x z size…`,
+`flowers x z…` (walked through), plants `tree|fellable|bush|boulder|aloe|thistle|palm|thorn|drift|mound|snowpine|post|palisade|entrance x z…` in world cells (`StageRecords.PLANTS`), `stone x z size…`,
 `vapour x z size over…` on a chasm's floor (ground below -4 lies in the dark), villages `house|well|sapling`, `decided x row reason` where the
 walk leaves FFA on purpose.
 Letters belong to one file. Area names belong to the world: the same name in two sheets is the same ground and must be declared alike.
