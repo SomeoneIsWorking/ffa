@@ -10,12 +10,14 @@ local painted, polygon, scaled, chance = StageModels.painted, StageModels.polygo
 local WATER = 0x17
 -- One FFA picture's height on a cliff, as the hut's door is; a lower cliff keeps this much rock over the arch.
 local TALL, LINTEL = 1.8, 0.3
+-- A mouth under a skull (love/render/stage_skull.lua) leaves room for its eyes.
+local JAW = 1.5
 -- How far the floor is seen to run back, and in how many bands it darkens.
 local DEEP, BANDS = 0.94, 5
 
 local function shape(cave)
     local half = cave.width / 2
-    return cave.x + half, half - 0.06, math.min(TALL + (cave.width - 1) * 0.5, cave.top - cave.bottom - LINTEL)
+    return cave.x + half, half - 0.06, math.min((cave.skull and JAW or TALL) + (cave.width - 1) * 0.5, cave.top - cave.bottom - LINTEL)
 end
 
 -- The height of the opening over its floor at a world x, nil beside it.
@@ -34,15 +36,17 @@ function StageCave.open(cave, x, y)
 end
 
 -- A rough stone set in the rock's face: a flat, worn front and a bevel to the face behind it.
-local function block(builder, light, x, y, z, wide, high, out, salt)
+function StageCave.block(builder, light, x, y, z, wide, high, out, salt)
     local sides, front, back = 7, {}, {}
     local turn = chance(x, y, salt) * math.pi
+    -- A great stone shows one whole picture, not its neighbours in the atlas.
+    local shown = math.min(1, 0.4 / math.max(wide, high))
     for step = 0, sides - 1 do
         local angle = turn + step * 2 * math.pi / sides
         local reach = 0.82 + 0.3 * chance(x + step, y, salt + 1)
         local across, up = math.cos(angle) * wide * reach, math.sin(angle) * high * reach
-        back[step + 1] = { x + across, y + up, z - 0.05, 0.5 + across, 0.5 - up * 0.6 }
-        front[step + 1] = { x + across * 0.72, y + up * 0.72 + 0.02, z + out, 0.5 + across * 0.8, 0.45 - up * 0.5 }
+        back[step + 1] = { x + across, y + up, z - 0.05, 0.5 + across * shown, 0.5 - up * shown * 0.6 }
+        front[step + 1] = { x + across * 0.72, y + up * 0.72 + 0.02, z + out, 0.5 + across * shown * 0.8, 0.45 - up * shown * 0.5 }
     end
     for step = 1, sides do
         local after = step % sides + 1
@@ -83,13 +87,13 @@ function StageCave.cave(builder, cave)
         local height = arch(cave, middle + off * half * 0.98)
         local size = 0.13 + 0.09 * chance(cave.x + stone, cave.z, 62)
         local x, y = middle + off * (half + 0.08), cave.bottom + height + size * 0.95
-        block(builder, builder:light(x, y, face + 0.25), x, y, face + 0.08, size * 1.25, size * 1.3, 0.1 + 0.1 * chance(cave.x, cave.z + stone, 66), 63)
+        StageCave.block(builder, builder:light(x, y, face + 0.25), x, y, face + 0.08, size * 1.25, size * 1.3, 0.1 + 0.1 * chance(cave.x, cave.z + stone, 66), 63)
     end
     for side = -1, 1, 2 do
         local x = middle + side * (half + 0.13)
         local light = builder:light(x, cave.bottom + 0.4, face + 0.35)
-        block(builder, light, x + side * 0.02, cave.bottom + tall * 0.38, face + 0.08, 0.15, 0.3, 0.12, 64)
-        block(builder, light, x + side * 0.05, cave.bottom + 0.14, face + 0.16, 0.2, 0.3, 0.2, 65 + side)
+        StageCave.block(builder, light, x + side * 0.02, cave.bottom + tall * 0.38, face + 0.08, 0.15, 0.3, 0.12, 64)
+        StageCave.block(builder, light, x + side * 0.05, cave.bottom + 0.14, face + 0.16, 0.2, 0.3, 0.2, 65 + side)
     end
 end
 
