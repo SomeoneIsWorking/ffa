@@ -2,12 +2,24 @@
 -- overworld, map $00. A town's map numbers the same grass, trees and water differently and has pictures the
 -- overworld lacks, so an outdoor place off map $00 is given the overworld's pictures and, after them, its own:
 -- its picture $xx is OWN + $xx, in its stage file as in the renderer.
+local Paint = require("love.render.kit_paint")
+
 local StageArt = {}
 
 StageArt.OWN = 0x80
 
+-- An indoor place's: the map's pictures and, after them, a swatch of plain colour for each role of the room kit.
+local function kit(art)
+    assert(art.metatile_count <= Paint.FIRST, "the map has too many pictures for the kit's swatches")
+    local metatiles = {}
+    for index = 1, Paint.FIRST do metatiles[index] = art.metatiles[index] or art.metatiles[1] end
+    for index in ipairs(Paint.ROLES) do metatiles[Paint.FIRST + index] = Paint.swatch() end
+    return { map = art.map, own = 0, metatiles = metatiles, metatile_count = #metatiles, rooms = art.rooms, attributes = art.attributes }
+end
+
 function StageArt.of(stage, art, outdoor)
-    if stage.indoors or not outdoor or outdoor.map == art.map then return art end
+    if stage.indoors then return kit(art) end
+    if not outdoor or outdoor.map == art.map then return art end
     assert(outdoor.metatile_count <= StageArt.OWN and art.metatile_count <= StageArt.OWN, "the map has too many pictures to lend or borrow")
     local metatiles = {}
     for index = 1, StageArt.OWN do metatiles[index] = outdoor.metatiles[index] or outdoor.metatiles[1] end

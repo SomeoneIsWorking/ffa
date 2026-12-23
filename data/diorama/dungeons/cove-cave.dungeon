@@ -1,0 +1,9 @@
+# The cove's cave ($0F (4,7), (6,7)).
+dungeon cove-cave
+look wall=rock floor=earth hour=dusk
+colour wall=slate earth=strand floor=strand glass=lake leaf=bogleaf
+
+room 0a 3,0
+room 0a 4,0
+room 0a 3,1
+room 0a 4,1

@@ -1,0 +1,6 @@
+# Behind Bogard's oak door ($06 (3,2)): the way to his cellar.
+dungeon bogards-back-room
+look wall=panel floor=boards hour=dusk
+colour wood=log cloth=shrub floor=timber trim=stone wall=stone
+
+room 06 3,1

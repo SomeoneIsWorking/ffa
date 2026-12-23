@@ -1,0 +1,20 @@
+# The cave under the mountain village ($0E (5,4)).
+dungeon marsh-cave
+look wall=rock floor=earth hour=dark
+colour wall=cavern earth=stone floor=stone leaf=sedge
+
+room 0a 0,0
+room 0a 1,0
+room 0a 2,0
+room 0a 0,1
+room 0a 0,2
+room 0a 1,2
+room 0a 2,2
+room 0a 3,2
+room 0a 4,2
+room 0a 2,3
+room 0a 3,3
+room 0a 4,3
+room 0a 2,4
+room 0a 3,4
+room 0a 4,4

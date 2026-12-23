@@ -26,9 +26,13 @@ local StageSnow = require("love.render.stage_snow")
 local StageTown = require("love.render.stage_town")
 local StageRoom = require("love.render.stage_room")
 local StageVillage = require("love.render.stage_village")
+local KitThings = require("love.render.kit_things")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 
 local StageGeometry = {}
+
+-- A house's furniture: the kit's counters, crates and braziers, and the rest its own.
+local FURNITURE = setmetatable(KitThings.HOUSE, { __index = StageFurniture })
 
 local PICTURES = StageModels.PICTURES
 StageGeometry.PICTURES = PICTURES
@@ -491,7 +495,7 @@ function StageGeometry.chunks(field)
     stand(stage.huts, StageModels, "hut", "x0")
     stand(stage.castles, StageCastle, "castle", "x0")
     stand(stage.climbs, StageModels, nil, "x")
-    stand(stage.things, StageFurniture, nil, "x")
+    stand(stage.things, FURNITURE, nil, "x")
     stand(stage.walls, StageRoom, "walls", "x")
     stand(stage.bridges, { bridge = StageModels.bridge, gangway = StageGangway.gangway }, nil, "x")
     stand(stage.moats, StageMoat, nil, "x")

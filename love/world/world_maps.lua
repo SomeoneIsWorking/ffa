@@ -4,6 +4,7 @@
 -- decoded per map by love/app/presentation_assets.lua. The registry also holds the voxel tree that stands
 -- where AoM has trees (love/render/surface_models.lua).
 local Props = require("love.world.props")
+local Dungeon = require("love.world.dungeon")
 local PropCollision = require("love.world.prop_collision")
 local Stage = require("love.world.stage")
 local Terrain = require("love.world.terrain")
@@ -13,6 +14,7 @@ WorldMaps.__index = WorldMaps
 
 WorldMaps.TERRAIN_PATH = "data/diorama/terrain"
 WorldMaps.STAGE_PATH = "data/diorama/stages"
+WorldMaps.DUNGEON_PATH = "data/diorama/dungeons"
 WorldMaps.PROPS_PATH = "data/diorama/props"
 WorldMaps.VOXEL_PATH = "data/diorama/voxels"
 WorldMaps.START_PATH = "data/diorama/native-start.txt"
@@ -52,14 +54,24 @@ function WorldMaps.from_filesystem(fs)
     local tree_path = WorldMaps.VOXEL_PATH .. "/" .. WorldMaps.TREE .. ".vox"
     local registry = setmetatable({ maps = {}, order = {}, tree = assert(Props.parse_vox(fs:read(tree_path), tree_path)) },
         WorldMaps)
-    for _, map in ipairs(Terrain.authored_maps(fs, WorldMaps.TERRAIN_PATH, WorldMaps.STAGE_PATH)) do
+    local dungeons = Dungeon.all(fs, WorldMaps.DUNGEON_PATH)
+    local maps, known = Terrain.authored_maps(fs, WorldMaps.TERRAIN_PATH, WorldMaps.STAGE_PATH), {}
+    for _, map in ipairs(maps) do known[map] = true end
+    for _, dungeon in ipairs(dungeons) do
+        for _, room in ipairs(dungeon.rooms) do
+            if not known[room.map] then maps[#maps + 1], known[room.map] = room.map, true end
+        end
+    end
+    table.sort(maps)
+    for _, map in ipairs(maps) do
+        local stages = Stage.from_filesystem(fs, WorldMaps.STAGE_PATH, map)
+        for _, stage in ipairs(Dungeon.stages(dungeons, map, stages)) do stages[#stages + 1] = stage end
         local props = { entries = {} }
         local props_path = WorldMaps.props_path(map)
         if fs:exists(props_path) then
             props = assert(Props.from_filesystem(fs, props_path, WorldMaps.VOXEL_PATH))
         end
-        registry.maps[map] = { map = map, world = Terrain.from_filesystem(fs, WorldMaps.TERRAIN_PATH, map,
-                Stage.from_filesystem(fs, WorldMaps.STAGE_PATH, map)),
+        registry.maps[map] = { map = map, world = Terrain.from_filesystem(fs, WorldMaps.TERRAIN_PATH, map, stages),
             props = props, prop_collision = PropCollision.new(props) }
         registry.order[#registry.order + 1] = map
     end

@@ -1,0 +1,6 @@
+# A hollow no mouth or stair leads to.
+dungeon lost-hollow
+look wall=rock floor=earth hour=dark
+colour wall=stone earth=stone floor=stone
+
+room 0b 1,0

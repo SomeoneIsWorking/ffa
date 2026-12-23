@@ -50,3 +50,15 @@ workers at once and will look at it when it is done, so nothing waits for approv
 - `cd` is blocked; use absolute paths, `git -C` and `env -C`. Stage by explicit path. A `feat` or `fix` commit carries a line in a plan, an issue or
   the stages README. No ROM-derived picture in git. No attribution lines in commits. Kill only what you started, by its id.
 - Files stay under 700 lines.
+
+## The dungeons (maps $02-$06, $08-$0D)
+
+FFA composes these 521 rooms of one shell, four ways out and about fifty kinds of object, so they are built by a kit instead of one stage file each:
+
+- `data/diorama/dungeons/NAME.dungeon` is one dungeon, the rooms that doors and stairs join whichever maps they lie on. It gives the walls, the floor,
+  the hour, the palette of each colour role, and room by room what is invented beyond FFA's picture. `data/diorama/dungeons/README.md` has the format.
+- `love/render/kit*.lua` builds a room from FFA's **live** tiles, each kind of thing modelled by hand once. A door that opens, a rock that is dug away or
+  stairs that a story uncovers are therefore seen at once, and FFA's own tiles alone say where one walks. This is no conversion of FFA's pictures: a tile names a thing, it does not shape one.
+- `love/app/dungeon_selftest.lua` holds every room to that; `tools/capture_scene.py dungeon-NAME[-PAGE] --colour colour` draws a dungeon's rooms side by side.
+
+Progress: the kit and all 68 dungeons' looks are done; dressing the rooms by hand is under way.

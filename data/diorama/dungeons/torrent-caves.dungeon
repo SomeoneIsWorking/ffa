@@ -1,0 +1,10 @@
+# The torrent's caves, upper ($01 (7,1), $0E (1,2)).
+dungeon torrent-caves
+look wall=rock floor=earth hour=dusk
+colour wall=slate earth=stone floor=stone leaf=ivy glass=lake
+
+room 0d 4,0
+room 0d 5,0
+room 0d 3,1
+room 0d 4,1
+room 0d 5,1

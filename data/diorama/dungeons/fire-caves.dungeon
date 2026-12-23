@@ -1,0 +1,9 @@
+# The caves of fire: Iflyte's lava.
+dungeon fire-caves
+look wall=rock floor=earth hour=dark
+colour wall=clay earth=tilled floor=tilled glow=spark
+
+room 0c 0,5
+room 0c 1,5
+room 0c 1,6
+room 0c 1,7

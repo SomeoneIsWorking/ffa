@@ -1,0 +1,12 @@
+# The cave of the western cape ($00 (0,14)).
+dungeon garudas-lair
+look wall=rock floor=earth hour=dusk
+colour wall=cavern earth=stone floor=stone leaf=sedge
+
+room 0b 5,6
+room 0b 6,6
+room 0b 7,6
+room 0b 4,7
+room 0b 5,7
+room 0b 6,7
+room 0b 7,7

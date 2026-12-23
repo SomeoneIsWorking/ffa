@@ -1,0 +1,12 @@
+# The first halls of the Shrine of Mana, behind $01 (1,2) and (1,6).
+dungeon mana-gate
+look wall=marble floor=chequer hour=day
+colour wall=ivory trim=ivory earth=ivory cloth=slate gold=spark glow=slate
+
+room 02 0,7
+room 02 1,7
+room 06 0,0
+room 06 0,1
+room 06 1,1
+room 06 2,1
+room 06 1,2

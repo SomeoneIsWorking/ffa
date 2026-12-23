@@ -1,0 +1,22 @@
+# The ruins under the desert ($00 (7,0), $0E (5,7)): the Mantis Ant, and the stone that wakes the Rusty Sword.
+dungeon desert-ruins
+look wall=brick floor=cobble hour=dusk
+colour wall=dune trim=strand floor=dune earth=dune cloth=glaze
+
+room 04 6,0
+room 04 7,0
+room 04 6,1
+room 04 7,1
+room 04 7,2
+room 04 5,3
+room 04 7,3
+room 04 3,4
+room 04 4,4
+room 04 5,4
+room 04 6,4
+room 04 7,4
+room 04 5,5
+room 04 4,6
+room 04 5,6
+room 04 6,6
+room 04 5,7

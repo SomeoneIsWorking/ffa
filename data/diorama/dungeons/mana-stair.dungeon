@@ -1,0 +1,8 @@
+# The Shrine of Mana, the last stair ($01 (6,0)).
+dungeon mana-stair
+look wall=marble floor=chequer hour=day
+colour wall=ivory trim=ivory earth=nacre cloth=bloom gold=spark glow=bloom
+
+room 05 7,4
+room 05 7,5
+room 05 7,6

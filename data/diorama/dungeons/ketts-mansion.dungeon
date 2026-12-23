@@ -1,0 +1,17 @@
+# Kett's mansion ($00 (10,9)): a grand old house whose master is a vampire.
+dungeon ketts-mansion
+look wall=panel floor=boards hour=dark
+colour wood=walnut cloth=clay floor=timber trim=stone wall=masonry
+
+room 02 4,0
+room 02 5,0
+room 02 4,1
+room 02 5,1
+room 03 3,0
+room 03 4,0
+room 03 5,0
+room 03 6,0
+room 03 3,1
+room 03 4,1
+room 03 5,1
+room 03 6,1

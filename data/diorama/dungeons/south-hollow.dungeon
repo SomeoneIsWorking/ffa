@@ -1,0 +1,6 @@
+# A hollow in the southern hills ($00 (9,11)).
+dungeon south-hollow
+look wall=rock floor=earth hour=dusk
+colour wall=stone earth=tilled floor=tilled leaf=shrub
+
+room 0a 5,5

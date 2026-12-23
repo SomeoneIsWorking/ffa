@@ -1,0 +1,18 @@
+# The caves over the ravine ($01 (7,0), (7,1)).
+dungeon red-dragons-caves
+look wall=rock floor=earth hour=dark
+colour wall=clay earth=stone floor=stone leaf=sedge glow=spark
+
+room 0d 6,0
+room 0d 7,0
+room 0d 6,1
+room 0d 7,1
+room 0d 4,2
+room 0d 5,2
+room 0d 6,2
+room 0d 7,2
+room 0d 4,3
+room 0d 5,3
+room 0d 6,3
+room 0d 7,3
+room 0d 6,4

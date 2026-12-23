@@ -79,6 +79,10 @@ palette folk     #fcf4f4 #bcb2e2 #6a5aa4 #18182a
 palette spark    #fffae2 #f8d452 #c46a1a #321a0a
 # Status bar and windows: ink on parchment.
 palette parchment #fbf8ee #c8c4b2 #5a5a62 #121420
+# Iron and steel: blue-grey with a cold light.
+palette steel    #e6ecf2 #98a6b4 #525e6e #1a1e28
+# Bone, marble and glazed clay.
+palette ivory    #fffaee #ddd0b8 #9c8c78 #3a302c
 # The diorama's wooden base and the table under it.
 palette walnut   #d8c8b0 #a08468 #5e4634 #241812
 

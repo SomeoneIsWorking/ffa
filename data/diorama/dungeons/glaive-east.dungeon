@@ -1,0 +1,13 @@
+# Glaive castle, the eastern tower ($0F (5,2)).
+dungeon glaive-east
+look wall=ashlar floor=flags hour=dusk
+colour wall=masonry trim=steel earth=stone cloth=slate
+
+room 04 0,5
+room 04 1,5
+room 04 2,5
+room 04 1,6
+room 04 2,6
+room 04 0,7
+room 04 1,7
+room 04 2,7

@@ -1,0 +1,14 @@
+# The caves of fangs ($01 (3,1)).
+dungeon fang-caves
+look wall=rock floor=earth hour=dark
+colour wall=cavern earth=cavern floor=cavern bone=ivory leaf=sedge
+
+room 0c 3,3
+room 0c 2,4
+room 0c 3,4
+room 0c 2,5
+room 0c 3,5
+room 0c 2,6
+room 0c 3,6
+room 0c 4,6
+room 0c 2,7
