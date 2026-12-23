@@ -62,3 +62,8 @@ FFA composes these 521 rooms of one shell, four ways out and about fifty kinds o
 - `love/app/dungeon_selftest.lua` holds every room to that; `tools/capture_scene.py dungeon-NAME[-PAGE] --colour colour` draws a dungeon's rooms side by side.
 
 Progress: the kit and all 68 dungeons' looks are done; dressing the rooms by hand is under way.
+
+## The overworld once more
+
+- The hills of map $00 were bare blocks. Their high rock now rises in peaks and their low rock lies strewn with blocks and moss (`growth=crags`,
+  `growth=rubble` of map $0F); a peak never rises so high that it hides ground the player walks on behind it (`love/render/stage_crag.lua`).
