@@ -1,7 +1,7 @@
 -- What draws each kind of `stage.works` (love/world/stage_records_works.lua).
 local StageWorks = {}
 
-for _, name in ipairs({ "stage_rampart", "stage_dune", "stage_ship", "stage_rigging", "stage_cloud" }) do
+for _, name in ipairs({ "stage_rampart", "stage_dune", "stage_ship", "stage_rigging", "stage_cloud", "stage_cottage" }) do
     for kind, model in pairs(require("love.render." .. name)) do StageWorks[kind] = model end
 end
 
@@ -16,6 +16,7 @@ for _, look in ipairs({ "ladder", "chain" }) do
     end
 end
 -- Those with a roof: `top(house)` and `roof_height(behind, house)`.
-StageWorks.ROOFED = { townhouse = require("love.render.stage_town"), deckhouse = require("love.render.stage_rigging") }
+StageWorks.ROOFED = { townhouse = require("love.render.stage_town"), deckhouse = require("love.render.stage_rigging"),
+    cottage = require("love.render.stage_cottage") }
 
 return StageWorks

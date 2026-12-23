@@ -146,4 +146,17 @@ return function(Parser, key, picture)
             add(stage, { kind = "cloud", x = tonumber(row[index]), z = tonumber(row[index + 1]), y = tonumber(row[index + 2]), size = tonumber(row[index + 3]) })
         end
     end
+
+    -- A cottage under thatch: x0..x1, z of its front wall, ground, door x or `-`, its depth in cells, and `$xx`, the sign over its door.
+    function Parser.cottage(stage, row, where)
+        local house = { kind = "cottage", x0 = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]), area = assert(stage.areas[row[5]], where),
+            door = tonumber(row[6]), depth = tonumber(row[7]), sign = row[8] and picture(row[8], where) }
+        for z = house.z - house.depth + 1, house.z do
+            for x = house.x0, house.x1 do
+                assert(stage:area_at(x, z) == house.area, where .. ": the cottage is not on its ground")
+                stage.blocked[key(x, z)] = true
+            end
+        end
+        stage.town[#stage.town + 1] = house
+    end
 end
