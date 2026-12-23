@@ -4,6 +4,8 @@ local App = require("love.app")
 local Scripts = require("love.assets.room_scripts")
 local Activation = require("love.app.room_story_activation_selftest")
 local RoomSession = require("love.app.room_session")
+local ObjectTouch = require("love.app.object_touch")
+local ScriptedChest = require("love.app.scripted_chest")
 local RoomFlow = require("love.app.room_flow")
 
 local Selftest = {}
@@ -145,17 +147,28 @@ local function assert_dropped_while_running(filesystem, rom)
     assert(later.ok and not later.all_defeated and later.story == nil, "a dropped request is not retried")
 end
 
--- The two reward-chest scripts reach $C9 SetChestOpenScript1 and refuse it by name.
-local function assert_chest_refusal(filesystem, rom, area, flags)
+-- The two reward-chest scripts put a chest down ($C9, $FD); its touch runs the script $C9 named, which
+-- pays out and leaves an empty chest ($AF).
+local function assert_reward_chest(filesystem, rom, area, flags)
     local app = Activation.new_session(filesystem, rom)
     for index, value in pairs(flags) do assert(app.progression:set_script_flag(index, value).ok) end
     local story = app.room_session:record({ x = area.x, z = area.z }).all_enemies_defeated_story
     local started = RoomFlow.start_story(app, app.room_session.current, story)
     assert(started.ok, started.error)
-    local ok, message = pcall(finish_story, app)
-    assert(not ok and tostring(message):find("room story opcode $c9 at $" .. string.format("%x",
-        root(story).unsupported.at) .. " is not ported (guest handler $", 1, true),
-        string.format("(%d,%d)'s defeated script must refuse $C9 by name, got %s", area.x, area.z, tostring(message)))
+    finish_story(app)
+    local chest
+    for _, entry in ipairs(app.targets) do
+        if ScriptedChest.SLOT_OF_SCRIPT[entry.definition.script_index] then chest = entry end
+    end
+    assert(chest and app.chest_scripts[1], string.format("(%d,%d)'s script put no chest down", area.x, area.z))
+    local chests = #app.chests
+    local opened = ObjectTouch.start_script(app, chest, 1)
+    assert(opened.ok and opened.started, opened.error)
+    local events = app.room_story_events.events
+    finish_story(app)
+    assert(events and not chest.active and #app.chests == chests + 1 and app.touched_object_id == nil
+        and app.chests[#app.chests].actor_id == 0x0F, "the opened chest must become an empty one")
+    return app.chest_scripts[1]
 end
 
 function Selftest.run(filesystem, rom)
@@ -165,11 +178,11 @@ function Selftest.run(filesystem, rom)
     local returning = assert_cleared_on_kill(filesystem, rom)
     assert_defeated_story(filesystem, rom)
     assert_dropped_while_running(filesystem, rom)
-    assert_chest_refusal(filesystem, rom, { x = 13, z = 10 }, { [13] = true, [120] = false })
-    assert_chest_refusal(filesystem, rom, { x = 15, z = 2 }, {})
+    local first = assert_reward_chest(filesystem, rom, { x = 13, z = 10 }, { [13] = true, [120] = false })
+    local second = assert_reward_chest(filesystem, rom, { x = 15, z = 2 }, {})
     print(string.format("quest areas: exit music %d at (6,7) and %d at (7,3) before the neighbour loads; "
         .. "last kill marks (7,5) cleared and flag 7 holds on return (%d actors); (9,8) $00F7 runs once; "
-        .. "(13,10) and (15,2) refuse $C9", music67, music73, returning))
+        .. "(13,10) and (15,2) put down chests that run $%04X and $%04X", music67, music73, returning, first, second))
     return true
 end
 

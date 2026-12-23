@@ -11,6 +11,7 @@ local RoomTileMutation = require("love.game.room_tile_mutation")
 local RoomArea = require("love.app.room_area")
 local RoomDoor = require("love.app.room_door")
 local RoomLoad = require("love.app.room_load")
+local StoryOperations = require("love.app.story_operations")
 local RoomLoadSequence = require("love.game.room_load_sequence")
 
 local Bootstrap = {}
@@ -62,7 +63,8 @@ function Bootstrap.start(app, current, story, facing_index, trigger)
     if not area then return { ok = false, error = area_error } end
     local player_step, player_step_error = RoomStoryPlayerStep.new(app.simulation, app.world)
     if not player_step then return { ok = false, error = player_step_error } end
-    local visual_effects = RoomStoryVisualEffects.new()
+    -- The palettes and LCDC effect outlive a script: one may fade out for the next to fade in.
+    local visual_effects = app.room_story_visual_effects or RoomStoryVisualEffects.new()
     local function visual_effect(command)
         if command.op == "tick_visual_effect" then return visual_effects:tick() end
         if command.op == "fade_to_black" then return visual_effects:start_fade_to_black() end
@@ -71,12 +73,13 @@ function Bootstrap.start(app, current, story, facing_index, trigger)
         if command.op == "shake_screen" then return visual_effects:start_shake_screen() end
         return { ok = false, error = "unknown room story visual effect " .. tostring(command.op) }
     end
-    local events
+    local events, operations
     local function bind_area(area_current)
         local moved, moved_error = Bootstrap.area_owners(app, area_current)
         if not moved then return { ok = false, error = moved_error } end
         events:bind_area(moved.story_spawns, moved.set_room_tile, moved.npc_movement, moved.special_effect,
             moved.door)
+        operations.movement = moved.npc_movement
         return { ok = true }
     end
     -- The load moves the script to the target room, so its area-bound owners follow it there.
@@ -87,8 +90,16 @@ function Bootstrap.start(app, current, story, facing_index, trigger)
         if not bound.ok then return bound end
         return placed
     end
-    -- $EC populates the current room and hands its entry story to the runner as a call frame.
-    local function run_room_script()
+    -- $EC populates the current room and hands its entry story to the runner as a call frame. $ED and $EE
+    -- hand over the room's exit script N+1 and all-killed script N+2, which populate nothing.
+    local function run_room_script(command)
+        if command.op ~= "run_room_script" then
+            local room = app.room_session.active_room
+            local record = room and app.room_session:record(room)
+            if not record then return { ok = false, error = command.op .. " has no authored room record" } end
+            return { ok = true, story = command.op == "run_exit_script" and record.exit_story
+                or command.op == "run_all_killed_script" and record.all_enemies_defeated_story or nil }
+        end
         local ran = app.room_session:run_room_script(app.simulation.position)
         if not ran.ok then return ran end
         local installed = RoomArea.install(app, ran.current)
@@ -101,14 +112,16 @@ function Bootstrap.start(app, current, story, facing_index, trigger)
         function(request) return app.audio_session:sound_effect(request) end)
     if not room_load then return { ok = false, error = room_load_error } end
     events = RoomStoryEvents.new(app.progression, app.inventory, app.player_status,
-        area.story_spawns, area.set_room_tile, function() return player_step:start() end,
+        area.story_spawns, area.set_room_tile, function() return player_step:start(false) end,
         function() return player_step:tick() end,
         function(command)
-            local form = command.op == "player_on_chocobot" and "chocobot" or "chocobo"
-            return app.simulation:set_form(form)
+            return operations:mount(command.op == "player_on_chocobot" and "chocobot" or "chocobo")
         end,
         visual_effect, app.audio_session, app.player_vitals, app.player_mana, app.random_state,
         area.npc_movement, area.special_effect, room_load, run_room_script, app.room_session.history)
+    operations = StoryOperations.new(app, visual_effects, bind_area)
+    operations.movement = area.npc_movement
+    events:bind_host(operations)
     events:bind_area(area.story_spawns, area.set_room_tile, area.npc_movement, area.special_effect, area.door)
     local runner = RoomStoryRunner.new(programs, events)
     if runner.error ~= "" then return { ok = false, error = runner.error } end

@@ -9,6 +9,7 @@ Runner.WAITING_VISUAL_EFFECT = "waiting_visual_effect"
 Runner.WAITING_SPECIAL_EFFECT = "waiting_special_effect"
 Runner.WAITING_ROOM_LOAD = "waiting_room_load"
 Runner.WAITING_SHOP = "waiting_shop"
+Runner.WAITING_HOST = "waiting_host"
 Runner.COMPLETED, Runner.FAILED = "completed", "failed"
 
 -- The waits an effect owner ends: each tick asks the owner once and resumes when it reports complete.
@@ -19,6 +20,7 @@ local OWNER_WAITS = {
         owner = "presentation owner" },
     [Runner.WAITING_SPECIAL_EFFECT] = { tick = "tick_special_effect", label = "special effect",
         owner = "attack-table owner" },
+    [Runner.WAITING_HOST] = { tick = "tick_host", label = "host operation", owner = "host-operation owner" },
     [Runner.WAITING_ROOM_LOAD] = { tick = "tick_room_load", label = "room load",
         owner = "room-load owner" },
 }
@@ -175,7 +177,7 @@ end
 -- the script by name; nothing here reports a movement that did not happen.
 local function npc_movement(runner, frame, instruction)
     local result = runner.effects:execute({ op = instruction.op, npc = instruction.npc,
-        behavior = instruction.behavior })
+        behavior = instruction.behavior, follower = instruction.follower, x = instruction.x, y = instruction.y })
     if not result.ok then
         return false, "room story " .. instruction.op .. " failed: " .. result.error
     end
@@ -188,7 +190,7 @@ end
 
 for _, operation in ipairs({
     "npc_step_forward", "npc_step_backward", "npc_face_right", "npc_face_left", "npc_face_up",
-    "npc_face_down", "npc_walk_speed_4", "npc_walk_speed_default", "npc_delete",
+    "npc_face_down", "npc_walk_speed_4", "npc_walk_speed_default", "npc_delete", "npc_set_position",
 }) do
     TRANSITIONS[operation] = npc_movement
 end
@@ -373,9 +375,9 @@ TRANSITIONS.load_room_instant = room_load
 -- the byte after $EC. It enters at runScriptFromScriptByIndex $31C7, past runScriptByIndex's busy drop
 -- and its trigger and facing stores, so the sub-script keeps this script's trigger. The effect owner
 -- runs the setup prefix and answers the story its control flow reaches, or none.
-function TRANSITIONS.run_room_script(runner, frame, instruction)
+local function run_room_script(runner, frame, instruction)
     local result = runner.effects:execute({ op = instruction.op })
-    if not result.ok then return false, "room story run_room_script failed: " .. result.error end
+    if not result.ok then return false, "room story " .. instruction.op .. " failed: " .. result.error end
     frame.instruction = frame.instruction + 1
     runner.last_event.effect = result
     if result.story then
@@ -388,6 +390,30 @@ function TRANSITIONS.run_room_script(runner, frame, instruction)
     end
     return nil
 end
+
+TRANSITIONS.run_room_script = run_room_script
+-- $ED runRoomExitScript 00:24F9 and $EE runRoomAllKilledScript: scripts N+1 and N+2 the same way.
+TRANSITIONS.run_exit_script = run_room_script
+TRANSITIONS.run_all_killed_script = run_room_script
+
+-- Every operation the host performs whole (love/app/story_operations.lua). `retry` is a handler that
+-- returned without fetching, so the same opcode runs again next frame; `complete == false` is one that
+-- counts frames, and its owner reports the frame it fetches on.
+local function host_operation(runner, frame, instruction)
+    local result = runner.effects:execute({ op = instruction.op, operand = instruction.operand, x = instruction.x,
+        y = instruction.y, script_index = instruction.script_index })
+    if not result.ok then return false, "room story " .. instruction.op .. " failed: " .. result.error end
+    runner.last_event.effect = result
+    if result.retry then return nil end
+    frame.instruction = frame.instruction + 1
+    if result.complete == false then
+        runner.pending = { kind = instruction.op }
+        runner.state = Runner.WAITING_HOST
+    end
+    return nil
+end
+
+for name in pairs(Program.HOST_OPERATIONS) do TRANSITIONS[name] = host_operation end
 
 -- The nine NPC script-movement operations ($10-$1B, $20-$2B ... $70-$7B and $90-$9B, less the tenth,
 -- set-position, which refuses). Each is the guest's `checkForFollower / add A, row / ld C, A / ld A,

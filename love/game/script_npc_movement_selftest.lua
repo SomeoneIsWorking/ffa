@@ -68,9 +68,8 @@ local FOLLOWER_OPERATIONS = {
 }
 
 -- scriptOpCodeNpc1SetPosition is $12AE, scriptOpCodeNpc2SetPosition $1322, and each row after that $74
--- on; the follower's is $1663. None is ported: the placement lives in updateNpcPosition ($4AF9),
--- which no owner reproduces, so all eight must keep refusing by name.
-local UNPORTED_SET_POSITION = {
+-- on; the follower's is $1663. Each takes two operand bytes, the tile it puts the record on.
+local SET_POSITION = {
     { opcode = 0x19, handler = 0x12AE },
     { opcode = 0x29, handler = 0x1322 },
     { opcode = 0x39, handler = 0x1396 },
@@ -527,54 +526,40 @@ local function check_delete()
 end
 
 -- ---------------------------------------------------------------------------
--- 10. The refusal contract: the eight unported set-position opcodes must stop the script naming the
---     opcode, its address and its guest handler, and the owner must refuse any operation it does not
---     run by name rather than standing in for one.
+-- 10. Set-position decodes its two tile bytes and places the record through the host, waiting while
+--     anything moves; the owner refuses any operation it does not run by name.
 -- ---------------------------------------------------------------------------
-local function check_refusals()
-    for _, case in ipairs(UNPORTED_SET_POSITION) do
-        assert(Program.handler_for(case.opcode) == nil,
-            string.format("opcode $%02x must not be in the ported table", case.opcode))
-        -- The dispatch table has to be IN the fixture, because the decoder reads the handler for an
-        -- unported opcode out of the ROM rather than out of the ported table it is not in.
-        local handlers = { [case.opcode] = case.handler }
-        local root, ok, programs = decode(string.char(0xC3, case.opcode, 0x00), handlers)
-        assert(ok, "a script containing an unported opcode must still decode as far as it can")
-        local program = assert(programs[0], "the unported opcode must be a partial program")
-        assert(program.unsupported.opcode == case.opcode and program.unsupported.at == 1,
-            "the partial program must record where the unported opcode is")
-        assert(program.unsupported.handler == case.handler,
-            "the boundary must carry the handler its dispatch-table entry names")
-        local executed = {}
-        local runner = Runner.new(programs, { execute = function(_, command)
-            executed[#executed + 1] = command
-            return { ok = true, queued = true }
-        end })
-        assert(runner.error == "", runner.error)
-        assert(runner:start(root, { collision_flags = 0xC9, player_facing = 0 }).ok)
-        assert(runner:tick().ok, "the leading instruction must execute")
-        local stopped = runner:tick()
-        assert(not stopped.ok and stopped.state == Runner.FAILED,
-            string.format("opcode $%02x must stop the script, not complete it", case.opcode))
-        -- The boundary message names the opcode byte, the source address it sits at, and the guest
-        -- handler from the ROM's dispatch table -- which is the one fact the ported table cannot supply
-        -- for an opcode it does not contain.
-        assert(stopped.error:find(string.format("$%02x", case.opcode), 1, true)
-            and stopped.error:find(string.format("at $%x ", program.unsupported.at), 1, true)
-            and stopped.error:find(string.format("$%04x", case.handler), 1, true)
-            and stopped.error:find("not ported", 1, true),
-            "the refusal must name the opcode, its address and its guest handler; got: "
-                .. tostring(stopped.error))
-        -- The leading $C3 is the guest's alternate NOP, which performs no operation at all, so a refused
-        -- script reaches no effect owner before the boundary stops it.
-        assert(#executed == 0, "a refused script must perform nothing past its decoded boundary")
+local function check_set_position()
+    for _, case in ipairs(SET_POSITION) do
+        assert(Program.handler_for(case.opcode) == case.handler,
+            string.format("opcode $%02x does not name its guest handler", case.opcode))
+        local _, ok, programs = decode(string.char(case.opcode, 5, 6, 0x00))
+        local instruction = ok and programs[0].instructions[1]
+        assert(instruction and instruction.op == "npc_set_position" and instruction.x == 5 and instruction.y == 6
+            and instruction.follower == (case.opcode == 0x99), "set-position decoded wrong operands")
     end
+    local entries, placed = { npc_entry(7, 32, 32, 1), npc_entry(8, 64, 32, 1) }, nil
+    local owner = assert(Movement.new(function(index) return entries[index + 1] and { entry = entries[index + 1] } end,
+        function() return false end, floor_of, source_pixels, nil, function(actor, source)
+            placed = { object_id = actor.entry.object_id, x = source.x, y = source.y }
+            return { ok = true }
+        end))
+    assert(owner:execute({ op = "npc_face_right", npc = 0 }).queued)
+    local waiting = owner:execute({ op = "npc_set_position", npc = 1, x = 5, y = 6 })
+    assert(waiting.ok and not waiting.queued and placed == nil, "set-position must wait while anything moves")
+    owner:tick()
+    owner:tick()
+    assert(owner:execute({ op = "npc_set_position", npc = 1, x = 5, y = 6 }).queued)
+    assert(placed.object_id == 8 and placed.x == 48 and placed.y == 64,
+        "set-position is tile * 8 + 8 and tile * 8 + 16")
+end
+
+local function check_refusals()
+    check_set_position()
     local owner = movement({ npc_entry(7, 32, 32, 1) }, false)
-    local unknown = owner:execute({ op = "npc_set_position", npc = 0, tile_x = 2, tile_z = 3 })
-    assert(unknown.ok == false and unknown.error:find("scriptNpcSetPosition", 1, true)
-        and unknown.error:find("updateNpcPosition", 1, true),
-        "set-position must refuse naming both guest routines it would need: "
-            .. tostring(unknown.error))
+    local unplaced = owner:execute({ op = "npc_set_position", npc = 0, x = 2, y = 3 })
+    assert(unplaced.ok == false and unplaced.error:find("no host", 1, true),
+        "set-position with no host must refuse: " .. tostring(unplaced.error))
     local nonsense = owner:execute({ op = "npc_teleport", npc = 0 })
     assert(nonsense.ok == false and nonsense.error:find("npc_teleport", 1, true),
         "an operation this owner does not run must refuse by name")

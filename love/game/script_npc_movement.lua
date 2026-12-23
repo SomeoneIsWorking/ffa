@@ -16,9 +16,8 @@
 -- ($4C55-$4E54) -- which hands the step itself to love/game/npc_motion.lua. The source's movement
 -- rules therefore stay implemented once and this owner adds no second copy of them.
 --
--- Not here: scriptNpcSetPosition (00:123E), the tenth operation in each of the eight rows. Its decode
--- is exact, but the placement it performs lives in updateNpcPosition (03:4AF9), which no LÖVE owner
--- reproduces, so those eight opcodes are not in the ported opcode table and refuse by name there.
+-- scriptNpcSetPosition (00:123E), the tenth operation in each of the eight rows, places a record on a
+-- tile through updateNpcPosition (03:4AF9) once nothing is moving; `place` and `remove` are the host's.
 
 local NpcAction = require("love.game.npc_action")
 
@@ -54,6 +53,7 @@ Movement.OPERATIONS = {
     npc_walk_speed_4 = { action = NpcAction.WALK_SPEED_4, kind = "queue" },
     npc_walk_speed_default = { action = NpcAction.WALK_SPEED_DEFAULT, kind = "queue" },
     npc_delete = { kind = "delete" },
+    npc_set_position = { kind = "place" },
 }
 
 local function failure(message)
@@ -77,7 +77,9 @@ end
 -- `floor_query` answers the authored floor for one step, and `source_projection` maps an authored
 -- position into the room-local source pixels the movement owners step in. All three are the host's:
 -- this owner holds no NPC state of its own beyond the guest's two script-side structures.
-function Movement.new(actors, follower_present, floor_query, source_projection)
+-- `remove(actor)` takes a deleted record's object out of the room, and `place(actor, source)` puts one
+-- on room-local source pixels; a caller that supplies neither gets the refusal, not a silent success.
+function Movement.new(actors, follower_present, floor_query, source_projection, remove, place)
     if type(actors) ~= "function" or type(follower_present) ~= "function" then
         return nil, "script NPC movement requires a runtime-record actor lookup and the follower predicate"
     end
@@ -91,17 +93,9 @@ function Movement.new(actors, follower_present, floor_query, source_projection)
     for slot = 1, Movement.SLOT_LIMIT do moving[slot] = 0 end
     return setmetatable({ actors = actors, follower_present = follower_present,
         floor_query = floor_query, source_projection = source_projection, moving = moving,
+        remove = remove, place = place,
         queued = {}, state = {}, retired = {} }, Movement)
 end
-
--- The tenth operation in each of the guest's eight NPC rows. Its decode is exact -- two operand bytes,
--- each one added to and scaled by eight ($1247/$124E) -- but the routine that performs the placement,
--- updateNpcPosition (03:4AF9), is not ported: it reads the target tile's floor and writes the record, and
--- no owner here reproduces that write. Its eight opcodes are therefore not in the ported opcode table at
--- all, so a script meets the interpreter's own boundary refusal; this is the same reason stated for a
--- caller who asks the owner directly.
-Movement.SET_POSITION_REFUSAL = "FFA npc_set_position reaches scriptNpcSetPosition (00:123E) and " ..
-    "updateNpcPosition (03:4AF9); this product has no ported record placement"
 
 -- checkForFollower (00:28C2-$28D4): object 7's collision flags, masked to their high nibble, are $D0
 -- while a follower is mounted. Object 7 is runtime record 0 -- the follower's own record while it is
@@ -195,7 +189,7 @@ function Movement:execute(command)
     -- The shared effect owner routes on `op`, the same field every other script operation carries, so
     -- `command.op` is the decoded operation name and `command.npc` the row its handler names.
     local operation = Movement.OPERATIONS[command.op]
-    local follower = self:follower_offset()
+    local follower, row = self:follower_offset(), nil
     local function refused(message)
         local result = failure(message)
         result.operation, result.npc, result.follower = command.op, row, follower
@@ -203,18 +197,13 @@ function Movement:execute(command)
         return result
     end
     if operation == nil then
-        -- set-position is named here only so a caller who asks for it learns WHY it is not run rather
-        -- than that it does not exist: it is the tenth operation of all eight of the guest's rows. Its
-        -- opcodes are absent from the ported opcode table, so a script meets the interpreter's own
-        -- boundary refusal and never reaches this.
-        if command.op == "npc_set_position" then return refused(Movement.SET_POSITION_REFUSAL) end
         return refused(string.format("script NPC movement has no operation '%s'", tostring(command.op)))
     end
     local name = command.op
     -- The decoded `follower` flag is what separates the two rows, because both name record 0: an NPC
     -- row's handler ADDS its row number to checkForFollower's answer, while the follower's handler
     -- loads C with $00 and branches to noFollower first.
-    local row = command.follower == true and 0 or command.npc
+    row = command.follower == true and 0 or command.npc
     if command.follower == true then
         -- scriptOpCodeFollowerStepForward ($1606) branches on `jr NZ, noFollower` before it loads C,
         -- and noFollower ($165F) is the fetch-the-next-instruction every opcode ends with.
@@ -236,6 +225,7 @@ function Movement:execute(command)
     -- occupies object 7.
     local index = command.follower == true and 0 or (row + follower)
     if operation.kind == "delete" then return self:_delete(refused, name, index, row, follower) end
+    if operation.kind == "place" then return self:_place(refused, command, index, row, follower) end
     return self:_queue_behavior(refused, name, operation, index, row, follower)
 end
 
@@ -300,11 +290,34 @@ function Movement:_delete(refused, name, index, row, follower)
         return { ok = true, operation = name, npc = row, follower = follower,
             runtime_record = index, queued = false, applied = false, reason = "empty_record" }
     end
-    local listed = self:find_slot(object_id)
-    if listed then table.remove(self.moving, listed) end
+    if type(self.remove) == "function" then
+        local removed = self.remove(assert(self:actor(index)))
+        if not removed.ok then return refused(removed.error) end
+    end
     self.queued[index], self.state[index], self.retired[index] = nil, nil, nil
     return { ok = true, operation = name, npc = row, follower = follower, runtime_record = index,
         object_id = object_id, queued = true, applied = true, deleted = true }
+end
+
+-- scriptNpcSetPosition ($123E): tile operands to the object's bytes, x*8+8 and y*8+16, once
+-- checkForMovingObjects is clear; updateNpcPosition ($4AF9) keeps the direction.
+function Movement:_place(refused, command, index, row, follower)
+    local result = { ok = true, operation = command.op, npc = row, follower = follower, runtime_record = index }
+    if self:has_moving_objects() then
+        result.queued, result.applied, result.reason = false, false, "objects_moving"
+        return result
+    end
+    local actor, actor_error = self:actor(index)
+    if actor_error then return refused(actor_error) end
+    if actor == nil then
+        result.queued, result.applied, result.reason = true, false, "empty_record"
+        return result
+    end
+    if type(self.place) ~= "function" then return refused("script NPC placement has no host") end
+    local placed = self.place(actor, { x = (command.x * 8 + 8) % 0x100, y = (command.y * 8 + 16) % 0x100 })
+    if not placed.ok then return refused(placed.error) end
+    result.queued, result.applied = true, true
+    return result
 end
 
 -- moveObjectsDuringScript ($4B4F): one frame of every listed object. A listed object whose record

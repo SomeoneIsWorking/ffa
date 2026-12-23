@@ -65,6 +65,14 @@ function Progression:add_experience(amount)
     return { ok = true, gained = self.experience - previous, experience = self.experience }
 end
 
+-- subtractXP: $D3 takes at most what there is.
+function Progression:take_experience(amount)
+    if not is_integer(amount) or amount < 0 then return failure("experience loss is invalid") end
+    local previous = self.experience
+    self.experience = math.max(self.experience - amount, 0)
+    return { ok = true, taken = previous - self.experience, experience = self.experience }
+end
+
 function Progression:set_level(level)
     if not is_integer(level) or level < Progression.MIN_LEVEL or level > Progression.MAX_LEVEL then
         return failure("level is outside 1..99")

@@ -1,5 +1,6 @@
 local ScriptEvents = require("love.game.script_events")
 local Movement = require("love.game.script_npc_movement")
+local HostOperations = require("love.assets.room_story_opcodes").host_names
 
 local Events = {}
 Events.__index = Events
@@ -47,6 +48,16 @@ end
 function Events:bind_area(story_spawns, on_room_tile, npc_movement, special_effect, on_door)
     self.story_spawns, self.on_room_tile = story_spawns, on_room_tile
     self.npc_movement, self.special_effect, self.on_door = npc_movement, special_effect, on_door
+end
+
+-- The owner of the operations the host performs whole (love/app/story_operations.lua).
+function Events:bind_host(host)
+    self.host = host
+end
+
+function Events:tick_host()
+    if not self.host then return { ok = false, error = "room story host operation has no owner" } end
+    return self.host:tick()
 end
 
 -- scriptOpCodeFullHealDummyFA (bank00 $3947) copies wMaxHP into wHP outright, and
@@ -111,7 +122,12 @@ function Events:execute(command)
         end
         return self.room_load:start(command)
     end
-    if command.op == "run_room_script" then
+    if HostOperations[command.op] then
+        if not self.host then return { ok = false, error = "room story operation has no host owner" } end
+        return self.host:execute(command)
+    end
+    if command.op == "run_room_script" or command.op == "run_exit_script"
+        or command.op == "run_all_killed_script" then
         if type(self.on_room_script) ~= "function" then
             return { ok = false, error = "room story run_room_script has no room owner" }
         end

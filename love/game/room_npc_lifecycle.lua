@@ -86,6 +86,40 @@ function Lifecycle:add_source_actor(npc_assets, source_entry)
     return { ok = true, entry = entry }
 end
 
+-- A script's delete (destroyNPC 03:4348): the record and its object are free, nothing is rewarded.
+function Lifecycle:release_source_actor(object_id)
+    for _, entry in ipairs(self.entries) do
+        if entry.object_id == object_id then
+            local released = self.slots:release_npc(object_id)
+            if not released.ok then return released end
+            entry.active = false
+            return { ok = true, entry = entry, released = released }
+        end
+    end
+    return failure("released source actor is not in the room")
+end
+
+function Lifecycle:source_actor(object_id)
+    for _, entry in ipairs(self.entries) do
+        if entry.object_id == object_id and entry.active ~= false then return entry end
+    end
+    return nil
+end
+
+-- spawnEmptyChest 00:2CBF at the tile nearest `position`, in a free record.
+function Lifecycle:add_empty_chest(position)
+    local placement = DeathChestPosition.nearest_authored(self.world, position)
+    if not placement.ok then return placement end
+    local allocation = self.slots:allocate_npc()
+    if not allocation.ok then return allocation end
+    local created = DeathChest.create(allocation.object_id, allocation.runtime_slot,
+        Conversion.EMPTY_CHEST_ACTOR_ID, placement.position,
+        self.assets[Conversion.EMPTY_CHEST_ACTOR_ID], self.random)
+    if not created.ok then return created end
+    self.chests[#self.chests + 1] = created.chest
+    return { ok = true, chest = created.chest }
+end
+
 function Lifecycle:replace_dynamic_chest(object_id)
     local index, chest
     for candidate, entry in ipairs(self.chests) do

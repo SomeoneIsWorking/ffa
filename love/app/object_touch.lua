@@ -6,6 +6,7 @@
 local Direction = require("love.game.collision_direction")
 local PlayerForm = require("love.game.player_form")
 local RoomFlow = require("love.app.room_flow")
+local ScriptedChest = require("love.app.scripted_chest")
 local Scripts = require("love.assets.room_scripts")
 local Touch = require("love.game.player_script_touch")
 
@@ -44,12 +45,15 @@ local function place(app, room, target, source)
     return { ok = true }
 end
 
-local function start_script(app, target, side)
+-- Runs the script the touched object carries, or its scripted chest's; `side` is the player's side of it.
+function ObjectTouch.start_script(app, target, side)
     if type(target.open_script_index) == "number" then
         return app.chest_session:start(target.object_id, target.open_script_index)
     end
     local script_index = target.definition and target.definition.script_index
-    if type(script_index) ~= "number" then return { ok = true, started = false } end
+    script_index = type(script_index) == "number" and ScriptedChest.resolve(app, script_index) or nil
+    if not script_index then return { ok = true, started = false } end
+    app.touched_object_id = target.object_id
     local story, story_error = Scripts.story_for_index(app.rom_bytes, script_index)
     if not story then return failure(string.format("object $%02x script %d: %s", target.object_id,
         script_index, story_error)) end
@@ -69,7 +73,7 @@ local function face_off(app, room, target, before, side, stepped)
     if not moved.ok then return moved end
     target.direction = placed.object_facing
     if not stepped then return { ok = true, touched = true, started = false } end
-    local started = start_script(app, target, side)
+    local started = ObjectTouch.start_script(app, target, side)
     if not started.ok then return started end
     return { ok = true, touched = true, started = started.started ~= false, object_id = target.object_id }
 end

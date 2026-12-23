@@ -77,6 +77,12 @@ function PlayerStatus:inflict(mask)
         refreshed = mask_and(mask, previous) }
 end
 
+-- wScriptDarknessEffect bit 0: a script's darkness, which no cure and no timer lifts.
+function PlayerStatus:set_script_darkness(active)
+    self.script_darkness = active == true
+    return { ok = true, active = self.script_darkness }
+end
+
 function PlayerStatus:apply(mask)
     return self:inflict(mask).ok
 end

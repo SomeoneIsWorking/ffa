@@ -15,8 +15,29 @@ function RoomFlow.start_story(app, current, area_story, trigger)
     return story
 end
 
+-- wNextRoomOverride on an ordinary crossing: a maze's exit script sends the way out to another room of the
+-- map, where the player comes in at the edge it crossed.
+local function redirect(app)
+    local target, from = app.next_room, app.room_session.active_room
+    local crossed = app.world:room_position(app.simulation.position)
+    if not target or not from or not crossed or (crossed.x == from.x and crossed.z == from.z) then
+        return { ok = true }
+    end
+    local position = app.world:position_from_source(target, app.world:source_pixel_position(app.simulation.position))
+    if not position then
+        return { ok = false, error = string.format("the way out leads to room (%d,%d), which has no floor there",
+            target.x, target.z) }
+    end
+    app.simulation.position, app.next_room = position, nil
+    return { ok = true }
+end
+
 function RoomFlow.activate(app, force)
     if not app.room_session then return { ok = true, changed = false } end
+    if not force then
+        local redirected = redirect(app)
+        if not redirected.ok then return redirected end
+    end
     local activated = app.room_session:activate(app.simulation.position, force)
     if activated.ok and activated.exit_story then
         local exit = RoomFlow.start_story(app, activated.current, activated.exit_story)
@@ -26,7 +47,7 @@ function RoomFlow.activate(app, force)
     local current = activated.current
     local installed = RoomArea.install(app, current)
     if not installed.ok then return installed end
-    app.room_story_session, app.room_story_events, app.room_story_visual_effects = nil, nil, nil
+    app.room_story_session, app.room_story_events = nil, nil
     if current.entry_story then
         local story = RoomFlow.start_story(app, current, current.entry_story)
         if not story.ok then return story end

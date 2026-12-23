@@ -116,6 +116,11 @@ function Controller:tick(held_buttons)
         return self:_blocked(closed.changed)
     end
     if self.phase == Controller.PRINTING then
+        -- A held button prints the rest at once, unless $DC TextSpeedLockOn set wWindowFlags bit 1.
+        if held_buttons ~= 0 and not self.speed_locked then
+            self.text, self.pending = self.text .. self.pending, ""
+            return self:_advance()
+        end
         self.text_timer = self.text_timer - 1
         if self.text_timer > 0 then return self:_blocked(false) end
         self.text, self.pending = self.text .. self.pending:sub(1, 1), self.pending:sub(2)
@@ -156,7 +161,7 @@ end
 function Controller:reset()
     self.phase, self.message, self.steps, self.step_index = Controller.IDLE, {}, {}, 1
     self.text, self.pending, self.text_timer, self.player_source_y = "", "", Controller.TEXT_DELAY_TICKS, -1
-    self.choice, self.held = nil, 0
+    self.choice, self.held, self.speed_locked = nil, 0, false
     self.window:reset()
 end
 
