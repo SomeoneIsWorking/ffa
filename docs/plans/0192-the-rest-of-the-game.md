@@ -101,5 +101,5 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
 ## Played by key presses
 
 `tools/play_story.lua` plays the story from New Game by pressing keys (`tools/story/chapters.lua` is its route), counts every healing and
-every coin it is given, and stops where the game does. On 2026-12-24 it had come as far as Medusa's cave. It has found issues 0205 to 0209;
+every coin it is given, and stops where the game does. On 2026-12-24 it had beaten Medusa and brought Amanda's tears to Lester. It has found issues 0205 to 0209;
 one of its own shortcuts (the mine cart without its oil) is closed too.

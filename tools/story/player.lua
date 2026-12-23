@@ -472,7 +472,7 @@ end
 -- Walks into a room of open land, by whatever way leads there.
 function Player:enter(x, z)
     local map = self:here().map
-    for _ = 1, 40 do
+    for _ = 1, 400 do
         if self:busy() then self:settle() end
         if self:here().map ~= map or self:at(map, x, z) then return end
         local directions, short = self:path(function(at)
@@ -495,7 +495,11 @@ function Player:follow(directions)
             end
             return
         end
-        if not self:step(direction) then return self:forget() end
+        if not self:step(direction) then
+            -- Off the grid of his strides he would turn to and fro for ever: he stands still until the last one ends.
+            for _ = 1, 12 do if self:busy() then break end self:tick() end
+            return self:forget()
+        end
     end
 end
 

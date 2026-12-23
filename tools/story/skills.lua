@@ -216,6 +216,41 @@ function Skills:make_way()
     end
 end
 
+-- Whether the door on a side (1 east, 2 west, 3 north, 4 south) of the room the hero is in stands open.
+function Skills:door_open(side) return math.floor(self.app.room_session.doors.states / 2 ^ (side - 1)) % 2 == 1 end
+
+-- Steps on a floor plate until it has opened a door of its room.
+function Skills:tread_door(x, z, tile_x, tile_y, side)
+    for _ = 1, 6 do
+        if self:door_open(side) then return self:forget() end
+        self:clear()
+        self:take(x, z, tile_x, tile_y, function() return self:door_open(side) end)
+    end
+    self:fail("the plate (%d,%d) of (%d,%d) opens no door", tile_x, tile_y, x, z)
+end
+
+-- Turns an enemy into a snowman, which can be pushed, and beats the others: one pushed into an enemy goes with it.
+function Skills:freeze()
+    self:equip("Ice")
+    for tick = 1, 4000 do
+        if self:busy() then self:settle() end
+        for _, target in ipairs(self.app.targets) do
+            if target.position and PushObject.is_pushable(target) then self:say("a snowman stands") return self:fight(3000) end
+        end
+        local enemy, at = self:threat(20), self.app.simulation.position
+        for _ = 1, 90 do if enemy then break end self:tick() enemy = self:threat(20) end
+        if not enemy then self:fail("nobody is left to freeze") end
+        local dx, dz = enemy.position.x - at.x, enemy.position.z - at.z
+        local across, down = dx > 0 and "right" or "left", dz > 0 and "down" or "up"
+        local far, near = across, down
+        if math.abs(dz) > math.abs(dx) then dx, dz, far, near = dz, dx, down, across end
+        if math.abs(dz) > 0.4 then self:tick(near)
+        elseif math.abs(dx) > 5 then self:tick(far)
+        else self:tick(far) self:tick(tick % 8 == 0 and "v" or nil) end
+    end
+    self:fail("the spell freezes nobody")
+end
+
 -- Steps on a floor plate until it has set or cleared a flag.
 function Skills:tread(x, z, tile_x, tile_y, byte, bit, set)
     for _ = 1, 6 do
@@ -251,22 +286,21 @@ local function board(player)
 end
 
 -- Rides FFA's mine cart, which nothing steers, to the room (x, z). Its points are thrown by striking the levers beside the rail
--- in passing: { room x, room z, lever's tile x, y, the tile it changes x, y, the button toward it }.
+-- in passing: { room x, room z, from and to where on the rail's x a swing hits it, the tile it changes x, y, the button toward it }.
 function Skills:ride_to(x, z, weapon, levers)
     local map, before = self:here().map, {}
     for index, lever in ipairs(levers) do before[index] = tile_word(self, lever[1], lever[2], lever[5], lever[6]) end
     self:equip(weapon)
-    for _ = 1, 6000 do
+    for _ = 1, 12000 do
         if self:busy() then self:settle() end
         if self:here().map ~= map or self:at(map, x, z) and not self.app.simulation.slide then self:say("off the cart") return end
         -- A blow knocks the hero off the rail.
         if not self.app.simulation.slide then board(self) end
-        -- One swing a lap: when one comes too early, the next lap's comes later.
         local button, swing
         for index, lever in ipairs(levers) do
             if self:at(map, lever[1], lever[2]) and tile_word(self, lever[1], lever[2], lever[5], lever[6]) == before[index] then
-                local spot, at = self:spot(lever[1], lever[2], lever[3], lever[4]), self.app.simulation.position
-                if math.abs(at.x - spot.x) + math.abs(at.z - spot.z) < 1 + math.floor(self.ticks / 900) % 4 * 0.5 then button, swing = lever[7], self.ticks % 4 == 0 end
+                local at = self.app.simulation.position.x - lever[1] * 10
+                if at > lever[3] and at < lever[4] then button, swing = lever[7], self.ticks % 4 == 0 end
             end
         end
         self:tick(button, swing and "z" or nil)
@@ -281,7 +315,7 @@ function Skills:chain(x, z, tile_x, tile_y, button)
         self:walk(self:spot(x, z, tile_x, tile_y), 0.3)
         self:equip("Chain")
         -- From the brink the chain, three tiles long, reaches farthest; a nearer post it only catches from farther back.
-        for _ = 1, try % 2 == 1 and 8 or 1 do self:tick(button) end
+        for _ = 1, ({ 8, 1, 4, 16, 12, 2 })[try] do self:tick(button) end
         local from = self.app.simulation.position
         from = { x = from.x, z = from.z }
         self:tick(button, "z")
