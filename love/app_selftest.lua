@@ -104,15 +104,22 @@ function AppSelftest.run(filesystem, sword_frame)
         and no_asset_app.audio_session:state().sound_source == "no_sound_source"
         and no_asset_app.audio_session:state().device ~= "open")
     -- The attack dispatch runs against the session the title screen installed, not against owners
-    -- rebuilt here; only the sword frame is this module's fixture.
-    app.attack_frame, app.attack_programs = sword_frame, sword_frame.programs
+    -- rebuilt here; only the sword frame is this module's fixture, whose
+    -- first control byte asks for the spin.
+    app.attack_animations = { weapon_types = { [app.player_combat.weapon_id] = 1 }, frames = { [1] = sword_frame } }
     app.random_state = { next_byte = function() return 0 end }
     app.attack_runtime:configure(app.player_combat, app.random_state,
         function() return { x = 64, y = 64 } end,
         function() return { ok = true, allowed = true } end)
     app.input:keypressed("z")
     app:update(1 / 59.727500569606)
-    assert(app.simulation.tick_count == 2 and app.attack.state == Attack.ATTACK
+    -- gameStateNormal 01:4A29: a moogle's A and B do nothing.
+    assert(app.simulation.tick_count == 2 and app.attack.state == Attack.NORMAL)
+    app.input:keyreleased("z")
+    assert(app.player_status:clear(require("love.game.player_status").MOOGLE).ok)
+    app.input:keypressed("z")
+    app:update(1 / 59.727500569606)
+    assert(app.simulation.tick_count == 3 and app.attack.state == Attack.SPINNING
         and app.attack_runtime:is_active())
     -- The status window's recorded sound request reaches the playback owner instead of being read
     -- for its started flag and dropped.

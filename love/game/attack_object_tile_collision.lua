@@ -77,14 +77,14 @@ function Collision:preflight(flags, runtime_position, anchor)
 end
 
 -- moveGridlessObject 00:0938-093D: the preflight, then attackTile 01:51E1 when the object passes.
--- `animation_type` is the launched frame's attackFrames index.
-function Collision:probe(flags, runtime_position, anchor, animation_type)
+-- `launch` is what love/game/attack_tile.lua asks of the attack.
+function Collision:probe(flags, runtime_position, anchor, launch)
     local verdict = self:preflight(flags, runtime_position, anchor)
     if not verdict.ok or not verdict.allowed or not verdict.attack_class or verdict.attack_class == 0 then
         return verdict
     end
-    if type(animation_type) ~= "number" then return failure("an attack object's frame has no animation type") end
-    local resolved = AttackTile.resolve(verdict.attack_class, animation_type,
+    if type(launch) ~= "table" then return failure("an attack object's probe has no launch") end
+    local resolved = AttackTile.resolve(verdict.attack_class, launch,
         verdict.source_tile.y % 0x100, verdict.source_tile.x % 0x100)
     if not resolved.ok then return resolved end
     if resolved.write then
@@ -92,6 +92,7 @@ function Collision:probe(flags, runtime_position, anchor, animation_type)
         if not written.ok then return written end
         verdict.tile_write = resolved.write
     end
+    verdict.pull, verdict.script = resolved.pull, resolved.script
     return verdict
 end
 

@@ -1,3 +1,5 @@
+local CollisionDirection = require("love.game.collision_direction")
+local DeathChestPosition = require("love.game.death_chest_position")
 local NpcAction = require("love.game.npc_action")
 local NpcBehavior = require("love.game.npc_behavior")
 local Npc = require("love.assets.npc")
@@ -109,14 +111,30 @@ function NpcActor:consume_pose_override()
     return refreshed
 end
 
-function NpcActor:tick(player_position, player_hp)
+local FACING_ORDER = { CollisionDirection.EAST, CollisionDirection.WEST, CollisionDirection.NORTH, CollisionDirection.SOUTH }
+
+-- processHitNpc 03:4A43: the running behaviour is over and the NPC stands on the grid. A diagonal blow pushes the way
+-- the movement tests a direction byte's bits.
+function NpcActor:_begin_recoil()
+    local entry = self.entry
+    entry.recoil_began = nil
+    self.current_action, self.action_phase = -1, 0
+    for _, bit in ipairs(FACING_ORDER) do
+        if math.floor(entry.direction / bit) % 2 == 1 then entry.direction = bit break end
+    end
+    local snapped = DeathChestPosition.nearest_authored(self.world, entry.position)
+    if snapped.ok then entry.position, entry.y = snapped.position, snapped.position.y end
+end
+
+-- `due` when the caller has counted the behaviour delay down to this tick already (a recoil in progress).
+function NpcActor:tick(player_position, player_hp, due)
     if self.entry.active == false or self.blocked_on_opaque_action then
         return self.last_result
     end
-    if self.entry.damage_timer > 0 then
-        self.current_action = -1
-        self.action_phase = 0
-        return { ok = true, phase = "damage_recovery" }
+    if self.entry.recoil_began then self:_begin_recoil() end
+    -- npcDamageKnockback 03:4118: it steps back from the blow, again and again until the timer passes $2c.
+    if due and self.current_action < 0 and self.entry.current_behavior == NpcAction.STEP_BACKWARD then
+        self.current_action, self.action_phase = NpcAction.STEP_BACKWARD, 0
     end
     local actor_source = self.world:source_pixel_position(self.entry.position)
     local player_source = self.world:source_pixel_position(player_position)
@@ -130,9 +148,8 @@ function NpcActor:tick(player_position, player_hp)
     -- and the routine returns while it is non-zero, and the byte is reloaded from the movement speed
     -- on the tick the behavior runs. Nothing below the gate moves, so the pose override, the
     -- behavior choice and the running action are all behind it.
-    local due_delay = self.entry.behavior_delay
-    local timer = Target.tick_behavior_timer(self.entry)
-    if timer.phase ~= "ready" then
+    local due_delay = due and 1 or self.entry.behavior_delay
+    if not due and Target.tick_behavior_timer(self.entry).phase ~= "ready" then
         return { ok = true, phase = "waiting", behavior_delay = self.entry.behavior_delay }
     end
     local pose_result = self:consume_pose_override()

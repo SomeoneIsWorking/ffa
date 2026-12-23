@@ -145,6 +145,11 @@ function BossRuntime:hit(damage)
     self.hooks.sound(BossRuntime.HIT_SFX)
 end
 
+-- The end of a spell's impact spends its damage before the flicker does (01:5C8A).
+function BossRuntime:spend_damage()
+    if not self.gone and self.pending_damage then self:_take_damage() end
+end
+
 function BossRuntime:refuse_hit()
     self.hooks.sound(BossRuntime.IMMUNE_SFX)
 end

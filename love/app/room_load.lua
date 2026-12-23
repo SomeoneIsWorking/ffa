@@ -40,8 +40,6 @@ function RoomLoad.enter(app, location, source)
         return failure("room load could not place the player")
     end
     app.simulation.out_of_view = out_of_view
-    -- playerAttackDestroy 01:4417 (instant) and 01:43E7 (shutter).
-    app.attack_runtime:destroy_all()
     local installed = RoomArea.install(app, loaded.current)
     if not installed.ok then return installed end
     Follower.enter_room(app)

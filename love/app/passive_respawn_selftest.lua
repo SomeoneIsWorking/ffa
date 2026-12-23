@@ -35,7 +35,7 @@ end
 
 local function kill(targets)
     for _, target in ipairs(targets) do
-        target.pending_damage, target.damage_timer = 0x8000 + target.current_hp, 1
+        target.pending_damage, target.damage_timer, target.behavior_delay = 0x8000 + target.current_hp, 1, 1
     end
 end
 

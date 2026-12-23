@@ -57,7 +57,7 @@ local function session_fixture()
         progression = assert(Progression.new(3, 42, 120)),
         inventory = assert(Inventory.new({ [9] = { multi_use = true, default_amount = 2 } },
             { [1] = {}, [2] = {} }, { [1] = { power = 4, category_flags = Inventory.CATEGORY_WEAPON } })),
-        attack_runtime = { timeline = { 1 }, hit_targets = { 2 } },
+        attack_runtime = { timeline = { 1 }, destroy_all = function(self) self.timeline = nil end },
         projectile_runtime = { clear = function(self) self.cleared = true end },
         status_infliction = { reset = function(self) self.reset_called = true end },
         attack = { NORMAL = 0, state = 2, dispatch_requested = true },
@@ -215,7 +215,7 @@ function Selftest_round_trip()
         "the load overwrote the live Will charge, which is outside the guest's save payload")
     assert(app.random_state.state0 == 200 and app.random_state.state1 == 201,
         "the load overwrote the live RNG, which the guest reseeds from the save checksum")
-    assert(app.attack_runtime.timeline == nil and next(app.attack_runtime.hit_targets) == nil,
+    assert(app.attack_runtime.timeline == nil,
         "the load kept the attack timeline, which is not a saved owner")
     assert(app.projectile_runtime.cleared, "the load did not clear the projectile runtime")
     assert(app.status_infliction.reset_called, "the load did not reset the status infliction")

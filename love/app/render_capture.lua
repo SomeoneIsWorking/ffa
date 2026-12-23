@@ -98,6 +98,22 @@ local function boss(boss_id, ticks)
     end
 end
 
+-- One of the 16 weapons, `ticks` after the attack button; from 101 on, a spell.
+local function attack(id, ticks)
+    return function(rom)
+        local app = new_game(rom)
+        app.player_combat.weapon_id = id
+        local key = id > 100 and "v" or "z"
+        if id > 100 then
+            app.inventory.equipped_magic_id, app.player_mana.current_mana = 0x80 + id - 100, 99
+        end
+        app.simulation.facing = "east"
+        app.input:keypressed(key)
+        for _ = 1, ticks do app:update(app.FIXED_STEP_SECONDS) end
+        return app
+    end
+end
+
 RenderCapture.SCENES = {
     ["hill-whole"] = wide(74, 38, 34),
     ["hill-hut"] = hillside(68, 36),
@@ -127,13 +143,16 @@ RenderCapture.SCENES = {
 -- Scenes made up on the command line: `cell-X-ROW` stands the player at a picture cell of the overworld, and
 -- `view-X-ROW-WIDTH` shows WIDTH cells of the hand-designed world around it. `place-MAP-X-ROW` and
 -- `place-MAP-X-ROW-WIDTH` do the same on another guest map; `dungeon-NAME` and `dungeon-NAME-PAGE` show a dungeon's
--- rooms side by side; `boss-ID-TICKS` is a boss that long into its fight.
+-- rooms side by side; `boss-ID-TICKS` is a boss that long into its fight and
+-- `attack-WEAPON-TICKS` a swing that long after the button, or a spell for 100 and its number.
 function RenderCapture.scene(name)
     if RenderCapture.SCENES[name] or name:match("^dungeon%-") then return RenderCapture.SCENES[name] or new_game end
     local map, at_x, at_row, across = name:match("^place%-(%x%x)%-(%d+)%-(%d+)%-?(%d*)$")
     if map then return place(tonumber(map, 16), tonumber(at_x), tonumber(at_row), tonumber(across)) end
     local boss_id, ticks = name:match("^boss%-(%d+)%-(%d+)$")
     if boss_id then return boss(tonumber(boss_id), tonumber(ticks)) end
+    local attack_id, attack_ticks = name:match("^attack%-(%d+)%-(%d+)$")
+    if attack_id then return attack(tonumber(attack_id), tonumber(attack_ticks)) end
     local x, row = name:match("^cell%-(%d+)%-(%d+)$")
     if x then return hillside(tonumber(x), tonumber(row)) end
     local width

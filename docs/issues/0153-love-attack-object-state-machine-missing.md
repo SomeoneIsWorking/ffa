@@ -62,8 +62,8 @@ Two product bugs the differential found, both fixed at their root:
 The table shape also changed to match the guest: `wAttackFrameFunctions` is seven fixed bytes, so a
 retired slot stays in the table with its function byte at `$00` rather than being dropped.
 
-Carried forward: the state-2 conversion (control bit 2) and the flying sword (control kind 5) still
-refuse by name instead of running, and issue 142's blocked-launch input recovery is not wired into
+Carried forward (both run since 2026-12-23, issue 0176): the state-2 conversion (control bit 2) and the flying sword (control kind 5)
+refused by name instead of running, and issue 142's blocked-launch input recovery is not wired into
 the session.
 
 ## `$5d82` — the third retirement form (2026-10-04)

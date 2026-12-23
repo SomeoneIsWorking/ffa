@@ -91,8 +91,7 @@ function SessionSnapshot.restore(app, snapshot)
     -- wWillCharge ($d858) and wWillChargeSubPoint ($d880) are outside jp_02_71fb's payload and
     -- wRndState0/1 ($c0b0-$c0b1) reseed on load, so a load re-primes the Will bar from live state
     -- instead of restoring a persisted charge or RNG seed. Proven by check_save_contract_oracle.py.
-    app.attack_runtime.timeline = nil
-    app.attack_runtime.hit_targets = {}
+    app.attack_runtime:destroy_all()
     app.projectile_runtime:clear()
     app.status_infliction:reset()
     app.attack.state = app.attack.NORMAL

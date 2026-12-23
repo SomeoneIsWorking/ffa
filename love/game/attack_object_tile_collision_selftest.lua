@@ -32,23 +32,31 @@ local function room_tiles(word, writes)
     }
 end
 
+local function launch(animation_type, step, special)
+    return { animation_type = animation_type, step = step or 1, special = special == true, facing = 0 }
+end
+
 -- attackTile 01:51E1 through the probe: the Mattock (type $46) clears a class-2 rock, the sword does not.
 local function check_attack_tiles(anchor)
     local writes = {}
     local rocks = AttackCollision.new(world("0"), nil, room_tiles(0x0502, writes))
-    local swung = rocks:probe(0x48, { x = 48, y = 64 }, anchor, 0x01)
+    local swung = rocks:probe(0x48, { x = 48, y = 64 }, anchor, launch(0x01))
     assert(swung.ok and swung.allowed and swung.attack_class == 2 and #writes == 0,
         "the sword's animation type 1 leaves a Mattock rock alone")
-    local dug = rocks:probe(0x48, { x = 48, y = 64 }, anchor, 0x46)
+    local dug = rocks:probe(0x48, { x = 48, y = 64 }, anchor, launch(0x46))
     assert(dug.ok and dug.allowed and #writes == 1 and writes[1].command.tile == 0
         and writes[1].command.x == 3 and writes[1].command.y == 3 and writes[1].room.x == 7 and writes[1].room.z == 5,
         "the Mattock's type $46 writes metatile 0 over the rock's metatile (3,3)")
-    local chain = AttackCollision.new(world("0"), nil, room_tiles(0x0501, writes)):probe(0x48, { x = 48, y = 64 },
-        anchor, 0x03)
-    assert(not chain.ok and chain.error:find("attackTileChain", 1, true))
+    -- attackTileChain 01:5214: only the chain ($3), and only three records out, four with a full Will bar.
+    local function chain(animation_type, step, special)
+        return AttackCollision.new(world("0"), nil, room_tiles(0x0501, writes)):probe(0x48, { x = 48, y = 64 }, anchor,
+            launch(animation_type, step, special))
+    end
+    assert(chain(0x03, 3).pull and not chain(0x03, 2).pull and not chain(0x01, 3).pull)
+    assert(chain(0x03, 4, true).pull and not chain(0x03, 3, true).pull)
     local script = AttackCollision.new(world("0"), nil, room_tiles(0x0507, writes)):probe(0x48, { x = 48, y = 64 },
-        anchor, 0x01)
-    assert(not script.ok and script.error:find("attackTileRunScript", 1, true))
+        anchor, launch(0x01))
+    assert(script.ok and script.script.index == 0x0B and script.script.collision_flags == 0x48)
     local unmapped = AttackCollision.new(world("0"), nil):preflight(0x48, { x = 48, y = 64 }, anchor)
     assert(not unmapped.ok, "an attack object's class needs the room tiles")
 end

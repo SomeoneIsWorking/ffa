@@ -1,6 +1,7 @@
 -- Draws one host frame from the App's state: the error panel, the ROM setup, the title screen, or the
 -- session (diorama or offstage frame) under its HUD, status window, message, level-up, menu, shop and
 -- story overlay. It reads state and mutates no gameplay owner.
+local AttackView = require("love.app.attack_view")
 local Diorama = require("love.render.diorama")
 local StatusPalette = require("love.render.status_palette")
 local LevelUpRender = require("love.render.level_up")
@@ -34,7 +35,8 @@ local function draw_session(app, width, height)
         Diorama.draw(app.world, app.simulation, width, height, app.props, app.actors,
             app.projectile_runtime.projectiles, app.chests, app.room_art_runtime:current(),
             app.room_story_visual_effects, { scheme = app:colour_scheme(), settings = app.settings,
-                tree = app.world_maps.tree, boss = app.boss_fight and app.boss_fight.runtime, view = app.whole_view,
+                tree = app.world_maps.tree, boss = app.boss_fight and app.boss_fight.runtime,
+                attacks = AttackView.list(app), view = app.whole_view,
                 outdoor_art = app.world_maps:entry(WorldMaps.START_MAP).room_art_runtime.base })
     end
     -- A capture of a whole place is the place alone.

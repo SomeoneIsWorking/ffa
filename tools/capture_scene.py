@@ -29,7 +29,7 @@ HILLSIDE = ("hill-hut", "hill-landing", "hill-ledges", "hill-east", "hill-meadow
 SCENES = ("spawn", "topple", "topple-inn", "cave", "bogards-house", "bogards-shutter", *HILLSIDE)
 # The player at a picture cell of the overworld, or WIDTH cells of the designed world around it.
 MADE_UP = re.compile(r"cell-\d+-\d+|view-\d+-\d+-\d+|place-[0-9a-f]{2}-\d+-\d+(-\d+)?|dungeon-[a-z-]+(-\d+)?"
-                     r"|boss-\d+-\d+")
+                     r"|boss-\d+-\d+|attack-\d+-\d+")
 COLOUR_MODES = ("gb", "colour")
 OUTPUT_DIRECTORY = ROOT / "scratch" / "screenshots"
 HIDDEN_HELP_MARKER = "love --hidden path/to/game"

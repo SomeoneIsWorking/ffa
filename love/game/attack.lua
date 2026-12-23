@@ -6,6 +6,9 @@ Attack.__index = Attack
 Attack.NORMAL = 0
 Attack.NORMAL_ALTERNATE = 1
 Attack.ATTACK = 2
+-- The special attacks' own states: the sword out and back again, the spin, and the fire that looks for its
+-- target (01:4D8F, 01:4C5D, 01:4DCB, 01:4C3E). love/app/player_attack.lua runs them.
+Attack.FLYING_SWORD, Attack.SWORD_RETURN, Attack.SPINNING, Attack.HOMING_FIRE = 3, 4, 5, 6
 Attack.A_BUTTON = 16
 Attack.B_BUTTON = 32
 -- wPlayerSpecialFlags bit 1 is the Dark graphic effect, which setDarkGraphicEffect/removeDarkGraphicEffect

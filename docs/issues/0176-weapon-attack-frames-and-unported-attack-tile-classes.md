@@ -1,11 +1,11 @@
 ---
 id: 176
 title: Weapons launch only the sword frame, and two attack-tile classes and item hit damage are unported
-status: open
+status: resolved
 symptom: The Axe, Sickle, Chain and Morning Star swing the sword's attack frame, so they cut no trees, bushes or grass; a chain post or a script tile refuses by name; a Mattock hit on an NPC raises an error.
 tags: love,combat,attack,tiles,S007
 created: 2026-10-09
-updated: 2026-10-09
+updated: 2026-12-23
 state-items: S007
 ---
 
@@ -31,3 +31,19 @@ NPC is not traced and raises.
 Decode the weapon frame set from weaponAnimations and attackFrames, select it by the equipped
 weapon on equip and load as the guest does, and port the chain pull, the tile script and item hit
 damage from the disassembly.
+
+## Resolution (2026-12-23)
+
+`AttackAssets.decode_animation_set` decodes every frame attackFrames `01:5E1D` points at, with its own pictures, and the frame of each
+weapon and item; `love/app/attack_launch.lua` picks by the equipped weapon at the press. Function states 02 and 04-07, the frame started
+beside another, the flying sword and its return, the spin and the homing fire run in `love/game/active_attack.lua` and
+`love/app/player_attack.lua`; `love/app/attack_effects.lua` has the chain's pull, the tile script and Ice's snowman. An item that swings
+(the Mattock) hits with the weapon's power and its own elements. `tools/check_player_attack_oracle.py` still agrees on 355 cases and
+4,367 ticks; `love/app/player_attack_selftest.lua` plays all of it through the App.
+
+Found on the way: an NPC's recoil ran its timer every tick instead of every time its behaviour delay ran out (`03:404A`), so a slow NPC
+recovered about ten times too soon, and it was never pushed back (`03:4118`). Both are as the guest has them now.
+
+Departures, on purpose: the flying sword brings the player back to exactly where it left (FFA can stop a few pixels past, where the
+authored world may have no floor), and Ice only wounds a boss (FFA would take a part of it out of the object table and leave a fight
+that nothing ends).

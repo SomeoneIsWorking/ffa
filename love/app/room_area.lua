@@ -3,6 +3,7 @@
 -- script's room load ($F3/$F4) both end here, so the two paths cannot disagree about what an area owns.
 local BossFight = require("love.app.boss_fight")
 local ChestSession = require("love.app.chest_session")
+local PlayerAttack = require("love.app.player_attack")
 
 local RoomArea = {}
 
@@ -11,6 +12,8 @@ function RoomArea.install(app, current)
         app.world, app.simulation, app.message_controller, app.room_session.runner)
     if not chest_session then return { ok = false, error = chest_error } end
     BossFight.enter_room(app, current.room)
+    -- playerAttackDestroy 01:4417 (instant), 01:43E7 (shutter): nothing flies on into a room.
+    PlayerAttack.stop(app)
     app.actors, app.targets = current.actors, current.actors
     app.room_npc_lifecycle = current.lifecycle
     app.chests = current.lifecycle.chests

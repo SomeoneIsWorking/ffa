@@ -14,7 +14,9 @@ Player.MOOGLE_ANIMATION_OFFSET = 0xC0
 Player.MOOGLE_TILE_FIRST = 0x9C
 Player.MOOGLE_TILE_LAST = 0xB3
 -- The base offsets getModifiedPlayerState 01:495D and playerDamagedEffect 01:4B4D hand the sprite loader.
-Player.SPECIAL_TILE_ORDER_BASE = { hurt = 0x20, minecart = 0xA0, down = 0xB0 }
+-- The swing poses are the high nibble of an attack record's control byte (call_01_5d98).
+Player.SPECIAL_TILE_ORDER_BASE = { hurt = 0x20, minecart = 0xA0, down = 0xB0,
+    swing_40 = 0x40, swing_50 = 0x50, swing_60 = 0x60, swing_70 = 0x70, swing_90 = 0x90 }
 Player.FORM_TILE_ORDER_BASE = {
     chocobo = 0x100,
     chocobot = 0x120,

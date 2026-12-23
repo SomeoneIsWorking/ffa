@@ -1,8 +1,7 @@
 local Combat = require("love.game.combat")
 local ActiveAttack = require("love.game.active_attack")
-local TargetHit = require("love.game.target_hit")
-local WeaponDamage = require("love.game.weapon_damage")
-local MagicDamage = require("love.game.magic_damage")
+local AttackHit = require("love.game.attack_hit")
+local Homing = require("love.game.attack_homing")
 local AttackPlacement = require("love.game.attack_record_placement")
 local AttackAssets = require("love.assets.attack")
 
@@ -16,15 +15,17 @@ local AttackAssets = require("love.assets.attack")
 -- frequency: bank00's tile seam runs when moveGridlessObject moves a slot, not once per tick. The
 -- enemy scan rides that same seam for the same reason (see _scan), so a steady tick queries neither.
 --
--- wMainGameState is NOT owned here. Attack owns that byte (see love/game/attack.lua): the launch,
--- the state-$02 gate and the two $00 restores are writes to it, and a second copy is how issue 142
--- lost the connection between the table and the player state.
+-- wMainGameState is NOT owned here. Attack owns that byte (see love/game/attack.lua); a control byte that
+-- asks for another state leaves it in `requested_state` for love/app/player_attack.lua to take.
 local AttackRuntime = {}
 AttackRuntime.__index = AttackRuntime
 
 AttackRuntime.SLOT_COUNT = 7
--- 03:4724 and 04:44AE: the Blood Sword gives a quarter of the damage back as HP.
-AttackRuntime.BLOOD_SWORD_ID, AttackRuntime.IMMUNE_SFX = 9, TargetHit.IMMUNE_SFX
+-- playerUseWeaponOrItem 01:5B96: a frame of this range leaves wAttackRange as it is.
+AttackRuntime.KEEPS_RANGE = 0xFF
+-- playerOrFriendlyAttackCollisionHandling 01:5CEE: Ice turns what it strikes into a snowman, and the other
+-- spells leave their impact on it.
+AttackRuntime.ICE_CLASS, AttackRuntime.SPELL_CLASS = 0x5A, 0x50
 
 -- bank00 initSpecialAttackTimer $2ec9 arms timer $01e0 from timerNew, bank01 useSpecialAttack
 -- $5a8f-$5a92 starts it, and bank01 gameStateSpecialAttack $4ddf is what checks it. The budget is
@@ -67,6 +68,11 @@ function AttackRuntime.new()
         last_pass = nil,
         slots = {},
         special_timer = 0,
+        spinning = false,
+        attack_range = 0,
+        stream_index = 0,
+        player = nil,
+        targets = {},
         homing_target = nil,
         attack_animation_frame = 0,
         frame_source = nil,
@@ -74,8 +80,10 @@ function AttackRuntime.new()
     }, AttackRuntime)
 end
 
--- `hooks`: heal_player(amount) and strike_projectile(position, range_pixels), which answers whether a
--- projectile was there to be struck out of the air.
+-- `hooks`: heal_player(amount); strike_projectile(position, range_pixels), which answers whether a
+-- projectile was there to be struck out of the air; freeze(target), which answers the snowman in its place
+-- or nil; weigh_down(snowman), which tries the tiles under it; pull_player(), which draws the player on by a
+-- chain and answers the new position; and run_script(script) for a tile that runs one.
 -- `sound_effect_request` is the playback boundary, injected: the damage reaction's play_sfx id is
 -- handed to it at the moment the hit is applied, so it is dispatched once and never re-read from
 -- a field that still holds last tick's value.
@@ -87,6 +95,11 @@ function AttackRuntime:configure(player_combat, random_state, source_projector, 
     self.collision_query = collision_query
     self.sound_effect_request = sound_effect_request
     self.hooks = hooks or {}
+end
+
+-- The decoded frames a launch can call for: frame_source(type) and the homing fire's curves.
+function AttackRuntime:set_frames(frame_source, homing_patterns)
+    self.play_frames, self.homing_patterns = frame_source, homing_patterns
 end
 
 -- The player's attack occupies the slot its frame header names (bank01 playerAttackObjectInit
@@ -108,52 +121,98 @@ end
 -- separate routines and the launch calls neither -- which is how a launch could leave the player in
 -- attack state $02 with no slot and no scheduled completion.
 --
--- `position` is the player's authored position. The record destinations are relative to the player
--- object's source Y/X, which `source_projector` (Terrain:source_pixel_position) gives once here; the
--- player does not move while a slot is live, so it is the Y/X every later record application reads.
-function AttackRuntime:begin(frame_definition, program, facing, position, targets, spell_attack)
-    local player_source = type(self.source_projector) == "function" and self.source_projector(position) or nil
-    if not player_source then
+-- `position` is the player's authored position, `context` what is launched: `special` with a full Will bar
+-- (useEquippedWeaponOrItem 01:5A86), and the spell or item with its power and elements.
+-- Answers the guest's flag: whether the launch frame left a survivor. A weapon thrown at once does not.
+function AttackRuntime:begin(frame_definition, program, facing, position, targets, context)
+    if not self:_place_player(position, facing) then
         self.last_error = "attack launch has no player source position"
         return false
     end
-    local slot = ActiveAttack.new(0)
-    if not slot:begin(frame_definition, program, facing, position, player_source) then
-        return false
+    if not frame_definition or type(frame_definition.programs) ~= "table" then return false end
+    self.stream_index = 0
+    for index, candidate in ipairs(frame_definition.programs) do
+        if rawequal(candidate, program) then self.stream_index = index - 1 end
     end
-    local index = frame_definition.object_id or 0
-    if index < 0 or index >= AttackRuntime.SLOT_COUNT then
-        return false
-    end
-    slot.slot = index
-    self.slots[index + 1] = slot
-    self.timeline = slot
-    self.spell_attack = spell_attack
-    self.special_timer = spell_attack and AttackRuntime.SPECIAL_ATTACK_TICKS or 0
-    self.last_hit_target = -1
-    self.last_collision_direction = 0
-    self.last_hit_damage = -1
-    slot.speed_timer = 1
-    local launched = slot:tick(0, function(active, candidate)
-        return self:_placement_verdict(active, candidate)
-    end)
+    if context and context.stream_index then self.stream_index = context.stream_index end
+    local spends = context and (context.attack_spell or context.no_effect)
+    self.spell_attack = spends and context or nil
+    self.special_timer = context and context.special and AttackRuntime.SPECIAL_ATTACK_TICKS or 0
+    self.spinning, self.requested_state, self.script_control = false, nil, false
+    self.last_hit_target, self.last_collision_direction, self.last_hit_damage = -1, 0, -1
+    self.targets, self.frame_source = targets or {}, self.play_frames
+    self.attack_animation_frame = frame_definition.animation_type or 0
+    local launched = self:_launch(frame_definition, program, ActiveAttack.FUNCTION_NORMAL)
     if not launched.ok then
-        -- A control byte this port does not model refuses from inside the launch's own function call, so
-        -- the slot has already applied its record and is still live. Nothing in the guest refuses here,
-        -- so this is the one-slot form: the launched slot stops and the other six are left alone, which
-        -- is how a stopped slot reads in WRAM.
         self.last_error = launched.error
-        self:_retire_slot(index)
         return false
     end
-    if not slot.active then
-        -- The launch frame retired on the spot, which is the guest's `or A,$00` at $5b40 returning
-        -- Z. The guest keeps the slot in its table with the function byte at $00, so the entry stays
-        -- observable here rather than vanishing.
-        return false
+    self.timeline = self.slots[launched.slot + 1]
+    return launched.survivors > 0
+end
+
+function AttackRuntime:_place_player(position, facing)
+    local source = type(self.source_projector) == "function" and position and self.source_projector(position) or nil
+    if not AttackPlacement.is_source_position(source) then return false end
+    self.player = { position = { x = position.x, y = position.y, z = position.z },
+        source = { x = source.x, y = source.y }, facing = facing or self.player and self.player.facing or 0 }
+    for index = 1, AttackRuntime.SLOT_COUNT do
+        local slot = self.slots[index]
+        if slot and slot.active and slot.player_source then
+            slot.anchor_position, slot.player_source = self.player.position, self.player.source
+        end
     end
-    self:_scan(slot, targets)
     return true
+end
+
+-- playerUseWeaponOrItem 01:5B6D for one slot, and the slot's function once: the launch of a swing, of the
+-- frame beside it and of an impact alike.
+function AttackRuntime:_launch(frame, program, function_state)
+    local index = frame.object_id or 0
+    if index < 0 or index >= AttackRuntime.SLOT_COUNT then return failure("attack frame names no attack slot") end
+    local slot = self.slots[index + 1] or ActiveAttack.new(index)
+    slot.slot = index
+    local installed
+    if function_state == ActiveAttack.FUNCTION_EFFECT then
+        installed = slot:begin_effect(frame, program)
+    else
+        installed = slot:begin(frame, program, self.player.facing, self.player.position, self.player.source)
+        slot.speed_timer = 1
+    end
+    if not installed then return failure("attack frame has no stream to launch") end
+    self.slots[index + 1], self.selected_slot = slot, slot
+    if frame.range_pixels ~= AttackRuntime.KEEPS_RANGE then self.attack_range = frame.range_pixels end
+    -- $5be5: the launch sound is two bytes before the stream; playSFX masks the request to seven bits.
+    if program.launch_sfx and type(self.sound_effect_request) == "function" then
+        assert(self.sound_effect_request(program.launch_sfx % 0x80) ~= nil,
+            "the attack runtime sound effect boundary refused a request")
+    end
+    local ran = self:_run_slot(slot, 0)
+    if not ran.ok then return ran end
+    return { ok = true, slot = index, survivors = ran.survivors }
+end
+
+-- One slot's function with the scan its move carries: a blow that takes the slot out leaves no survivor.
+function AttackRuntime:_run_slot(slot, input_direction)
+    local moved = false
+    local result = slot:tick(input_direction, function(active, candidate)
+        if self.script_control then return script_controlled_placement() end
+        local verdict = self:_placement_verdict(active, candidate)
+        moved = verdict.allowed == true
+        return verdict
+    end, self)
+    if not result.ok then
+        -- What refuses stops; the rest of the table is left alone.
+        self.last_error = result.error
+        self:_retire_slot(slot.slot)
+        return failure(result.error)
+    end
+    local survivors = result.survivors or 0
+    if moved and slot.active then
+        self:_scan(slot)
+        if not slot.active then survivors = 0 end
+    end
+    return { ok = true, survivors = survivors }
 end
 
 -- bank01 runPlayerAttackObjectFunctions ($52b3): one pass over the seven bytes of
@@ -175,31 +234,16 @@ end
 function AttackRuntime:dispatch_pass(targets, input_direction, script_control)
     local ran = false
     local survivors = 0
+    if targets then self.targets = targets end
+    self.script_control = script_control == true
     for index = 1, AttackRuntime.SLOT_COUNT do
         local slot = self.slots[index]
         if slot then
             ran = true
-            -- bank00 $0938: the object move is where the scan runs, and the seam is this callback. A
-            -- record application that never reached the seam -- one that only waited on the speed timer
-            -- -- did not scan, which is the frequency the guest's own recovery transition depends on.
-            local applied = false
-            local placement = script_control and script_controlled_placement
-                or function(active, candidate)
-                    applied = true
-                    return self:_placement_verdict(active, candidate)
-                end
-            local result = slot:tick(input_direction or 0, placement, self)
-            if not result.ok then
-                -- The same refusal as the launch: the slot that refused stops and contributes no
-                -- survivor, and the rest of the table is untouched.
-                self.last_error = result.error
-                self:_retire_slot(index - 1)
-                return { ok = false, ran = ran, survivors = survivors }
-            end
-            if applied then
-                self:_scan(slot, targets)
-            end
-            survivors = survivors + (result.survivors or 0)
+            if slot.active then self.selected_slot = slot end
+            local result = self:_run_slot(slot, input_direction or 0)
+            if not result.ok then return { ok = false, ran = ran, survivors = survivors } end
+            survivors = survivors + result.survivors
         end
     end
     return { ok = true, ran = ran, survivors = survivors }
@@ -208,34 +252,26 @@ end
 -- One whole continuing frame: the dispatcher pass plus the two things bank01 runs around it. That is
 -- bank01 gameStateAttack $4ea9-$4ee1 with the state writes left out, because Attack owns that byte.
 --
---   $4ddf  gameStateSpecialAttack's timerCheckExpiredOrTickAllTimers -- the special attack's budget
---   $4ea0  playerAttackDestroy once that budget has run out
---   $4ebc  call_00_2f3e's player-animation refresh, which writes nothing into this table
+-- `player` is { position, facing } on a tick that can find the player elsewhere than the last: every record
+-- lies around the place the player has now (01:5538).
 --
--- The budget expiry deliberately does not restore wMainGameState itself. bank01 $4de3-$4ea5 does, but
--- on the special attack's own state $05; under attack state $02 the expiry is just a pass that leaves
--- no survivor, and $4edc decides what that means. So the expiry tears the table down and republishes C.
---
--- `last_pass` carries the pass result so a caller branching on bank01 $52c9's C can read the flag after
--- the frame has also spent the budget, and `ran` says whether the pass had a slot to dispatch into --
--- which is how a continuation is told from a frame the gate skipped.
-function AttackRuntime:tick(targets, input_direction)
+-- The special attack's budget only counts in the spinning state it belongs to (gameStateSpecialAttack
+-- 01:4DDC): the tick it runs out leaves no slot and no survivor, and says so in `last_pass.expired`.
+function AttackRuntime:tick(targets, input_direction, player)
+    if player then
+        assert(self:_place_player(player.position, player.facing), "the player has no source position to swing from")
+    end
     local pass = self:dispatch_pass(targets, input_direction)
     if pass.ok and self.special_timer > 0 then
         self.special_timer = self.special_timer - 1
-        if self.special_timer == 0 then
-            -- bank01 $4ea0: playerAttackDestroy, the routine that does walk all seven slots.
+        if self.special_timer == 0 and self.spinning then
             self:destroy_all()
-            pass = { ok = true, ran = true, survivors = 0 }
+            pass = { ok = true, ran = true, survivors = 0, expired = true }
         end
     end
     self.last_pass = pass
-    if not pass.ok then
-        return pass.ran
-    end
-    self:_publish_follow_up(targets)
-    if not self:is_active() then
-        self:_reset()
+    if pass.ok and not self:is_active() then
+        self:destroy_all()
     end
     return pass.ran
 end
@@ -272,69 +308,109 @@ function AttackRuntime:begin_special_effect(frame_type, anchor, frame_source)
     if not AttackPlacement.candidate(anchor, { source_x_offset = 0, source_y_offset = 0 }) then
         return failure("special effect anchor must be unsigned object pixels")
     end
-    self.homing_target = { x = anchor.x, y = anchor.y }
     self:destroy_all()
-    self.frame_source = frame_source
+    self.homing_target, self.homing_at = nil, { x = anchor.x, y = anchor.y }
+    self.frame_source, self.script_control = frame_source, true
+    self.stream_index = AttackRuntime.EFFECT_STREAM_INDEX
     self.attack_animation_frame = (frame_type - AttackRuntime.EFFECT_FRAME_DELTA) % 256
-    return self:_launch_effect_frame(nil)
+    return self:launch_follow_up(nil, ActiveAttack.FUNCTION_EFFECT)
 end
 
--- bank01 advanceAttackFrameAndCallFunction07 ($5c9f): launch attackFrames[wPlayerAttackAnimationFrame + $10] as function
--- $07 and run attackObjectFunction07 once. `requester` is the state-07 slot whose bit-3 record asked.
-function AttackRuntime:_launch_effect_frame(requester)
+-- What a slot's function asks of the table.
+
+-- advanceAttackFrameAndCallFunctionNormal 01:5B46 and advanceAttackFrameAndCallFunction07 01:5C9F: the frame
+-- $10 on, with the stream of the launch. `requester` is the slot whose control bit 3 asked, if any.
+function AttackRuntime:launch_follow_up(requester, function_state)
     local frame_type = (self.attack_animation_frame + AttackRuntime.EFFECT_FRAME_DELTA) % 256
     -- $5b6d: playerUseWeaponOrItem stores the frame type before it reads the pointer.
     self.attack_animation_frame = frame_type
-    local frame, frame_error = self.frame_source(frame_type)
+    local frame, frame_error
+    if self.frame_source then frame, frame_error = self.frame_source(frame_type) end
     if not frame then
-        return failure(string.format("special effect frame $%02x has no attack frame: %s", frame_type,
-            tostring(frame_error)))
+        return failure(string.format("attack frame $%02x does not exist: %s", frame_type, tostring(frame_error)))
     end
-    local index = frame.object_id
-    if type(index) ~= "number" or index < 0 or index >= AttackRuntime.SLOT_COUNT then
-        return failure(string.format("special effect frame $%02x names no attack slot", frame_type))
+    if requester and requester.slot == frame.object_id then
+        return failure(string.format("attack frame $%02x launches into the same slot %d that requested it, which "
+            .. "no frame of FFA does", frame_type, requester.slot))
     end
-    if requester and requester.slot == index then
-        return failure(string.format("special effect follow-up frame $%02x launches into the same slot %d"
-            .. " that requested it, which is not modelled", frame_type, index))
-    end
-    local stream = frame.programs and frame.programs[AttackRuntime.EFFECT_STREAM_INDEX + 1]
-    local slot = self.slots[index + 1] or ActiveAttack.new(index)
-    slot.slot = index
-    if not stream or not slot:begin_effect(frame, stream) then
-        return failure(string.format("special effect frame $%02x has no stream to launch", frame_type))
-    end
-    self.slots[index + 1] = slot
-    -- $5be9: playSFX masks the request to seven bits.
-    local played = self.sound_effect_request(stream.launch_sfx % 0x80)
-    assert(played ~= nil, "the attack runtime sound effect boundary refused a request")
-    local launched = slot:tick(0, script_controlled_placement, self)
+    local stream = frame.programs and frame.programs[self.stream_index + 1]
+    if not stream then return failure(string.format("attack frame $%02x has no stream to launch", frame_type)) end
+    local selected = self.selected_slot
+    local launched = self:_launch(frame, stream, function_state)
+    if requester then self.selected_slot = selected end
     if not launched.ok then
-        self.last_error = launched.error
-        self:_retire_slot(index)
-        return failure(launched.error)
+        return failure(string.format("attack frame $%02x: %s", frame_type, tostring(launched.error)))
     end
-    return { ok = true, slot = index, frame_type = frame_type }
+    launched.frame_type = frame_type
+    return launched
 end
 
--- The three state-07 callbacks (bank01 attackObjectFunction07 $5bf1).
+function AttackRuntime:enter_state(state)
+    self.requested_state = state
+    self.spinning = state == ActiveAttack.STATE_SPINNING
+end
+
+function AttackRuntime:player_direction()
+    return ActiveAttack.FACING_DIRECTION_MASKS[self.player.facing + 1]
+end
+
+-- An object's raw Y/X; a boss's part keeps its own, which can lie outside the picture.
+function AttackRuntime:_object_source(object)
+    if object.boss then return { x = object.x, y = object.y } end
+    local source = self.source_projector(object.position)
+    return source and { x = math.floor(source.x), y = math.floor(source.y) } or nil
+end
+
+function AttackRuntime:seek_target()
+    local objects = {}
+    for _, target in ipairs(self.targets) do
+        local source = Homing.is_target(target) and self:_object_source(target)
+        if source then objects[#objects + 1] = { target = target, source = source } end
+    end
+    table.sort(objects, function(a, b) return a.target.object_id < b.target.object_id end)
+    self.homing_target = Homing.pick(objects, self.player.source, self:player_direction())
+    return self.homing_target ~= nil
+end
+
+-- Where the target is now, or nil once its object is gone.
+function AttackRuntime:homing_source()
+    local target = self.homing_target
+    if not target or target.active == false then return nil end
+    return self:_object_source(target)
+end
+
+function AttackRuntime:homing_steps(pattern)
+    local curve = self.homing_patterns and self.homing_patterns[pattern + 1]
+    return curve and curve.steps
+end
+
+-- The impact lies on its target, wherever that is, and stays where it last was when the target is gone.
 function AttackRuntime:effect_anchor()
-    return self.homing_target
+    self.homing_at = self:homing_source() or self.homing_at
+    return self.homing_at
 end
 
-function AttackRuntime:launch_follow_up(slot)
-    return self:_launch_effect_frame(slot)
-end
-
--- $5c78-$5c8d. damageNpc ($48d7) finds no NPC record for the anchor object and returns, and
--- bossTakeDamage ($45fa) only spends wDamageDoneToBoss, which no boss runtime here accumulates.
+-- $5c78-$5c8d: the end of an impact spends the damage of the spell that made it, damageNpc 03:48D7 or
+-- bossTakeDamage 04:45FA, whatever is left of the recoil.
 function AttackRuntime:end_effect(slot)
-    if slot.runtime.collision_flags == AttackRuntime.EFFECT_DAMAGE_COLLISION_FLAGS
-        and not self.homing_target then
-        return failure("special effect stream ended with no homing target to damage")
+    local target = self.homing_target
+    if slot.runtime.collision_flags == AttackRuntime.EFFECT_DAMAGE_COLLISION_FLAGS and target then
+        if target.boss then
+            target.boss:spend_damage()
+        else
+            target.damage_due = true
+        end
     end
     self:destroy_all()
     return { ok = true }
+end
+
+-- .remove_attack_object 01:54B4: a thrown weapon takes the harmless object two slots down with it.
+function AttackRuntime:retire_companion_of(slot)
+    local companion = self.slots[slot.slot - 1]
+    if companion and companion.active and math.floor(companion.runtime.collision_flags / 0x10) == 4 then
+        companion:retire_preserving_step()
+    end
 end
 
 -- bank01 playerAttackObjectInit ($59d0) resets one slot: collision class $40, the $00f8 start
@@ -358,35 +434,35 @@ end
 -- attack. The seven-byte table itself survives, so a retired slot still reports function $00 rather
 -- than disappearing, and a probe can read what the launch left behind.
 function AttackRuntime:destroy_all()
+    self:_clear_slots()
+    self.timeline, self.spell_attack = nil, nil
+    self.special_timer, self.spinning = 0, false
+end
+
+function AttackRuntime:_clear_slots()
     for index = 1, AttackRuntime.SLOT_COUNT do
         local slot = self.slots[index]
         if slot and slot.active then
             slot:retire_preserving_step()
         end
     end
-    self.timeline = nil
-    self.spell_attack = nil
-    self.special_timer = 0
-end
-
-function AttackRuntime:_reset()
-    self:destroy_all()
 end
 
 function AttackRuntime:_placement_verdict(slot, candidate)
     if type(self.collision_query) ~= "function" then
         return { allowed = false, error = "attack runtime placement is not configured" }
     end
-    local anchor = slot.anchor_position
-    local resolved = candidate or AttackPlacement.candidate(slot.player_source, slot.current_record)
-    if not resolved then
-        return { allowed = false, error = "attack record has no source-pixel destination" }
-    end
-    local collision = self.collision_query(slot.definition.collision_flags, resolved, anchor,
-        slot.definition.animation_type)
+    -- An impact that a script did not make lies in the player's room.
+    local collision = self.collision_query(slot.runtime.collision_flags, candidate, self.player.position,
+        { animation_type = self.attack_animation_frame, step = slot.current_step,
+            special = self.stream_index >= ActiveAttack.SPECIAL_HOLDING_STREAM_BASE, facing = self.player.facing })
     if type(collision) ~= "table" or collision.ok ~= true or type(collision.allowed) ~= "boolean" then
         return { allowed = false, error = "attack record collision preflight returned an invalid result" }
     end
+    if collision.pull and self.hooks.pull_player then
+        self:_place_player(self.hooks.pull_player(), self.player.facing)
+    end
+    if collision.script and self.hooks.run_script then self.hooks.run_script(collision.script) end
     return collision
 end
 
@@ -399,10 +475,8 @@ end
 -- nothing, and therefore scans nothing -- which is why a pass that is only waiting on the speed timer
 -- must not resolve the current record.
 --
--- The two positions are different spaces and both are needed. The placement candidate is the
--- unsigned-byte source pixel the tile seam asks about (AttackPlacement.candidate); the overlap test
--- runs in the room's voxel space (AttackPlacement.position). The candidate is deliberately not reused
--- here: it has no z, and passing it as the attack position would scan in source pixels.
+-- The overlap test runs in the room's voxel space, where an object's raw byte past the picture's right or
+-- bottom edge is one before its left or top edge.
 --
 -- `direction` is the guest's register D, not the frame's launch facing: bank01
 -- attackObjectFunctionNormal reloads D from the slot's own direction byte at $5509-$5511 before its
@@ -410,126 +484,87 @@ end
 -- travels: bank03 processHitNpc's checkObjectsCollisionDirection ($4a63) and every `and A,$0f` in the
 -- caller's direction chain read the low nibble, and the diagonals carry bit 7 to say "flip the
 -- diagonal", so $84 is facing $04 and not facing $84.
-function AttackRuntime:_scan(slot, targets)
-    if not slot or not slot.active or not slot.current_record then
-        return true
-    end
+local WRAP_X, WRAP_Y = 208, 176
+
+function AttackRuntime:position_of(source_x, source_y)
+    local player = self.player
+    local x = source_x > WRAP_X and source_x - 0x100 or source_x
+    local y = source_y > WRAP_Y and source_y - 0x100 or source_y
+    return { x = player.position.x + (x - player.source.x) * AttackPlacement.VOXEL_SCALE, y = player.position.y,
+        z = player.position.z + (y - player.source.y) * AttackPlacement.VOXEL_SCALE }
+end
+
+function AttackRuntime:_scan(slot)
+    slot.current_position = self:position_of(slot.runtime.source_x, slot.runtime.source_y)
+    self:_strike({ object_id = slot.slot, collision_flags = slot.runtime.collision_flags,
+        range_pixels = self.attack_range, position = slot.current_position, direction = slot.runtime.selector % 16 })
+end
+
+-- The player's new place, where the attack drew it; the records lie around it from here on.
+function AttackRuntime:tick_player(position, facing)
+    return self:_place_player(position, facing)
+end
+
+-- The player flies behind the thrown sword as an object of the sword's class (setPlayerCollisionFlags $40,
+-- 01:4D0E) and strikes what it passes.
+function AttackRuntime:strike_with_player(targets)
+    self.targets = targets or self.targets
+    self:_strike({ object_id = 4, collision_flags = 0x40, range_pixels = self.attack_range,
+        position = self.player.position, direction = self:player_direction() })
+end
+
+local function object_class(flags)
+    return flags - flags % 0x10
+end
+
+function AttackRuntime:_strike(attack)
     self.last_error = nil
-    local anchor = slot.anchor_position
-    if not AttackPlacement.candidate(slot.player_source, slot.current_record) then
-        self.last_error = "attack record has no source-pixel destination"
-        return false
-    end
     self.collision_scans = self.collision_scans + 1
-    local attack = {
-        object_id = slot.definition.object_id,
-        collision_flags = slot.definition.collision_flags,
-        range_pixels = slot.definition.range_pixels,
-        record = slot.current_record,
-        position = AttackPlacement.position(anchor, slot.current_record),
-        direction = slot.runtime.selector % 16,
-    }
-    local hit = Combat.first_player_attack_hit(attack, targets or {})
+    local ice = attack.collision_flags == AttackRuntime.ICE_CLASS
+    local targets = self.targets
+    if ice then
+        -- pushableCollisionHandling 00:2D22: Ice leaves snowmen and chests alone.
+        targets = {}
+        for _, target in ipairs(self.targets) do
+            local class = object_class(target.collision_flags or 0)
+            if class ~= 0xA0 and class ~= 0xB0 then targets[#targets + 1] = target end
+        end
+    end
+    local hit = Combat.first_player_attack_hit(attack, targets)
     if not hit.hit then
         -- projectileCollisionHandling's .test_hit 09:443C.
         if self.hooks.strike_projectile then self.hooks.strike_projectile(attack.position, attack.range_pixels) end
-        return true
-    end
-    self.last_hit_target = hit.target_id
-    self.last_collision_direction = hit.collision_direction
-    self:_apply_hit(targets or {}, hit)
-    return true
-end
-
-function AttackRuntime:_publish_follow_up(targets)
-    if self.timeline and self.timeline.active then
         return
     end
-    local slot = self.timeline
-    if not slot or not self.spell_attack then
-        return
-    end
-    local follow_up_type = slot:follow_up_type()
-    local follow_up_frame = follow_up_type and self.spell_attack.follow_up_frames
-        and self.spell_attack.follow_up_frames[follow_up_type]
-    if not follow_up_frame then
-        return
-    end
-    local stream_index = self.spell_attack.stream_index
-        or ActiveAttack.normal_stream_index(slot.facing, false)
-    local stream = follow_up_frame.programs[stream_index + 1]
-    if slot:begin_follow_up(follow_up_frame, stream) then
-        self.slots[(slot.slot or 0) + 1] = slot
-        self.timeline = slot
-        self:_scan(slot, targets)
-    end
-end
-
--- .immune 03:47EB: no damage, and the sound of it.
-function AttackRuntime:_turn_away()
-    self.last_hit_damage = 0
-    if type(self.sound_effect_request) == "function" then self.sound_effect_request(AttackRuntime.IMMUNE_SFX) end
-end
-
-function AttackRuntime:_apply_hit(targets, hit)
-    if hit.shielded or not self.player_combat or not self.random_state then
-        self:_turn_away()
-        return
-    end
+    self.last_hit_target, self.last_collision_direction = hit.target_id, hit.collision_direction
     local target
     for _, candidate in ipairs(targets) do
-        if candidate.object_id == hit.target_id then
-            target = candidate
-            break
-        end
+        if candidate.object_id == hit.target_id then target = candidate break end
     end
     assert(target, "attack collision resolved an absent target")
-    local stats, spell = target.stats or {}, self.spell_attack
-    local damage
-    if spell and not spell.no_effect then
-        local magic_input = { attack_power = spell.magic_power,
-            magic_defense = stats.magical_defense or 0, attack_elements = spell.attack_elements,
-            weapon_bonus_elements = self.player_combat.weapon_bonus_elements,
-            weakness_mask = stats.weakness_mask or 0, immunity_mask = stats.immunity_mask or 0,
-            charge = spell.will_used or 0, random_byte = 0,
-            main_game_state = self.player_combat.main_game_state or 0 }
-        damage = MagicDamage.resolve(magic_input)
-        if damage.ok and not damage.elementally_immune and damage.base_damage > 0 then
-            magic_input.random_byte = self.random_state:next_byte()
-            damage = MagicDamage.resolve(magic_input)
-        end
-    else
-        -- An item that swings like a weapon (the Mattock, $48) strikes with the weapon's own power and its
-        -- own elements (getPlayerAttackElements 00:3DC0).
-        local random_byte = self.random_state:next_byte()
-        damage = WeaponDamage.resolve({ attack_power = self.player_combat.attack_power,
-            physical_defense = stats.physical_defense or 0,
-            attack_elements = spell and spell.attack_elements or self.player_combat.attack_elements,
-            weapon_bonus_elements = self.player_combat.weapon_bonus_elements,
-            weakness_mask = stats.weakness_mask or 0, immunity_mask = stats.immunity_mask or 0,
-            charge = self.player_combat.will_charge, random_byte = random_byte })
+    local struck = AttackHit.strike(self.player_combat, self.random_state, self.spell_attack, target, hit,
+        self.hooks.heal_player, self.sound_effect_request)
+    self.last_hit_damage = struck.damage
+    if not struck.passed and object_class(attack.collision_flags) == AttackRuntime.SPELL_CLASS then
+        self:_impact(target, ice)
     end
-    assert(damage.ok, damage.error)
-    self.last_hit_damage = damage.queued_damage
-    local turned_away = damage.elementally_immune or damage.base_damage == 0
-    if not turned_away and not (spell and not spell.no_effect)
-        and self.player_combat.weapon_id == AttackRuntime.BLOOD_SWORD_ID and self.hooks.heal_player then
-        self.hooks.heal_player(math.floor(damage.queued_damage / 4))
-    end
-    if target.boss then
-        if turned_away then
-            self.last_hit_damage = 0
-            target.boss:refuse_hit()
-        else
-            target.boss:hit(damage.queued_damage)
-        end
+end
+
+-- playerOrFriendlyAttackCollisionHandling 01:5CC6: the spell is over and its impact begins on what it struck.
+function AttackRuntime:_impact(target, ice)
+    local struck = target
+    if ice then struck = self.hooks.freeze and self.hooks.freeze(target) or nil end
+    self:_clear_slots()
+    if not struck then return end
+    self.homing_target = struck
+    if not self.frame_source then return end
+    local launched = self:launch_follow_up(nil, ActiveAttack.FUNCTION_EFFECT)
+    if not launched.ok then
+        self.last_error = launched.error
         return
     end
-    if turned_away then
-        self:_turn_away()
-        return
-    end
-    TargetHit.wound(target, damage.queued_damage, hit.collision_direction, self.sound_effect_request)
+    self.timeline = self.slots[launched.slot + 1]
+    if ice and self.hooks.weigh_down then self.hooks.weigh_down(struck) end
 end
 
 return AttackRuntime

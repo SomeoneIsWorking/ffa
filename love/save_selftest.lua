@@ -145,7 +145,7 @@ local app = {
         default_amount = 2 } }, { [1] = {} }, { [1] = { power = 4, category_flags = Inventory.CATEGORY_WEAPON },
         [17] = { power = 2, category_flags = Inventory.CATEGORY_ARMOR }, [28] = { power = 0,
             category_flags = Inventory.CATEGORY_SHIELD }, [39] = { power = 2, category_flags = Inventory.CATEGORY_HELM } })),
-    attack_runtime = { timeline = {}, hit_targets = {} }, projectile_runtime = {
+    attack_runtime = { timeline = {}, destroy_all = function(self) self.timeline = nil end }, projectile_runtime = {
         clear = function(self) self.cleared = true end,
     }, status_infliction = { reset = function(self) self.reset_called = true end },
     attack = { NORMAL = 0, state = 2, dispatch_requested = true },

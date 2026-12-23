@@ -95,6 +95,14 @@ function Simulation:push(facing, pixels)
     return moved
 end
 
+-- Whether one step toward `facing` crosses into another room.
+function Simulation:leaves_room(facing)
+    local step, position = STEPS[facing], self.position
+    local room = self.navigation:room_position(position)
+    local entered = self.navigation:room_position({ x = position.x + step.x, y = position.y, z = position.z + step.z })
+    return not room or not entered or entered.x ~= room.x or entered.z ~= room.z
+end
+
 function Simulation:set_form(form)
     if not PlayerForm.is_valid(form) then
         return { ok = false, error = "unknown player form " .. tostring(form) }

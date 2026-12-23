@@ -89,9 +89,7 @@ function App.new(filesystem, arguments)
         progression_tables = nil,
         behavior_table = nil,
         projectile_definitions = nil,
-        attack_frame = nil,
-        attack_programs = nil,
-        item_attack_frames = nil,
+        attack_animations = nil,
         accumulator = 0,
         world_maps = nil,
         world = nil,
@@ -184,9 +182,7 @@ function App:load(rom_bytes)
     self.player_poses = decoded.player_poses
     self.behavior_table = decoded.behavior_table
     self.projectile_definitions = decoded.projectile_definitions
-    self.attack_frame = decoded.attack_frame
-    self.attack_programs = decoded.attack_frame and decoded.attack_frame.programs
-    self.item_attack_frames = decoded.item_attack_frames
+    self.attack_animations = decoded.attack_animations
     self.item_tables = decoded.item_tables
     self.progression_tables = decoded.progression_tables
     if decoded.vendor_inventories then

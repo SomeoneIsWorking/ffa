@@ -82,7 +82,7 @@ end
 
 local function kill_all(app)
     for _, target in ipairs(app.targets) do
-        target.pending_damage, target.damage_timer = 0x8000 + target.current_hp, 1
+        target.pending_damage, target.damage_timer, target.behavior_delay = 0x8000 + target.current_hp, 1, 1
     end
 end
 

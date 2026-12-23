@@ -17,6 +17,8 @@ function TargetHit.wound(target, damage, collision_direction, sound)
         assert(sound(reaction.play_sfx) ~= nil, "the hit sound effect boundary refused a request")
     end
     for key, value in pairs(reaction.state) do target[key] = value end
+    -- 03:4A43: what it was doing ends, on the 8 px grid; a jump (behaviour $20 and up) goes on.
+    target.recoil_began = reaction.snap_to_grid or nil
 end
 
 -- A follower's projectile on an NPC or a boss's part: its own element and power against the plain physical

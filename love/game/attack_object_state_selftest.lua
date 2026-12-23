@@ -1,6 +1,6 @@
 -- Attack-object state machine selftest: the state-3 wrap, the state-8 steering table, the placement
--- frequency, the seven-slot table, the special attack budget, and the control bytes this port
--- refuses instead of guessing. It uses synthetic frame headers and record streams so it asserts the
+-- frequency, the seven-slot table, the special attack budget, the thrown weapon and the frame launched
+-- beside another. It uses synthetic frame headers and record streams so it asserts the
 -- product's own state machine and never the ROM.
 --
 -- The guest evidence behind each assertion is tools/check_player_attack_oracle.py against
@@ -185,7 +185,7 @@ local function assert_special_attack_budget_expires_the_slot()
         function() return { ok = true, allowed = true } end)
     local definition = frame(1, 2, 0x48)
     definition.programs[1] = program(wrapping_records(8))
-    assert(special:begin(definition, definition.programs[1], 0, ANCHOR, {}, {}))
+    assert(special:begin(definition, definition.programs[1], 0, ANCHOR, {}, { special = true }))
     assert(special:special_timer_remaining() == AttackRuntime.SPECIAL_ATTACK_TICKS,
         "a special attack does not carry the 480-tick budget")
     assert(AttackRuntime.SPECIAL_ATTACK_TICKS == 480)
@@ -202,59 +202,53 @@ local function assert_special_attack_budget_expires_the_slot()
     assert(runtime:special_timer_remaining() == 0)
 end
 
--- A control byte this port does not model refuses with its reason; it never takes the normal path.
-local function assert_unmapped_control_bytes_refuse()
-    -- Bit 2 and control kind 5 apply the record and then refuse on the conversion, so the seam has
-    -- already run once. Control bit 3 is NOT in this set: it is the modelled +$10 follow-up frame,
-    -- asserted separately below, because the guest enters it rather than refusing on it.
-    local cases = {
-        { control = 0x04, reason = "control bit 2", queries = 1 },
-        { control = 0x05, reason = "control kind 5", queries = 1 },
-    }
-    for _, case in ipairs(cases) do
-        local definition = frame(1, 0, 0x48)
-        definition.programs[1] = program({ record(case.control, 0x11, 0, 0) })
-        local runtime = AttackRuntime.new()
-        local tally = { count = 0 }
-        runtime:configure(nil, nil, function() return ANCHOR end,
-            function() tally.count = tally.count + 1; return { ok = true, allowed = true } end)
-        -- The launch frame applies the entry record, so a control byte this port does not model
-        -- refuses from begin() itself rather than from the first tick.
-        assert(not runtime:begin(definition, definition.programs[1], 0, ANCHOR, {}))
-        local message = runtime.last_error
-        assert(type(message) == "string" and message:find(case.reason, 1, true),
-            "control byte " .. string.format("$%02x", case.control) .. " did not refuse with its "
-            .. case.reason .. " reason, but " .. tostring(message))
-        assert(not runtime:is_active(), "a refused control byte left the attack alive")
-        assert(tally.count == case.queries,
-            "a refused control byte ran the collision seam " .. tally.count .. " times")
-    end
-    -- The kind-5 flying sword is a conversion the state-1 owner names, so a control byte that is
-    -- otherwise ordinary still has to refuse rather than fall through to the next record.
-    local definition = frame(1, 0, 0x48)
-    definition.programs[1] = program({ record(0x05, 0x11, 0, 0), record(0x00, 0x12, 0, 0) })
+local function free_runtime()
     local runtime = AttackRuntime.new()
     runtime:configure(nil, nil, function() return ANCHOR end,
         function() return { ok = true, allowed = true } end)
-    assert(not runtime:begin(definition, definition.programs[1], 0, ANCHOR, {}))
-    assert(runtime.last_error and runtime.last_error:find("control kind 5", 1, true))
-    -- Control bit 3 is the +$10 follow-up: the record applies normally and the slot publishes the
-    -- follow-up animation type instead of refusing.
-    local follow = frame(1, 0, 0x48)
-    -- Only a frame that names its animation type can publish the +$10 follow-up; a decoded frame
-    -- always does, and AttackRuntime:begin refuses to guess the type without one.
-    follow.animation_type = 1
-    follow.programs[1] = program({ record(0x08, 0x11, 0, 0) })
-    local follow_runtime = AttackRuntime.new()
-    follow_runtime:configure(nil, nil, function() return ANCHOR end,
-        function() return { ok = true, allowed = true } end)
-    assert(follow_runtime:begin(follow, follow.programs[1], 0, ANCHOR, {}))
-    assert(follow_runtime.last_error == nil, "control bit 3 refused: " .. tostring(follow_runtime.last_error))
-    local follow_slot = follow_runtime.slots[1]
-    assert(follow_slot ~= nil, "the launched slot is missing from the table")
-    assert(follow_slot:follow_up_type() == follow.animation_type + 0x10,
-        "control bit 3 did not publish the +$10 follow-up type")
-    assert(follow_runtime:is_active(), "control bit 3 retired the slot instead of following up")
+    return runtime
+end
+
+-- jr_01_55a9 and attackObjectFunction02 $53f2: control bit 2 throws the slot from the player's place at the
+-- record's speed, the launch counts no survivor, and the flight ends at the picture's edge. With the low bits 5
+-- it also asks for the flying sword's state.
+local function assert_a_throw_flies_to_the_edge()
+    for control, state in pairs({ [0x04] = false, [0x05] = ActiveAttack.STATE_FLYING_SWORD }) do
+        local definition, thrown = frame(2, 1, 0x48), record(control, 6)
+        thrown.flight = { record(0, 0x11, -4, 2), record(0, 0x21, 4, 2) }
+        definition.programs[1] = program({ thrown })
+        local runtime = free_runtime()
+        assert(not runtime:begin(definition, definition.programs[1], 0, ANCHOR, {}), "a throw counted a survivor")
+        assert(runtime.last_error == nil and runtime:is_active(), tostring(runtime.last_error))
+        assert((runtime.requested_state or false) == state, "the throw asked for the wrong player state")
+        local sample = runtime.slots[2]:sample()
+        assert(sample.function_state == ActiveAttack.FUNCTION_THROWN and sample.collision_flags == 0x4A
+            and sample.x == 64 + 6 + 2 and sample.y == 64 - 4, "the flight does not start from the player")
+        runtime:tick({}, 0)
+        sample = runtime.slots[2]:sample()
+        assert(sample.x == 64 + 12 + 2 and sample.y == 64 + 4, "the flight's second record is misplaced")
+        for _ = 1, 40 do runtime:tick({}, 0) end
+        assert(not runtime:is_active(), "the flight did not end at the edge")
+    end
+end
+
+-- advanceAttackFrameAndCallFunctionNormal $5b46: control bit 3 starts the frame $10 on in its own slot, and
+-- both go on.
+local function assert_control_bit_three_launches_beside()
+    local first, beside = frame(1, 0, 0x48), frame(1, 1, 0x40)
+    first.animation_type, beside.animation_type = 1, 0x11
+    first.programs[1] = program({ record(0x08, 0x11, 0, 0), record(0, 0x11, 0, 0) })
+    beside.programs[1] = program({ record(0, 0x11, 0, 8), record(0, 0x11, 0, 8) })
+    local runtime = free_runtime()
+    runtime:set_frames(function(frame_type) return frame_type == 0x11 and beside or nil, "absent" end)
+    assert(runtime:begin(first, first.programs[1], 0, ANCHOR, {}), tostring(runtime.last_error))
+    assert(runtime.slots[1].active and runtime.slots[2].active and runtime.slots[2]:sample().x == 72,
+        "the frame beside did not start in its own slot")
+    -- A frame the table does not have refuses by its type instead of going on alone.
+    local alone = free_runtime()
+    alone:set_frames(function() return nil, "absent" end)
+    assert(not alone:begin(first, first.programs[1], 0, ANCHOR, {})
+        and alone.last_error:find("$11", 1, true), tostring(alone.last_error))
 end
 
 function Selftest.run()
@@ -263,7 +257,8 @@ function Selftest.run()
     assert_placement_frequency()
     assert_slot_comes_from_the_frame_header()
     assert_special_attack_budget_expires_the_slot()
-    assert_unmapped_control_bytes_refuse()
+    assert_a_throw_flies_to_the_edge()
+    assert_control_bit_three_launches_beside()
     return true
 end
 

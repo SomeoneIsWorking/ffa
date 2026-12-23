@@ -4,6 +4,7 @@
 -- the probe's direction byte and the player's collision flags as runScriptByIndex's A and C.
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local PlayerForm = require("love.game.player_form")
+local RoomFlow = require("love.app.room_flow")
 local Touch = require("love.game.room_touch_trigger")
 
 local RoomTouch = {}
@@ -61,6 +62,36 @@ function RoomTouch.after_move(app, previous)
     end
     return { ok = true, touch = found.touch, direction = found.direction, story = found.touch.story,
         trigger = { player_facing = found.direction, collision_flags = PlayerForm.source_collision_flags(app.simulation.form) } }
+end
+
+-- A tile script that something other than the player set off, run once the tick is over: the first one of the tick
+-- (runScriptByIndex 00:31AD drops the rest).
+function RoomTouch.queue(app, story, trigger)
+    if not app.queued_story and not RoomFlow.script_running(app) then
+        app.queued_story = { story = story, trigger = trigger }
+    end
+end
+
+function RoomTouch.start_queued(app)
+    local queued = app.queued_story
+    app.queued_story = nil
+    if not queued or RoomFlow.script_running(app) then return end
+    local started = RoomFlow.start_story(app, app.room_session.current, queued.story, queued.trigger)
+    assert(started.ok, started.error)
+end
+
+-- The script tiles under an object's probes, with its own collision flags as runScriptByIndex's C.
+function RoomTouch.object_probes(app, room, probes, collision_flags)
+    if RoomFlow.script_running(app) then return end
+    local art, words = app.room_art_runtime:current(), app.map_collision.metatile_attributes
+    local found = Touch.find(probes, function(tile_x, tile_y)
+        return MetatileAttributes.word(art, words, room, tile_x, tile_y)
+    end, app.room_session:record(room))
+    assert(found.ok, found.error)
+    if found.touch and found.touch.story and RoomTouch.is_open(app, found.touch.story) then
+        RoomTouch.queue(app, found.touch.story,
+            { player_facing = found.direction, collision_flags = collision_flags })
+    end
 end
 
 return RoomTouch

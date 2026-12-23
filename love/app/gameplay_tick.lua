@@ -1,61 +1,28 @@
 -- One fixed-step gameplay tick, from the input frame to the player's move: status and buff timers, the
--- equipped item or spell, the attack dispatch, NPCs and projectiles, the door check, the move and its
+-- attack, item or spell and its state, NPCs and projectiles, the door check, the move and its
 -- object touch, the shield contact pass, area activation and the touch triggers.
-local AttackLaunch = require("love.app.attack_launch")
 local BossFight = require("love.app.boss_fight")
 local BossTick = require("love.app.boss_tick")
-local Input = require("love.input")
 local ObjectTouch = require("love.app.object_touch")
+local PlayerAttack = require("love.app.player_attack")
 local PlayerContact = require("love.app.player_contact")
 local PlayerStatusFlow = require("love.app.player_status_flow")
 local RoomDoor = require("love.app.room_door")
 local RoomFlow = require("love.app.room_flow")
 local RoomTouch = require("love.app.room_touch")
+local PushObject = require("love.app.push_object")
 local ShieldContactSession = require("love.game.player_shield_contact_session")
 local Simulation = require("love.game.simulation")
 
 local GameplayTick = {}
 
-local function pressed(frame, button)
-    return math.floor(frame.newly_pressed_buttons / button) % 2 == 1
-end
-
-local function tick_effects(app, frame)
+local function tick_timers(app)
     PlayerStatusFlow.tick(app)
     local timer_result = app.player_effects:advance_normal_timers()
     assert(timer_result.ok, timer_result.error)
     assert(app.player_effects:advance_stat_buff().ok)
     local expired = app.player_effects:expire_stat_buff()
     assert(expired.ok, expired.error)
-    local item_pressed, spell_pressed = pressed(frame, Input.ITEM), pressed(frame, Input.SPELL)
-    local effect_requested = app.simulation:can_combat() and (item_pressed or spell_pressed)
-    app.last_player_effect = nil
-    if app.simulation:can_combat() and item_pressed then
-        app.last_player_effect = app.player_effects:use_equipped_item(app.targets,
-            app.item_attack_frames.animation_types)
-    elseif app.simulation:can_combat() and spell_pressed then
-        app.last_player_effect = app.player_effects:cast_equipped_spell(app.targets)
-    end
-    local launched = app.last_player_effect and app.last_player_effect.ok
-    if launched and (app.last_player_effect.attack_spell or app.last_player_effect.no_effect) then
-        assert(AttackLaunch.effect(app, app.last_player_effect, frame), "offensive attack frame could not start")
-    end
-    return effect_requested
-end
-
-local function tick_attack(app, frame, effect_requested)
-    local started = app.simulation:can_combat() and not effect_requested
-        and app.attack:route_input(frame.newly_pressed_buttons, false, 0)
-    if started then
-        AttackLaunch.weapon(app, frame)
-        return
-    end
-    -- bank01 $4eae-$4ede: gated on state $02, then $4eca runs the pass unconditionally,
-    -- so an empty slot table still completes -- issue 0142's whole content.
-    app.attack_runtime:tick(BossFight.objects(app, true))
-    app.attack:advance_attack_state(function()
-        return app.attack_runtime.last_pass or { survivors = 0 }
-    end)
 end
 
 local function tick_actors(app)
@@ -86,6 +53,8 @@ local function start_found_story(app, found)
 end
 
 local function move_player(app, movement)
+    -- moveGridlessObject 01:4D85 takes it past objects, doors and script tiles alike.
+    if PlayerAttack.untouchable(app) then return end
     local before_move = app.simulation.position
     local thrown = PlayerContact.advance_hurt(app)
     local door = thrown and { ok = true } or RoomDoor.before_move(app, movement)
@@ -95,6 +64,7 @@ local function move_player(app, movement)
     local stepped = not thrown and app.simulation:tick(door.started and {} or movement)
     local touched = ObjectTouch.after_move(app, before_move, stepped)
     assert(touched.ok, touched.error)
+    PushObject.after_move(app, before_move, stepped)
     -- checkNpcsForCollisions runs from moveObject, so the pass follows the move and precedes
     -- activation; the owner keeps the direction byte's $40 pushed bit across the facing change.
     local followed = ShieldContactSession.follow(app.player_object, app.simulation.position, app.simulation.facing)
@@ -110,11 +80,11 @@ local function move_player(app, movement)
 end
 
 function GameplayTick.run(app, frame)
-    local effect_requested = tick_effects(app, frame)
-    tick_attack(app, frame, effect_requested)
-    local movement = app.attack_runtime:is_active() and {} or frame.actions
+    tick_timers(app)
+    PlayerAttack.tick(app, frame)
     tick_actors(app)
-    move_player(app, movement)
+    move_player(app, PlayerAttack.movement(app, frame.actions))
+    RoomTouch.start_queued(app)
     PlayerContact.check_death(app)
 end
 

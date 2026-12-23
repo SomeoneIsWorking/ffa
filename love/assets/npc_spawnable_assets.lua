@@ -25,10 +25,11 @@ function Assets.decode(rom, spawn_table)
     return { definitions = definitions, stats = stats, actor_count = actor_count }
 end
 
--- The nine companions $9C gives (NPC types 1-9), which no spawn table names.
+-- Ice's snowman (NPC type 0, spawnSnowman 00:2D03) and the nine companions $9C gives (types 1-9), which no
+-- spawn table names.
 Assets.FOLLOWER_COUNT = 9
 function Assets.add_followers(rom, assets)
-    for actor_id = 1, Assets.FOLLOWER_COUNT do
+    for actor_id = 0, Assets.FOLLOWER_COUNT do
         if not assets.definitions[actor_id] then
             local definition, definition_error = Npc.decode_actor_definition(rom, actor_id)
             if not definition then return nil, definition_error end

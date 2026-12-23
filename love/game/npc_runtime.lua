@@ -106,38 +106,63 @@ function NpcRuntime:retire_defeated_source(object_id)
     return { ok = false, error = "defeated source NPC is absent from the runtime" }
 end
 
+-- What a killed NPC gives and leaves.
+function NpcRuntime:_reward(target, chest_selections)
+    if not self.death_rewards then return end
+    local reward = self.death_rewards:apply({ object_id = target.object_id,
+        actor_id = target.actor_id, collision_flags = target.collision_flags,
+        experience = target.stats and target.stats.experience or 0,
+        gold = target.stats and target.stats.gold or 0 })
+    assert(reward.ok, reward.error)
+    self.last_death_reward = reward
+    if target.kind == "source_npc" then
+        chest_selections[#chest_selections + 1] = {
+            object_id = target.object_id,
+            selection = self:select_death_chest(target, reward.drop_roll_hit == true),
+        }
+    end
+end
+
+-- npcDamageKnockback 03:4107 inside npcRunBehavior 03:404A, which runs only when the behaviour delay is out: a slow
+-- NPC's recoil takes as many frames as a fast one's. Answers whether the behaviour runs this tick.
+local function recover(target)
+    local due = Target.tick_behavior_timer(target).phase == "ready"
+    local spends = false
+    if due then
+        local recovery = DamageReaction.tick(target)
+        assert(recovery.ok, recovery.error)
+        copy_state(target, recovery.state)
+        spends = recovery.apply_pending_damage
+    end
+    return due, spends
+end
+
+function NpcRuntime:_spend_damage(target, chest_selections)
+    -- The end of a spell's impact spends its unmarked damage at once (01:5C87).
+    if target.damage_due and target.pending_damage < 0x8000 then
+        assert(Target.queue_damage(target, target.pending_damage))
+    end
+    target.damage_due = nil
+    if Target.apply_pending_damage(target).defeated then
+        target.active = false
+        self:_reward(target, chest_selections)
+    end
+end
+
 function NpcRuntime:tick(player_position, player_hp)
     local spawn_requests = {}
     local chest_selections = {}
     for index, target in ipairs(self.targets) do
-        if target.active ~= false and target.damage_timer > 0 then
-            local recovery = DamageReaction.tick(target)
-            assert(recovery.ok, recovery.error)
-            copy_state(target, recovery.state)
-            if recovery.apply_pending_damage then
-                local applied = Target.apply_pending_damage(target)
-                target.active = not applied.defeated
-                if applied.defeated and self.death_rewards then
-                    local reward = self.death_rewards:apply({ object_id = target.object_id,
-                        actor_id = target.actor_id, collision_flags = target.collision_flags,
-                        experience = target.stats and target.stats.experience or 0,
-                        gold = target.stats and target.stats.gold or 0 })
-                    assert(reward.ok, reward.error)
-                    self.last_death_reward = reward
-                    if target.kind == "source_npc" then
-                        chest_selections[#chest_selections + 1] = {
-                            object_id = target.object_id,
-                            selection = self:select_death_chest(target, reward.drop_roll_hit == true),
-                        }
-                    end
-                end
-            end
+        local recoiling, due, spends = target.active ~= false and target.damage_timer > 0, nil, false
+        if recoiling then due, spends = recover(target) end
+        if target.active ~= false and (spends or target.damage_due) then
+            self:_spend_damage(target, chest_selections)
         end
         local actor = self.actors[index]
         -- A companion the player rides has no HP and only stands out of sight (03:4EA0).
-        if actor and target.active ~= false and target.current_hp > 0 and target.damage_timer == 0
+        if actor and target.active ~= false and target.current_hp > 0 and (not recoiling or due)
             and player_position then
-            local result = actor:tick(player_position, player_hp or 19)
+            local result = actor:tick(player_position, player_hp or 19, due)
             if result.projectile_spawn_request then
                 spawn_requests[#spawn_requests + 1] = {
                     position = target.position,

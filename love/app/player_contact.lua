@@ -2,6 +2,7 @@
 -- The hurt state lives in love/game/player_hurt.lua; this composes it with the player's vitals, status,
 -- position and sprite, and starts FFA's death script when nothing is left (checkForPlayerDeath 00:3E46).
 local MetatileAttributes = require("love.game.room_metatile_attributes")
+local PlayerAttack = require("love.app.player_attack")
 local PlayerForm = require("love.game.player_form")
 local PlayerHitDamage = require("love.game.player_hit_damage")
 local PlayerHurt = require("love.game.player_hurt")
@@ -15,9 +16,11 @@ local PlayerContact = {}
 -- checkForPlayerDeath 00:3E5F: SFX $20, then script $0007.
 PlayerContact.DEATH_SFX, PlayerContact.DEATH_SCRIPT = 0x20, 0x0007
 
--- Only a $C9 player is hurt; a mounted one ($E1, $F1, $F5) and a blinking one ($C1) are not.
+-- Only a $C9 player is hurt; a mounted one ($E1, $F1, $F5), a blinking one ($C1) and one that flies with its
+-- sword ($40) are not.
 function PlayerContact.vulnerable(app)
     return not app.player_hurt:is_active() and app.simulation.form == PlayerForm.NORMAL
+        and not PlayerAttack.untouchable(app)
 end
 
 -- The damage half of a hit that is already resolved: HP, the hurt sound, the throw and the snap to the
@@ -104,8 +107,7 @@ function PlayerContact.check_death(app)
         or not app.room_session.current then
         return false
     end
-    app.attack_runtime:destroy_all()
-    app.attack:finish_dispatch(false)
+    PlayerAttack.stop(app)
     assert(app.audio_session:sound_effect(PlayerContact.DEATH_SFX))
     local story, story_error = Scripts.story_for_index(app.rom_bytes, PlayerContact.DEATH_SCRIPT)
     assert(story, story_error)

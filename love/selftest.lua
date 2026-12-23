@@ -105,14 +105,17 @@ assert(attack_timeline.current_step == 0 and attack_timeline.current_position.x 
 for _ = 1, 3 do
     assert(attack_timeline:tick(0, always_place).survivors == 1 and attack_timeline.current_step == 0)
 end
-local applied = attack_timeline:tick(0, always_place)
+local requested_state
+local state_host = { enter_state = function(_, state) requested_state = state end }
+local applied = attack_timeline:tick(0, always_place, state_host)
 assert(applied.ok and applied.survivors == 1 and attack_timeline.current_step == 1
-    and attack_timeline.function_state == ActiveAttack.FUNCTION_WRAPPING)
+    and attack_timeline.function_state == ActiveAttack.FUNCTION_WRAPPING
+    and requested_state == ActiveAttack.STATE_SPINNING)
 -- The wrap restarts at the stream instead of retiring, so the slot stays alive across passes.
 for _ = 1, 12 do
-    attack_timeline:tick(0, always_place)
+    attack_timeline:tick(0, always_place, state_host)
 end
-assert(attack_timeline.active and attack_timeline.current_record ~= nil,
+assert(attack_timeline.active,
     "the state-3 wrap retired at end-of-records")
 local attack_runtime = AttackRuntime.new()
 local runtime_target = {
@@ -463,6 +466,7 @@ assert(require("love.app.opening_selftest").run(real_fs, real_rom))
 assert(require("love.app.room_load_selftest").run(real_fs, real_rom))
 assert(require("love.app.room_touch_selftest").run(real_fs, real_rom))
 assert(require("love.app.attack_launch_selftest").run(real_fs, real_rom))
+assert(require("love.app.player_attack_selftest").run(real_fs, real_rom))
 assert(require("love.app.topple_interiors_selftest").run(real_fs, real_rom))
 assert(require("love.app.shop_talk_selftest").run(real_fs, real_rom))
 assert(require("love.app.room_door_selftest").run(real_fs, real_rom))
@@ -490,7 +494,7 @@ assert(item_tables and not item_tables_error and table_count(item_tables.items) 
     and #item_tables.spells == 8
     and #item_tables.equipment == 46 and item_tables.items[9].multi_use
     and item_tables.items[9].default_amount == 2 and item_tables.spells[1].mana_cost == 2)
-local item_attack_set, item_attack_error = AttackAssets.decode_item_animation_set(real_rom)
+local item_attack_set, item_attack_error = AttackAssets.decode_animation_set(real_rom)
 assert(item_attack_set and not item_attack_error and #item_attack_set.animation_types == 65
     and item_attack_set.animation_types[1] == 0x08 and item_attack_set.animation_types[5] == 0x0C
     and item_attack_set.animation_types[0x15] == 0x0F

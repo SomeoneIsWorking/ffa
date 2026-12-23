@@ -20,6 +20,11 @@ function PlayerRender.special_flags(player)
     return status.flags
 end
 
+-- The way the sprite looks: with the sword while the player spins, whatever way it walks.
+function PlayerRender.facing(player)
+    return type(player) == "table" and (player.attack_facing or player.facing)
+end
+
 -- The wPlayerAnimation value bank01 $491a forms: the direction base plus the caller's base sprite
 -- offset, with $c0 added while the Moogle bit is set ($496d-$4978). Stone contributes nothing --
 -- $4982's `res 4, C` is masked away by $48d0 before the direction chain reads C.
@@ -30,7 +35,7 @@ function PlayerRender.animation_index(direction, walking, special_flags)
 end
 
 function PlayerRender.pose_index(player)
-    local direction = DIRECTIONS[type(player) == "table" and player.facing]
+    local direction = DIRECTIONS[PlayerRender.facing(player)]
     if direction == nil then return nil end
     local special_flags = PlayerRender.special_flags(player)
     if special_flags == nil then return nil end
@@ -54,9 +59,9 @@ function PlayerRender.pose(pose_set, player)
     local index = PlayerRender.pose_index(player)
     if not pose_set or not index then return nil end
     -- A script's lying-down, hurt or minecart pose wins over a hit's (getModifiedPlayerState 01:495D runs last).
-    local special = player.script_pose or player.hurt_pose
+    local special = player.script_pose or player.hurt_pose or player.attack_pose
     if special and pose_set.special then
-        return pose_set.special[special].poses[DIRECTIONS[player.facing] + 1]
+        return pose_set.special[special].poses[DIRECTIONS[PlayerRender.facing(player)] + 1]
     end
     local forms = pose_set.forms
     if forms and player.form and player.form ~= "normal" then

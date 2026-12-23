@@ -56,12 +56,9 @@ local function decode_rom_assets(rom)
     local thresholds, thresholds_error = guarded("the progression thresholds",
         function() return ProgressionAssets.decode(rom) end)
     if not thresholds then return nil, thresholds_error end
-    local sword, sword_error = guarded("the sword attack frame",
-        function() return AttackAssets.decode_sword_frame(rom) end)
-    if not sword then return nil, sword_error end
-    local item_frames, item_frames_error = guarded("the item animation set",
-        function() return AttackAssets.decode_item_animation_set(rom) end)
-    if not item_frames then return nil, item_frames_error end
+    local attacks, attacks_error = guarded("the attack animations",
+        function() return AttackAssets.decode_animation_set(rom) end)
+    if not attacks then return nil, attacks_error end
     local hud, hud_error = guarded("the HUD font tiles", function() return HudTiles.decode(rom) end)
     if not hud then return nil, hud_error end
     local vendors, vendors_error = guarded("the vendor inventories", function() return VendorInventories.decode(rom) end)
@@ -69,7 +66,7 @@ local function decode_rom_assets(rom)
 
     return { ok = true, player_poses = poses, behavior_table = behavior.rows,
         projectile_definitions = projectiles.definitions, item_tables = items,
-        progression_tables = thresholds, attack_frame = sword, item_attack_frames = item_frames,
+        progression_tables = thresholds, attack_animations = attacks,
         hud_tiles = hud, vendor_inventories = vendors }, nil
 end
 

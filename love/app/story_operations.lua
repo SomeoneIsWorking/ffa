@@ -9,6 +9,7 @@ local ChestScripts = require("love.app.scripted_chest")
 local Follower = require("love.app.follower")
 local JumpHandler = require("love.game.npc_object_jump_handler")
 local NameEntry = require("love.game.name_entry")
+local PlayerAttack = require("love.app.player_attack")
 local PlayerForm = require("love.game.player_form")
 local PlayerPlacement = require("love.app.player_placement")
 local StoryScroll = require("love.app.story_scroll")
@@ -168,8 +169,7 @@ end
 
 -- playerAttackDestroy 00:2F7F.
 function HANDLERS:clear_player_attack()
-    self.app.attack_runtime:destroy_all()
-    self.app.attack:finish_dispatch(false)
+    PlayerAttack.stop(self.app)
     return DONE
 end
 

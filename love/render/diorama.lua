@@ -70,6 +70,24 @@ local function draw_sprites(world, list, projection, colors, anchors, stage)
     end
 end
 
+-- What the player holds rises beside it by its pixels above the feet, or lies before it by those below.
+function Diorama.held_anchor(player_anchor, held)
+    return { x = player_anchor.x + held.x, y = player_anchor.y + math.max(0, -held.z) * Projection.UPRIGHT,
+        z = player_anchor.z + math.max(0, held.z) + 1 / 32 }
+end
+
+local function draw_attacks(world, list, player_anchor, projection, colors, stage)
+    local flying = {}
+    for _, item in ipairs(list or {}) do
+        if not item.held then
+            flying[#flying + 1] = item
+        elseif not item.out_of_view then
+            sprite_gpu:draw(item, item.pose, Diorama.held_anchor(player_anchor, item.held), projection, colors)
+        end
+    end
+    draw_sprites(world, flying, projection, colors, nil, stage)
+end
+
 local function draw_boss(world, runtime, projection, colors, anchors, stage)
     local sprites, feet = BossFigure.layout(runtime,
         function(position) return Diorama.sprite_anchor(world, position, stage) end)
@@ -112,7 +130,7 @@ function Diorama.sliding_focus(stage, anchor, now)
 end
 
 -- `presentation` holds the overworld's art (`outdoor_art`), the active colour scheme, the settings (tilt_shift, contact_shadows,
--- diorama_base), the voxel tree standing where AoM has trees and the boss being fought.
+-- diorama_base), the voxel tree standing where AoM has trees, the boss being fought and the player's attack objects.
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
     presentation)
     local scheme, settings = presentation.scheme, presentation.settings
@@ -154,6 +172,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
                 presentation.boss:flickers(), scheme:sprite_ramp("npc")), standing, stage)
         end
         draw_sprites(world, projectiles, projection, projectile_colors, nil, stage)
+        draw_attacks(world, presentation.attacks, player_anchor, projection, projectile_colors, stage)
         for _, anchor in ipairs(standing) do anchors[#anchors + 1] = anchor end
         local pose = PlayerRender.pose(player.poses, player)
         if pose and not PlayerRender.hidden(player) then

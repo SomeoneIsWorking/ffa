@@ -1,7 +1,9 @@
 -- Installs, tears down and restores the live session. love/app/session_bootstrap.lua builds the player
 -- owners from the canonical new-game projection; this module puts them in the App, binds the long-lived
 -- runtimes to them, activates the area around the spawn, and restores a save into the same session.
+local AttackEffects = require("love.app.attack_effects")
 local RoomDoor = require("love.app.room_door")
+local PlayerAttack = require("love.app.player_attack")
 local PlayerHurt = require("love.game.player_hurt")
 local Opening = require("love.app.opening")
 local RoomFlow = require("love.app.room_flow")
@@ -17,6 +19,7 @@ local SessionLifecycle = {}
 -- Everything a live session owns. The startup path clears it before a decision exists and the
 -- failed-load path clears it again, so a session is never half-installed and drawable.
 function SessionLifecycle.clear(app)
+    PlayerAttack.stop(app)
     app.simulation, app.actors, app.targets, app.chests = nil, {}, {}, {}
     app.room_npc_lifecycle, app.room_session, app.chest_session = nil, nil, nil
     app.room_story_session, app.room_story_events, app.room_story_visual_effects = nil, nil, nil
@@ -27,7 +30,7 @@ function SessionLifecycle.clear(app)
     app.player_hurt = PlayerHurt.new()
     app.chest_scripts, app.touched_object_id, app.reset_requested = {}, nil, false
     app.next_room = nil -- wNextRoomOverride
-    app.boss_fight, app.name_entry, app.curtain = nil, nil, false
+    app.boss_fight, app.name_entry, app.curtain, app.queued_story = nil, nil, false, nil
     app.message_controller:set_names(nil, nil)
     app.player_object, app.shield_contact, app.last_shield_contact = nil, nil, nil
     app.projectile_runtime:clear()
@@ -61,10 +64,9 @@ function SessionLifecycle.start_new_game(app)
             return app.attack_collision:probe(flags, source, anchor, animation)
         end,
         function(request_id) return app.audio_session:sound_effect(request_id) end,
-        { heal_player = function(amount) assert(app.player_vitals:restore_health(amount).ok) end,
-            strike_projectile = function(position, range)
-                return app.projectile_runtime:strike(position, range)
-            end })
+        AttackEffects.hooks(app))
+    app.attack_runtime:set_frames(function(frame_type) return app.attack_animations.frames[frame_type] end,
+        app.attack_animations.homing_patterns)
     app.projectile_runtime:configure(app.projectile_definitions, app.world, app.random_state,
         app.player_combat, app.prop_collision,
         function(request_id) return app.audio_session:sound_effect(request_id) end)
