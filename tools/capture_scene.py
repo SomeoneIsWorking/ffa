@@ -28,7 +28,7 @@ HILLSIDE = ("hill-hut", "hill-landing", "hill-ledges", "hill-east", "hill-meadow
             "hill-whole")
 SCENES = ("spawn", "topple", "topple-inn", "cave", "bogards-house", "bogards-shutter", *HILLSIDE)
 # The player at a picture cell of the overworld, or WIDTH cells of the designed world around it.
-MADE_UP = re.compile(r"cell-\d+-\d+|view-\d+-\d+-\d+")
+MADE_UP = re.compile(r"cell-\d+-\d+|view-\d+-\d+-\d+|place-[0-9a-f]{2}-\d+-\d+(-\d+)?")
 COLOUR_MODES = ("gb", "colour")
 OUTPUT_DIRECTORY = ROOT / "scratch" / "screenshots"
 HIDDEN_HELP_MARKER = "love --hidden path/to/game"
@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("scenes", nargs="*", metavar="SCENE",
                         help=f"scenes to render (default all): {', '.join(SCENES)}; also cell-X-ROW and "
-                             "view-X-ROW-WIDTH, picture cells of the overworld")
+                             "view-X-ROW-WIDTH, picture cells of the overworld, and place-MAP-X-ROW[-WIDTH]")
     parser.add_argument("--rom", type=Path, help="FFA base ROM (default: FFA_ROM, .env or a drop-in)")
     parser.add_argument("--suffix", default="", help="appended to each PNG's name, e.g. --suffix=-before")
     parser.add_argument("--colour", choices=(*COLOUR_MODES, "both"), default="gb",

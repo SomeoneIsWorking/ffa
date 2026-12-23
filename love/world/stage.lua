@@ -1,6 +1,6 @@
 -- One hand-designed 3D place: areas of level ground on a plan, angled cliffs, climbs, falls, huts and plants,
 -- in world cells. The files are the design (data/diorama/stages/*.stage): the outdoor files of a guest map are
--- sheets of one continuous place, an indoor file is a place of its own. This owner composes them, refuses a
+-- sheets of one continuous place, an indoor file is a place of its own, and so is one set `apart`, as a town is. This owner composes them, refuses a
 -- place that contradicts itself, and answers two questions:
 -- * the shape: `Stage:half` and `Stage:height` for the renderer;
 -- * the walk: actors keep FFA's own picture coordinates (x, row), so `Stage:room_levels` gives the
@@ -53,12 +53,23 @@ local function read(sheet, source, ground)
     end
 end
 
--- The place that `sources` ({ path, text }) draw together.
-function Stage.compose(sources)
+-- The colours of a sheet of another place, which `text` declares.
+local function lent_colours(text)
+    local sheet = { colours = {} }
+    for line in text:gmatch("[^\n]+") do
+        local row = words((line:gsub("%s%s+# .*", "")))
+        if row[1] == "colour" then StageRecords.read.colour({ sheet = sheet }, row, "a lent colour") end
+    end
+    return sheet
+end
+
+-- The place that `sources` ({ path, text }) draw together. `lend(name)` gives the text of a sheet of another place
+-- whose colours one of them takes.
+function Stage.compose(sources, lend)
     local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {},
-        plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, sands = {}, footbridges = {}, trails = {}, caves = {}, vaults = {}, moats = {}, skulls = {}, vapours = {}, pools = {}, castles = {},
+        plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, sands = {}, footbridges = {}, caves = {}, vaults = {}, moats = {}, skulls = {}, vapours = {}, pools = {}, castles = {},
         village = {}, things = {},
-        raised = {}, blocked = {}, decided = {},
+        raised = {}, blocked = {}, decided = {}, drawn = {}, town = {},
         x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
     local by_name = {}
     for _, source in ipairs(sources) do
@@ -67,7 +78,7 @@ function Stage.compose(sources)
         local records = sheet.records
         assert(rawget(records, "name") and rawget(records, "width"), source.path .. " has no plan")
         assert(not stage.map or stage.map == records.map and stage.indoors == records.indoors, source.path .. " is of another place")
-        sheet.name, stage.name, stage.map, stage.indoors = records.name, stage.name or records.name, records.map, records.indoors
+        sheet.name, stage.name, stage.map, stage.indoors, stage.apart = records.name, stage.name or records.name, records.map, records.indoors, records.apart
         stage.x0, stage.z0 = math.min(stage.x0, records.x0), math.min(stage.z0, records.z0)
         stage.x1, stage.z1 = math.max(stage.x1, records.x0 + records.width), math.max(stage.z1, records.z1)
         by_name[sheet.name] = sheet
@@ -77,7 +88,8 @@ function Stage.compose(sources)
         read(sheet, source, false)
         local shared = sheet.records.colours_of
         if shared then
-            setmetatable(sheet.colours, { __index = assert(by_name[shared], source.path .. " takes its colours from no sheet").colours })
+            local lender = by_name[shared] or lend and lent_colours(lend(shared))
+            setmetatable(sheet.colours, { __index = assert(lender, source.path .. " takes its colours from no sheet").colours })
         end
         sheet.records = nil
     end
@@ -89,20 +101,27 @@ function Stage.parse(text, path)
     return Stage.compose({ { text = text, path = path } })
 end
 
--- The places of one guest map: its outdoor sheets as one, and each indoor file.
+-- The places of one guest map: its outdoor sheets as one, and each indoor or apart file.
 function Stage.from_filesystem(fs, root, map)
-    local stages, outdoors = {}, {}
-    for _, name in ipairs(fs:list(root)) do
+    local stages, outdoors, names = {}, {}, fs:list(root)
+    local function lend(sheet)
+        for _, name in ipairs(names) do
+            if name:match("^%x%x%-(.*)%.stage$") == sheet then return fs:read(root .. "/" .. name) end
+        end
+        error("no stage file is called " .. sheet)
+    end
+    for _, name in ipairs(names) do
         if name:match("^" .. string.format("%02x", map) .. "%-.*%.stage$") then
             local source = { path = root .. "/" .. name, text = fs:read(root .. "/" .. name) }
-            if ("\n" .. source.text):match("\nstage [^\n]*indoors=1") then
-                stages[#stages + 1] = Stage.compose({ source })
+            local head = ("\n" .. source.text):match("\nstage ([^\n]*)") or ""
+            if head:match("indoors=1") or head:match("apart=1") then
+                stages[#stages + 1] = Stage.compose({ source }, lend)
             else
                 outdoors[#outdoors + 1] = source
             end
         end
     end
-    if #outdoors > 0 then stages[#stages + 1] = Stage.compose(outdoors) end
+    if #outdoors > 0 then stages[#stages + 1] = Stage.compose(outdoors, lend) end
     return stages
 end
 

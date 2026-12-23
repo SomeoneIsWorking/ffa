@@ -165,6 +165,7 @@ where the counts contradict each other, which the climbing bridge already settle
      Open in the look: boxy hills on the south shore and the west coast, plain high walls (x 30-33 in the west, the long ridge at
      x 149-150), grass meeting sand in square steps, the deep shadow on the shell coast's west, the huts' outside (parked by the user).
 9. The insides, place by place: Topple and Wendel first, then the castles and caves. Until then an unbuilt door stays shut.
+   Done: Topple (`data/diorama/stages/0e-topple.stage`). Next: the seven house interiors all villages share (maps $02-$04), then Wendel.
 
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 

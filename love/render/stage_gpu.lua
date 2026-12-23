@@ -1,5 +1,6 @@
 -- The GPU side of a hand-designed stage: its chunks, built as the camera nears them and dropped once it is
 -- far off, in FFA's pictures and with moving water.
+local StageArt = require("love.render.stage_art")
 local StageGeometry = require("love.render.stage_geometry")
 local StageWater = require("love.render.stage_water")
 local StatusPalette = require("love.render.status_palette")
@@ -18,7 +19,9 @@ local STANDING = 5
 -- World units of depth the frame's own height adds to the stage's.
 local FRAME_DEPTH = 40
 
-function StageGpu.new(stage, art)
+-- `outdoor` is the overworld's art, whose pictures every outdoor place is built of.
+function StageGpu.new(stage, art, outdoor)
+    art = StageArt.of(stage, art, outdoor)
     local field = StageGeometry.field(stage, art)
     return setmetatable({ map = stage.map, field = field, atlas = field.atlas, chunks = StageGeometry.chunks(field), images = {},
         program = WorldMeshGpu.new(true, true), water = StageWater.new(art),

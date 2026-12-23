@@ -1,4 +1,4 @@
--- The hand-designed overworld against FFA itself, for every room its stage files claim: the walked ground is
+-- The hand-designed outdoor places, the overworld and the towns, against FFA itself, for every room their stage files claim: the walked ground is
 -- FFA's collision, every step FFA allows is a step here and moves the player no farther than a step should in
 -- 3D, FFA's plants stand where FFA draws them, and the sheets leave no gap between them. A stage file's
 -- `decided` record lets one picture cell differ, with its reason. It prints every difference, by sheet, then fails.
@@ -7,10 +7,10 @@ local Stage = require("love.world.stage")
 local StageRecords = require("love.world.stage_records")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 local TileMutation = require("love.game.room_tile_mutation")
+local WorldMapInstall = require("love.app.world_map_install")
 
 local Selftest = {}
 
-local OVERWORLD = 0x00
 -- A step of one picture cell may move the player this far in the world: a cell across and an eighth's slack.
 local STEP = 1.2
 -- A gap between two sheets is at most this wide; wider empty land is a room nobody has designed yet.
@@ -18,18 +18,25 @@ local GAP = 6
 -- Differences printed for each sheet.
 local SHOWN = 60
 
-local function overworld(app)
-    for _, stage in ipairs(app.world.stages) do
-        if stage.map == OVERWORLD and not stage.indoors then return stage end
+-- The outdoor places of every map: the overworld, and each town.
+local function places(app)
+    local found = {}
+    for _, map in ipairs(app.world_maps.order) do
+        local entry = app.world_maps:entry(map)
+        for _, stage in ipairs(entry.world.stages or {}) do
+            if not stage.indoors then found[#found + 1] = { entry = entry, stage = stage } end
+        end
     end
-    error("the overworld has no hand-designed stage")
+    assert(#found > 0, "no hand-designed place is outdoors")
+    return found
 end
 
-function Selftest.differences(app, stage)
-    local art, words = app.room_art_runtime:current(), app.map_collision.metatile_attributes
+function Selftest.differences(entry, stage)
+    local world, art, words = entry.world, entry.room_art_runtime:current(), entry.collision.metatile_attributes
     local found, compared, decided = {}, 0, 0
     local kinds = {}
-    for kind, tile in pairs(StageRecords.PLANTS) do
+    -- A town has pictures of its own, so its file says which of them are plants.
+    for kind, tile in pairs(stage.apart and stage.drawn or StageRecords.PLANTS) do
         if kind ~= "entrance" then kinds[tile] = kind end
     end
     local function differ(sheet, ...)
@@ -40,13 +47,18 @@ function Selftest.differences(app, stage)
     local function claimed(x, row) return stage:has_room(math.floor(x / 10), math.floor(row / 8)) end
     local function place(x, row)
         local position = { x = x + 0.5, z = row + 0.5 }
-        position.y = app.world:ground_at(position)
+        position.y = world:ground_at(position)
         return position.y and position
     end
     -- Bridges and trails stretch FFA's rows over more ground.
     local function bridged(x, row)
         local walked = stage.walk[Stage.key(x, row)]
         return walked and (walked.bridge or walked.trail)
+    end
+    -- A town house's door opens at the touch, from the step before it.
+    local doors = {}
+    for _, thing in ipairs(stage.town) do
+        if thing.kind == "townhouse" then doors[Stage.key(thing.door, thing.z - thing.area.row)] = true end
     end
     local rooms = {}
     for _, room in pairs(stage.rooms) do rooms[#rooms + 1] = room end
@@ -59,7 +71,7 @@ function Selftest.differences(app, stage)
                 compared = compared + 1
                 if own then
                     decided = decided + 1
-                elseif open(x, row) ~= (here ~= nil) then
+                elseif open(x, row) ~= (here ~= nil or doors[Stage.key(x, row)] or false) then
                     differ(sheet, "picture cell %d,%d ($%02x) is %s in FFA but %s here", x, row, picture(x, row),
                         open(x, row) and "open" or "solid", here and "walked" or "not")
                 end
@@ -75,7 +87,7 @@ function Selftest.differences(app, stage)
                     if there and not own and not stage.decided[Stage.key(beside[1], beside[2])] then
                         local from, to = stage:lift(here), stage:lift(there)
                         local moved = math.sqrt((from.x - to.x) ^ 2 + (from.y - to.y) ^ 2 + (from.z - to.z) ^ 2)
-                        if not app.world:floor_for_step(here, there) then
+                        if not world:floor_for_step(here, there) then
                             differ(sheet, "FFA walks from picture cell %d,%d to %d,%d; here a drop of %g with no climb stops the player", x, row,
                                 beside[1], beside[2], math.abs(here.y - there.y))
                         elseif moved > STEP and not bridged(x, row) and not bridged(beside[1], beside[2]) then
@@ -91,7 +103,7 @@ function Selftest.differences(app, stage)
         local last
         for step = -8, 24 do
             local position = { x = trail.x + 0.5, z = trail.row + step / 16 }
-            position.y = app.world:ground_at(position)
+            position.y = world:ground_at(position)
             local at = position.y and stage:lift(position)
             if at and last and math.abs(at.y - last.y) + math.abs(at.z - last.z) > 0.6 then
                 differ("trail", "the walker jumps at %g,%g", position.x, position.z)
@@ -123,15 +135,20 @@ end
 
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
-    local found, compared, decided = Selftest.differences(app, overworld(app))
-    local shown = {}
-    for _, line in ipairs(found) do
-        local sheet = line:match("^%[(.-)%]")
-        shown[sheet] = (shown[sheet] or 0) + 1
-        if shown[sheet] <= SHOWN then print(line) end
+    local shown, count = {}, 0
+    for _, place in ipairs(places(app)) do
+        WorldMapInstall.install(app, place.entry)
+        local found, compared, decided = Selftest.differences(place.entry, place.stage)
+        for _, line in ipairs(found) do
+            local sheet = line:match("^%[(.-)%]")
+            shown[sheet] = (shown[sheet] or 0) + 1
+            if shown[sheet] <= SHOWN then print(line) end
+        end
+        count = count + #found
+        print(string.format("map $%02x %s: %d picture cells walk as FFA's do, %d of them decided otherwise", place.entry.map,
+            place.stage.apart and place.stage.sheets[1].name or "designed overworld", compared, decided))
     end
-    assert(#found == 0, string.format("the designed overworld differs from FFA in %d places", #found))
-    print(string.format("designed overworld: %d picture cells walk as FFA's do, %d of them decided otherwise", compared, decided))
+    assert(count == 0, string.format("the designed places differ from FFA in %d places", count))
     return true
 end
 

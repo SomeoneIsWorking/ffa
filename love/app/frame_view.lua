@@ -10,6 +10,7 @@ local OffstageRender = require("love.render.offstage")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
 local TitleArtRender = require("love.render.title_art")
+local WorldMaps = require("love.world.world_maps")
 
 local FrameView = {}
 
@@ -32,7 +33,8 @@ local function draw_session(app, width, height)
         Diorama.draw(app.world, app.simulation, width, height, app.props, app.actors,
             app.projectile_runtime.projectiles, app.chests, app.room_art_runtime:current(),
             app.room_story_visual_effects, { scheme = app:colour_scheme(), settings = app.settings,
-                tree = app.world_maps.tree, view = app.whole_view })
+                tree = app.world_maps.tree, view = app.whole_view,
+                outdoor_art = app.world_maps:entry(WorldMaps.START_MAP).room_art_runtime.base })
     end
     -- A capture of a whole place is the place alone.
     if app.whole_view then return end

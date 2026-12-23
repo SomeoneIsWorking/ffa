@@ -58,15 +58,32 @@ local function bogards_house(ticks)
     end
 end
 
--- A part of the hand-designed world in one picture, `width` cells across a 1920x1440 frame.
-local function wide(cell_x, cell_row, width)
+-- A place on another guest map, entered as its room loads do.
+local function visit(map, cell_x, cell_row)
     return function(rom)
-        local app = hillside(cell_x, cell_row)(rom)
+        local app = new_game(rom)
+        local room = { x = math.floor(cell_x / 10), z = math.floor(cell_row / 8) }
+        local loaded = require("love.app.room_load").place(app, { map = map, room_x = room.x, room_y = room.z,
+            tile_x = (cell_x - room.x * 10) * 2, tile_y = (cell_row - room.z * 8) * 2 })
+        assert(loaded.ok, loaded.error)
+        app.simulation.facing = "south"
+        return app
+    end
+end
+
+-- A part of the hand-designed world in one picture, `width` cells across a 1920x1440 frame.
+local function wide(cell_x, cell_row, width, map)
+    return function(rom)
+        local app = (map and visit(map, cell_x, cell_row) or hillside(cell_x, cell_row))(rom)
         local centre = app.world:stage_at(app.simulation.position):lift(app.simulation.position)
         assert(love.window.setMode(1920, 1440, { depth = true }))
         app.whole_view = { x = centre.x, y = centre.y, z = centre.z, width = width, height = width * 3 / 4 }
         return app
     end
+end
+
+local function place(map, cell_x, cell_row, width)
+    return width and wide(cell_x, cell_row, width, map) or visit(map, cell_x, cell_row)
 end
 
 RenderCapture.SCENES = {
@@ -96,9 +113,12 @@ RenderCapture.SCENES = {
 }
 
 -- Scenes made up on the command line: `cell-X-ROW` stands the player at a picture cell of the overworld, and
--- `view-X-ROW-WIDTH` shows WIDTH cells of the hand-designed world around it.
+-- `view-X-ROW-WIDTH` shows WIDTH cells of the hand-designed world around it. `place-MAP-X-ROW` and
+-- `place-MAP-X-ROW-WIDTH` do the same on another guest map.
 function RenderCapture.scene(name)
     if RenderCapture.SCENES[name] then return RenderCapture.SCENES[name] end
+    local map, at_x, at_row, across = name:match("^place%-(%x%x)%-(%d+)%-(%d+)%-?(%d*)$")
+    if map then return place(tonumber(map, 16), tonumber(at_x), tonumber(at_row), tonumber(across)) end
     local x, row = name:match("^cell%-(%d+)%-(%d+)$")
     if x then return hillside(tonumber(x), tonumber(row)) end
     local width

@@ -1,7 +1,8 @@
 # Hand-designed places
 
 One file here is a map someone designed by hand (docs/plans/0188). The outdoor files of a guest map are
-sheets of one continuous world (`love/world/stage.lua` joins them); an `indoors=1` file is a room of its own.
+sheets of one continuous world (`love/world/stage.lua` joins them); an `indoors=1` file is a room of its own, and an `apart=1` file is an
+outdoor place of its own, as a town is (`0e-topple.stage`).
 `00-hillside.stage` is the worked example: read it, comments included, before drawing another.
 
 ## Coordinates
@@ -17,7 +18,7 @@ sheets of one continuous world (`love/world/stage.lua` joins them); an `indoors=
 
 ## The records
 
-`stage NAME map=XX rooms=x0,y0:x1,y1[+more] origin=x,z [colours=SHEET] [indoors=1]`,
+`stage NAME map=XX rooms=x0,y0:x1,y1[+more] origin=x,z [colours=SHEET] [indoors=1|apart=1]`,
 `colour CLASS $xx…`, `area LETTER NAME level $top row|- walk|water|rock [face=$xx] [growth=sedge|rank|scree|shells|dead|bracken]` (what grows or lies on it: marsh sedge, long grass, broken stone, shell sand, dead mud, the bracken of a wild wood), `plan z LETTERS` (`.` is not this sheet's),
 `wedge x z corner LETTER…` (any number to a line), `climb vine|stairs x z top bottom [depth=N]`, `bridge x z0 z1 north south row`, `trail x0 x1 row z0 z1 NORTH SOUTH` (one picture row of a mountain path stretched over the cells z0..z1, for two grounds whose rows lie apart;
 the plan draws its steps as unwalked ground), `fall x0 x1 z top bottom`,
@@ -30,8 +31,11 @@ over water the river runs in; needs a `decided` for its picture cell),
 `span x0 x1 z area` (a plank bridge on struts, high over water), `ivy x z top bottom` (vine in rock nobody climbs, between two heights),
 `flowers x z…` (walked through), `gangway x z0 z1 north south row rows=N landing=Z` (a timber stair down a cliff to `landing`, then a hung deck; `z0`-`z1` are
 the cells between its two grounds, `row` and `rows` its picture rows), `vault x z` (a shut door in that cell's south face; needs a `decided`), on the sands `ripples|shells|bones|pit x z…` (walked through) and `driftwood|obelisk x z…` (not), plants `tree|fellable|bush|aloe|thistle|palm|thorn|drift|mound|snowpine|snag|marshleaf|shell|boulder|post|palisade|entrance x z…` in world cells (`StageRecords.PLANTS`), `stone x z size…`,
-`pool x z width length…` (a marsh's shallow water, waded through; the sizes are its reach from the middle), `vapour x z size over…` on a chasm's floor (ground below -4 lies in the dark), villages `house|well|sapling`, `decided x row reason` where the
+`pool x z width length…` (a marsh's shallow water, waded through; the sizes are its reach from the middle), `vapour x z size over…` on a chasm's floor (ground below -4 lies in the dark), villages `house|well|sapling`,
+towns `townhouse x0 x1 z area door [$sign|plain]` (z is its front wall's cell; three cells deep, two gables unless `plain`, the sign FFA draws on its roof) and `barrel x z [full]`,
+`drawn KIND $xx` (the picture this town's map draws a plant with), `decided x row reason` where the
 walk leaves FFA on purpose.
+A town's pictures: `$00`-`$7f` are the overworld's, and `$80` + n is picture n of its own map.
 Letters belong to one file. Area names belong to the world: the same name in two sheets is the same ground and must be declared alike.
 
 ## Designing
@@ -50,3 +54,4 @@ Letters belong to one file. Area names belong to the world: the same name in two
 - `love/app/stage_design_selftest.lua` lists every place the walk, the plants or the joins differ from FFA.
 - `python3 tools/capture_scene.py --colour colour cell-67-36 view-74-34-40` draws the player at a picture cell, and
   40 cells of the world around one.
+- `place-0e-7-12` and `place-0e-10-11-30` do the same on another guest map.

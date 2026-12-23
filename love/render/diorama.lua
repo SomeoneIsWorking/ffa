@@ -25,11 +25,11 @@ local function scene_for(world, props, art, with_base, tree)
     return cached_scene
 end
 
-local function stage_scene_for(stage, art)
+local function stage_scene_for(stage, art, outdoor)
     local cached = stage_scenes[stage]
     if not cached or cached.metatiles ~= art.metatiles then
         if cached then cached.scene:release() end
-        cached = { metatiles = art.metatiles, scene = StageGpu.new(stage, art) }
+        cached = { metatiles = art.metatiles, scene = StageGpu.new(stage, art, outdoor) }
         stage_scenes[stage] = cached
     end
     cached.scene:dress(art)
@@ -57,7 +57,7 @@ local function draw_sprites(world, list, projection, kind, colors, anchors, stag
     end
 end
 
--- `presentation` holds the active colour scheme, the settings (tilt_shift, contact_shadows,
+-- `presentation` holds the overworld's art (`outdoor_art`), the active colour scheme, the settings (tilt_shift, contact_shadows,
 -- diorama_base) and the voxel tree standing where AoM has trees.
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
     presentation)
@@ -74,7 +74,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local npc_colors = StatusPalette.base_colors(scheme:sprite_ramp("npc"))
     local projectile_colors = StatusPalette.base_colors(scheme:sprite_ramp("projectile"))
     local base_ramp = scheme:base_ramp()
-    local scene = stage and stage_scene_for(stage, art)
+    local scene = stage and stage_scene_for(stage, art, presentation.outdoor_art)
         or scene_for(world, props, art, settings:get("diorama_base"), presentation.tree)
     local projection = Projection.new(presentation.view or camera, width, height,
         scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view)

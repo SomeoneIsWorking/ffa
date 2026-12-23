@@ -3,11 +3,13 @@
 -- south faces and angled faces are built. A stage is built in chunks, which share one field: its heights,
 -- pictures and light. What stands on it is love/render/stage_models.lua.
 local Stage = require("love.world.stage")
+local StageRecords = require("love.world.stage_records")
 local StageChasm = require("love.render.stage_chasm")
 local StageCastle = require("love.render.stage_castle")
 local StageCave = require("love.render.stage_cave")
 local StageForest = require("love.render.stage_forest")
 local StageFootbridge = require("love.render.stage_footbridge")
+local StageFringe = require("love.render.stage_fringe")
 local StageFrost = require("love.render.stage_frost")
 local StageFurniture = require("love.render.stage_furniture")
 local StageGangway = require("love.render.stage_gangway")
@@ -21,6 +23,7 @@ local StageSands = require("love.render.stage_sands")
 local StageSkull = require("love.render.stage_skull")
 local StageShore = require("love.render.stage_shore")
 local StageSnow = require("love.render.stage_snow")
+local StageTown = require("love.render.stage_town")
 local StageVillage = require("love.render.stage_village")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 
@@ -65,7 +68,7 @@ function Builder:height(x, z)
     local area = self.stage:half(cell_x, cell_z, x - cell_x - 0.5, z - cell_z - 0.5)
     if not area then return -math.huge end
     local hut = self.huts[Stage.key(cell_x, cell_z)]
-    local roof = hut and StageModels.roof_height(hut.z + 1 - z)
+    local roof = hut and (hut.kind == "townhouse" and StageTown or StageModels).roof_height(hut.z + 1 - z)
     if roof then return area.level + roof end
     local castle = self.castles[Stage.key(cell_x, cell_z)]
     local wall = castle and StageCastle.height(castle, x, z)
@@ -375,7 +378,7 @@ function Builder:dressing(art)
     local vertices = {}
     for _, plant in ipairs(self.plants) do
         local tile = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row)
-        if not tile or tile == PICTURES[plant.kind] then
+        if not tile or tile == (self.stage.drawn[plant.kind] or PICTURES[plant.kind]) then
             self:plant(plant, vertices)
         end
     end
@@ -384,7 +387,7 @@ function Builder:dressing(art)
             local tile = TerrainArtGeometry.source_metatile(art, x, row)
             if tile ~= TerrainArtGeometry.source_metatile(art.base, x, row) then
                 local function corner(along, down)
-                    self:vertex(tile, x + along, area.level + 1 / 128, z + down, along, down,
+                    self:vertex(self.own + tile, x + along, area.level + 1 / 128, z + down, along, down,
                         self:light(x + 0.5, area.level, z + 0.5), vertices)
                 end
                 corner(0, 0); corner(1, 0); corner(1, 1); corner(0, 0); corner(1, 1); corner(0, 1)
@@ -400,17 +403,24 @@ function StageGeometry.field(stage, art)
     local atlas = stage.indoors and TerrainArtGeometry.atlas(art) or TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS,
         StageGeometry.LIGHTENED, StageGeometry.MASKED)
     local field = { stage = stage, atlas = atlas, metatiles = art.metatiles, samples = {}, huts = {}, castles = {}, stairs = {},
-        fall_faces = {}, falls = {}, caves = {}, inks = {} }
+        fall_faces = {}, falls = {}, caves = {}, inks = {}, own = art.own or 0 }
     local lowest, highest = math.huge, -math.huge
     for _, area in pairs(stage.named) do
         lowest, highest = math.min(lowest, area.level), math.max(highest, area.level)
     end
     field.lowest, field.block_bottom = lowest, math.floor(lowest) - BLOCK_DEPTH
     -- Nothing on the ground that casts a shadow by its height is taller than a hut's roof.
-    field.highest = highest + (#stage.huts > 0 and TALLEST_ROOF or 0)
+    field.highest = highest + (#stage.huts + #stage.town > 0 and TALLEST_ROOF or 0)
     for _, hut in ipairs(stage.huts) do
         for x = hut.x0, hut.x1 do
             field.huts[Stage.key(x, hut.z)], field.huts[Stage.key(x, hut.z - 1)] = hut, hut
+        end
+    end
+    for _, house in ipairs(stage.town) do
+        if house.kind == "townhouse" then
+            for z = house.z - StageRecords.TOWNHOUSE_DEPTH + 1, house.z do
+                for x = house.x0, house.x1 do field.huts[Stage.key(x, z)] = house end
+            end
         end
     end
     for _, castle in ipairs(stage.castles) do
@@ -483,6 +493,7 @@ function StageGeometry.chunks(field)
     stand(stage.moats, StageMoat, nil, "x")
     stand(stage.vaults, StageShore, "vault", "x")
     stand(stage.village, StageVillage, nil, "x")
+    for _, thing in ipairs(stage.town) do stand({ thing }, StageTown, nil, thing.x and "x" or "x0") end
     stand(stage.stones, StageModels, "stone", "x")
     stand(stage.highland, StageHighland, nil, "x")
     stand(stage.sands, StageSands, nil, "x")
@@ -512,6 +523,7 @@ function StageGeometry.build(chunk, pause)
         local grow = cell.area.growth and not cell.corner and (StageMarsh.GROWTHS[cell.area.growth] or StageMire.GROWTHS[cell.area.growth]
             or StageShore.GROWTHS[cell.area.growth] or StageForest.GROWTHS[cell.area.growth])
         if grow then grow(chunk, x, z, cell.area.level) end
+        StageFringe.edge(chunk, x, z, cell)
         if cell.area.top == StageSnow.GROUND and not cell.corner then StageSnow.ground(chunk, x, z, cell.area.level) end
         if pause then pause() end
     end

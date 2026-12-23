@@ -97,7 +97,7 @@ end
 function TerrainArtGeometry.atlas(art, cutouts, lightened, masked)
     assert(type(art) == "table" and type(art.metatiles) == "table"
         and type(art.rooms) == "table" and type(art.metatile_count) == "number"
-        and art.metatile_count >= 1 and art.metatile_count <= 255
+        and art.metatile_count >= 1 and art.metatile_count <= 256
         and type(art.attributes) == "table", "map art bundle is malformed")
     local base_slot = art.metatile_count
     local contour_slot = base_slot + 1

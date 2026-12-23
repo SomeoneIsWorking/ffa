@@ -39,7 +39,7 @@ function Parser.stage(stage, row, where)
         options[name] = value
     end
     stage.name, stage.map = row[2], assert(tonumber(options.map, 16), where .. ": stage needs map=")
-    stage.indoors, stage.colours_of = options.indoors == "1", options.colours
+    stage.indoors, stage.apart, stage.colours_of = options.indoors == "1", options.apart == "1", options.colours
     for part in options.rooms:gmatch("[^+]+") do
         local x0, z0, x1, z1 = part:match("^(%d+),(%d+):(%d+),(%d+)$")
         for room_z = assert(tonumber(z0), where .. ": malformed rooms " .. part), tonumber(z1) do
@@ -408,6 +408,38 @@ function Parser.sapling(stage, row, where)
     for index = 2, #row, 3 do
         small(stage, "sapling", tonumber(row[index]), tonumber(row[index + 1]), where).size = tonumber(row[index + 2])
     end
+end
+
+-- A town's house: x0..x1, z of its front wall's cell, ground, door x, and the sign on its roof, which is the
+-- picture FFA draws there. Without a sign, `plain` leaves the two gables off.
+StageRecords.TOWNHOUSE_DEPTH = 3
+function Parser.townhouse(stage, row, where)
+    local house = { kind = "townhouse", x0 = tonumber(row[2]), x1 = tonumber(row[3]), z = tonumber(row[4]),
+        area = assert(stage.areas[row[5]], where), door = tonumber(row[6]), plain = row[7] == "plain",
+        sign = row[7] and row[7] ~= "plain" and picture(row[7], where) or nil }
+    for z = house.z - StageRecords.TOWNHOUSE_DEPTH + 1, house.z do
+        for x = house.x0, house.x1 do
+            assert(stage:area_at(x, z) == house.area, where .. ": the house is not on its ground")
+            stage.blocked[key(x, z)] = true
+        end
+    end
+    assert(stage:area_at(house.door, house.z + 1), where .. ": the house's door has no ground before it")
+    stage.town[#stage.town + 1] = house
+end
+
+-- A barrel, closed or `full` of water, on a cell of its own.
+function Parser.barrel(stage, row, where)
+    local x, z = tonumber(row[2]), tonumber(row[3])
+    local area = assert(stage:area_at(x, z), where .. ": the barrel is off the plan")
+    assert(row[4] == nil or row[4] == "full", where .. ": unknown barrel " .. tostring(row[4]))
+    stage.blocked[key(x, z)] = true
+    stage.town[#stage.town + 1] = { kind = "barrel", x = x, z = z, y = area.level, full = row[4] == "full" }
+end
+
+-- The picture this place's map draws a plant with, where it is not the overworld's.
+function Parser.drawn(stage, row, where)
+    assert(StageRecords.PLANTS[row[2]], where .. ": no plant is called " .. tostring(row[2]))
+    stage.drawn[row[2]] = picture(row[3], where)
 end
 
 function Parser.colour(stage, row, where)
