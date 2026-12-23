@@ -1,9 +1,42 @@
-# The cove's cave ($0F (4,7), (6,7)).
+# The cove's cave ($0F (4,7), (6,7)): the tide has been in and left its shells, and in the back a beast its dinners.
 dungeon cove-cave
 look wall=rock floor=earth hour=dusk
-colour wall=slate earth=strand floor=strand glass=lake leaf=bogleaf
+colour wall=slate earth=village floor=village glass=lake leaf=bogleaf bone=nacre cloth=clay wood=timber
 
+# The mouth: sea light, weed on the stones.
 room 0a 3,0
+barnacles 1 0 2
+trickle 4
+barnacles 6 0 3
+shells 4 2
+puddle 6 5
+patch 3 6 2
+shells 7 3
+tuft 1 1
+# The sea comes in under the bridge.
 room 0a 4,0
-room 0a 3,1
+stalactites 1 0 3
+barnacles 4 0 3
+shells 2 5
+puddle 8 5
+patch 1 1 2
+shells 7 3
+# What came in here did not go out.
+room 0a 3,1 hour=dark
+claws 2
+skull 7
+chains 8
+bones 2 2
+stain 3 4
+bones 7 5
+stain 5 6
+shells 1 6
 room 0a 4,1
+trickle 5
+icicles 4 0 3
+barnacles 1 0 2
+gems 8
+puddle 2 3
+shells 2 5
+patch 7 3 2
+shells 8 6

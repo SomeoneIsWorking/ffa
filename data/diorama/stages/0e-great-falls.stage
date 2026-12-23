@@ -1,0 +1,146 @@
+# The falls: map $0E, room (7, 2), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# Nobody walks here. When the hero is thrown from Glaive's rampart, FFA's story drops him past this one picture again and again, and he
+# comes to by the water at 00(5,6).
+#
+# How FFA's picture was read
+# - $09 is falling water, eight rows of it and four cells wide; $12 is the wet rock in its shadow, $11 the gorge's wall.
+# What was decided
+# - A fall eight high, from a river on the heights into a pool, and the river goes on south. The hero's rows are the height of the fall: he is seen before its face.
+# - Invented: everything but the fall and its two edges.
+stage great-falls map=0e rooms=7,2:7,2 origin=56,0 colours=hillside apart=1
+
+colour water $17 $5b
+colour snow  $0f
+colour rock  $11 $12 $21 $41 $42
+
+#    letter name          level picture row ground
+area W falls-brink        8     $17  3  walk growth=flood
+area Y falls-foot         0     $17 -5  walk growth=flood
+area R falls-river        8     $17  -  water
+area ~ falls-pool         0     $17  -  water
+area B falls-shoulder     8.6   $41  -  rock growth=scree
+area U falls-heights      8     $00  -  rock growth=bracken
+area X falls-crest       10     $00  -  rock growth=bracken
+area V falls-terrace      4.5   $00  -  rock growth=bracken
+area c falls-step         2.2   $00  -  rock growth=bracken
+area b falls-bank         0.6   $41  -  rock growth=scree
+
+#        x 56        66        76        86        
+#          |         |         |         |
+plan 0   XXXXXXXXXXUUUUUUBRRRRBUUUUUUXXXXXXXXXX
+plan 1   XXXXXXXXXXUUUUUUUBRRRRBUUUUUUXXXXXXXXX
+plan 2   XXXXXXXXXXUUUUUUUBRRRRBUUUUUUUXXXXXXXX
+plan 3   XXXXXXXXXXUUUUUUBRRRRBBUUUUUUXXXXXXXXX
+plan 4   XXXXXXXXXXUUUUUUBRRRRBBUUUUUXXXXXXXXXX
+plan 5   XXXXXXXXXXXUUUUUBRRRRBBUUUUUXXXXXXXXXX
+plan 6   XXXXXXXXXXXUUUUUBRRRRBUUUUUXXXXXXXXXXX
+plan 7   XXXXXXXXXXUUUUUBRRRRBUUUUUUXXXXXXXXXXX
+plan 8   XXXXXXXXXUUUUUUBRRRRBUUUUUUXXXXXXXXXXX
+plan 9   XXXXXXXXXUUUUUUBRRRRBUUUUUUUXXXXXXXXXX
+plan 10  XXXXXXXXXUUUUUUUBRRRRBBUUUUUUXXXXXXXXX
+plan 11  XXXXXXXXXXUUUUUUBRRRRBBUUUUUUXXXXXXXXX
+plan 12  XXXXXXXXXXUUUUUUBRRRRBUUUUUUXXXXXXXXXX
+plan 13  XXXXXXXXXXXUUUUUBRRRRBUUUUUXXXXXXXXXXX
+plan 14  XXXXXXXXXXXUUUUUBRRRRBUUUUUXXXXXXXXXXX
+plan 15  XXXXXXXXXXUUUUUUBRRRRBUUUUUUXXXXXXXXXX
+plan 16  XXXXXXXXXXUUVVUUBRRRRBUUUUUUXXXXXXXXXX
+plan 17  XXXXXXXXXUVVVVUUBRRRRBUUUUVVVXXXXXXXXX
+plan 18  XXXXXXXXXVVVVVUUBWWWWBUUVVVVVXXXXXXXXX
+plan 19  UUUUUVVVccccbb~~~YYYY~~~bbcccccVVUUUUU
+plan 20  UUUUUVVcccccbb~~~~~~~~~~bbccccVVVUUUUU
+plan 21  UUUUUUVVccccbb~~~~~~~~~~bbccccVVUUUUUU
+plan 22  UUUUUUVVcccbbb~~~~~~~~~~bbbcccVVUUUUUU
+plan 23  UUUUUUVVVccbbb~~~~~~~~~~bbbccVVVUUUUUU
+plan 24  UUUUUVVVVccbbb~~~~~~~~~~bbbccVVVVUUUUU
+plan 25  UUUUUUUVVVVcccbb~~~~~~bbcccVVVVUUUUUUU
+plan 26  UUUUUUVVVVccccbb~~~~~~bcccVVVVVUUUUUUU
+plan 27  UUUUUUVVVcccccbb~~~~~~bccccVVVVUUUUUUU
+plan 28  UUUUUUVVVccccbbb~~~~~~bbccccVVVVUUUUUU
+plan 29  UUUUUVVVVcccbbb~~~~~~bbbccccVVVUUUUUUU
+plan 30  UUUUUVVVVcccbbb~~~~~~bbbcccVVVVUUUUUUU
+plan 31  UUUUUUVVVVVccbb~~~~~~~bbccccVVVUUUUUUU
+plan 32  UUUUUUUUVVVVcccb~~~~~~~bbcccVVVUUUUUUU
+plan 33  UUUUUUUUUVVVcccbb~~~~~~bbcccVVVUUUUUUU
+plan 34  UUUUUUUUVVVccccbb~~~~~~bcccVVVVUUUUUUU
+plan 35  UUUUUUUUVVccccbb~~~~~~bbbccVVVVUUUUUUU
+plan 36  UUUUUUUUVVcccbbb~~~~~~bbbcccVVVUUUUUUU
+plan 37  UUUUUUUVVVcccbbb~~~~~~bbbccccVVUUUUUUU
+plan 38  UUUUUUVVVccccbb~~~~~~~bbccccVVVUUUUUUU
+plan 39  UUUUUVVVVccccbb~~~~~~bbccccVVVUUUUUUUU
+plan 40  UUUUUVVVVVcccbb~~~~~~bbccccVVVVUUUUUUU
+plan 41  UUUUUUVVVVVcccbb~~~~~~bbcccVVVVVUUUUUU
+plan 42  UUUUUUUVVVVcccbb~~~~~~bbbccVVVVVUUUUUU
+plan 43  UUUUUUUVVVVccbbb~~~~~~bbbccVVVVVUUUUUU
+plan 44  UUUUUUUVVVcccbbb~~~~~~bbbccVVVVUUUUUUU
+
+wedge 73 1 ne R  78 1 ne U  85 1 sw U  73 2 se R  72 3 nw U  77 3 nw R  85 3 nw U  84 4 nw U
+wedge 66 5 ne U  78 5 se U  66 6 se U  72 6 se R  77 6 se U  83 6 nw U  65 7 se U  71 7 nw U
+wedge 76 7 nw R  83 8 sw U  71 9 sw U  76 9 sw R  84 9 sw U  72 10 ne R  78 10 ne U  65 11 ne U
+wedge 78 11 se U  84 12 nw U  66 13 ne U  83 13 nw U  66 14 se U  83 14 sw U  65 16 se U  67 16 se V
+wedge 65 17 se V  81 17 se V  63 19 se c  86 20 nw c  61 21 ne V  63 21 ne c  67 21 se b  82 21 sw b
+wedge 88 21 nw V  61 23 se V  64 23 ne c  85 23 nw c  88 23 sw V  62 25 se V  66 25 se c  69 25 ne b
+wedge 71 25 ne ~  78 25 nw ~  80 25 nw b  83 25 nw c  87 25 nw V  65 26 se c  79 26 nw b  82 26 sw c
+wedge 69 27 se b  79 27 sw b  83 27 sw c  87 27 sw V  61 28 se V  68 28 se b  71 28 se ~  77 29 nw ~
+wedge 87 29 nw V  77 30 sw ~  83 30 sw c  61 31 ne V  66 31 ne c  68 31 ne b  78 31 sw ~  80 31 sw b
+wedge 63 32 ne V  67 32 ne c  70 32 ne b  71 32 ne ~  64 33 se V  67 33 se c  72 33 ne ~  66 34 se c
+wedge 70 34 se b  72 34 se ~  80 34 sw b  83 34 nw c  69 35 se b  78 35 nw ~  83 35 sw c  63 36 se V
+wedge 84 36 sw c  62 37 se V  65 37 se c  71 37 se ~  61 38 se V  80 38 nw b  84 38 nw c  77 39 nw ~
+wedge 79 39 nw b  83 39 nw c  86 39 sw V  65 40 ne c  77 40 sw ~  79 40 sw b  87 40 sw V  61 41 ne V
+wedge 66 41 ne c  69 41 ne b  71 41 ne ~  80 41 sw b  62 42 ne V  69 42 se b  66 43 se c
+climb vine 73 18 W Y
+hung plunge 73 18 $09
+climb vine 74 18 W Y
+hung plunge 74 18 $09
+climb vine 75 18 W Y
+hung plunge 75 18 $09
+climb vine 76 18 W Y
+hung plunge 76 18 $09
+fall 73 76 18 W Y
+
+# The wet walls: vine on both sides, rocks the river has not worn down, and the wood along the rims.
+ivy 71 18 7.6 3
+ivy 70 18 7.8 5.4
+ivy 78 18 7.7 2.4
+ivy 79 18 7.9 5
+stone 71.4 20.6 0.7  70.7 21.7 0.45  78.3 20.9 0.8  79 22.2 0.5  77.8 26.6 0.5  72.2 29.6 0.6  76.4 34 0.55  73 38.6 0.5  72.7 17.6 0.4  77.4 17.4 0.45
+stone 73.4 8.4 0.4  75.9 11.6 0.45  69.2 23.4 0.5  80.6 24.4 0.55  70.4 30.4 0.4  79.6 33 0.45
+peak 67.4 20.8 1.2 3  81.9 21.4 1.3 3.4  63.4 8.6 1.7 3  86 9.4 1.8 3.2  60.4 25.6 1.5 2.4  88.6 28.4 1.6 2.6
+tree 58 0  59 0  60 0  61 0  68 0  69 0  70 0  80 0  82 0  88 0  91 0  92 0  93 0  56 1
+tree 57 1  59 1  60 1  70 1  79 1  80 1  81 1  83 1  84 1  88 1  89 1  90 1  91 1  93 1
+tree 56 2  58 2  59 2  67 2  69 2  70 2  79 2  82 2  84 2  88 2  89 2  90 2  91 2  92 2
+tree 93 2  56 3  57 3  59 3  60 3  70 3  71 3  79 3  80 3  81 3  82 3  83 3  86 3  87 3
+tree 90 3  91 3  92 3  93 3  59 4  60 4  62 4  63 4  65 4  68 4  71 4  79 4  81 4  82 4
+tree 85 4  87 4  89 4  90 4  91 4  92 4  93 4  56 5  57 5  58 5  59 5  65 5  70 5  71 5
+tree 80 5  84 5  89 5  92 5  56 6  58 6  60 6  68 6  69 6  78 6  79 6  80 6  81 6  82 6
+tree 83 6  89 6  91 6  92 6  93 6  57 7  58 7  59 7  60 7  66 7  67 7  68 7  69 7  70 7
+tree 77 7  78 7  79 7  80 7  82 7  83 7  93 7  56 8  57 8  58 8  59 8  60 8  67 8  68 8
+tree 69 8  70 8  78 8  79 8  81 8  82 8  90 8  91 8  93 8  56 9  57 9  58 9  59 9  60 9
+tree 67 9  68 9  70 9  80 9  82 9  90 9  92 9  57 10  58 10  59 10  60 10  66 10  67 10  71 10
+tree 92 10  93 10  56 11  57 11  58 11  60 11  65 11  66 11  67 11  68 11  69 11  71 11  81 11  82 11
+tree 90 11  91 11  92 11  93 11  56 12  57 12  58 12  60 12  61 12  68 12  69 12  70 12  81 12  89 12
+tree 90 12  91 12  92 12  56 13  57 13  58 13  59 13  60 13  63 13  70 13  79 13  82 13  84 13  86 13
+tree 88 13  89 13  90 13  91 13  92 13  93 13  56 14  58 14  60 14  69 14  79 14  80 14  81 14  84 14
+tree 85 14  87 14  89 14  90 14  92 14  56 15  57 15  58 15  59 15  62 15  70 15  71 15  78 15  79 15
+tree 81 15  82 15  83 15  86 15  87 15  88 15  89 15  90 15  57 16  58 16  59 16  68 16  69 16  70 16
+tree 71 16  78 16  80 16  81 16  85 16  86 16  87 16  88 16  89 16  90 16  91 16  92 16  93 16  58 17
+tree 60 17  68 17  69 17  70 17  71 17  78 17  79 17  82 17  83 17  84 17  85 17  91 17  92 17  57 19
+tree 58 19  60 19  90 19  91 19  92 19  93 19  56 20  57 20  58 20  59 20  60 20  62 20  93 20  56 21
+tree 57 21  58 21  60 21  62 21  85 21  88 21  91 21  92 21  93 21  56 22  57 22  58 22  59 22  60 22
+tree 61 22  62 22  63 22  91 22  92 22  93 22  56 23  57 23  63 23  66 23  90 23  91 23  92 23  93 23
+tree 57 24  89 24  90 24  91 24  93 24  56 25  57 25  65 25  83 25  86 25  89 25  90 25  91 25  56 26
+tree 57 26  67 26  69 26  79 26  80 26  81 26  83 26  85 26  93 26  57 27  80 27  82 27  84 27  85 27
+tree 91 27  92 27  93 27  57 28  58 28  60 28  62 28  80 28  82 28  83 28  84 28  91 28  92 28  93 28
+tree 57 29  59 29  61 29  64 29  65 29  80 29  82 29  84 29  85 29  91 29  92 29  93 29  58 30  59 30
+tree 64 30  67 30  80 30  81 30  82 30  84 30  85 30  91 30  92 30  93 30  68 31  81 31  82 31  83 31
+tree 84 31  91 31  92 31  93 31  57 32  59 32  60 32  61 32  65 32  66 32  67 32  68 32  69 32  70 32
+tree 81 32  84 32  93 32  56 33  57 33  58 33  59 33  61 33  65 33  66 33  68 33  70 33  81 33  82 33
+tree 90 33  93 33  56 34  57 34  58 34  59 34  60 34  61 34  63 34  64 34  67 34  68 34  81 34  82 34
+tree 91 34  92 34  93 34  57 35  59 35  60 35  61 35  62 35  63 35  64 35  65 35  66 35  67 35  81 35
+tree 86 35  89 35  90 35  92 35  93 35  57 36  58 36  59 36  60 36  61 36  62 36  66 36  67 36  81 36
+tree 86 36  90 36  91 36  92 36  93 36  56 37  57 37  58 37  59 37  60 37  68 37  82 37  83 37  92 37
+tree 93 37  57 38  58 38  59 38  60 38  62 38  80 38  81 38  82 38  84 38  88 38  89 38  90 38  91 38
+tree 58 39  59 39  60 39  79 39  80 39  83 39  85 39  87 39  88 39  89 39  90 39  92 39  93 39  56 40
+tree 57 40  58 40  59 40  81 40  82 40  83 40  84 40  85 40  86 40  89 40  90 40  92 40  93 40  57 41
+tree 58 41  59 41  63 41  67 41  68 41  69 41  82 41  83 41  85 41  86 41  90 41  91 41  92 41  93 41
+tree 58 42  66 42  68 42  81 42  83 42  85 42  87 42  90 42  92 42  56 43  59 43  60 43  61 43  62 43
+tree 67 43  68 43  82 43  83 43  91 43  92 43  93 43

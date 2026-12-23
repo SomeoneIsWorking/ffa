@@ -10,7 +10,7 @@ local chance, painted, polygon, scaled = StageModels.chance, StageModels.painted
 local DECK, FLOWERS = 0x29, 0x4A
 local PIXEL = 1 / 16
 
-StageHighland.ivy = StageModels.vine
+StageHighland.ivy = require("love.render.stage_vine").vine
 
 -- The bridge: planks laid across two long beams, a rail on posts each side, and struts down to the rock at both ends.
 local PLANKS, THICK, BEAM = 4, 0.12, 0.22

@@ -1,0 +1,110 @@
+# Iflyte's hall: map $0E, rooms (0, 2) and (1, 2), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# The way in is the cave at x 15, 0d(4,0). Iflyte, a spirit of fire, holds the floor in the west; beyond him FFA's story leads to 00(15,0).
+#
+# How FFA's picture was read
+# - $18 is the paving of a floor that stands on rock ($12, $11) in the dark ($0c). Its edge is broken into teeth, four in the north and four in the south.
+# - A causeway one cell wide, row 21, joins it to the ledge before the cave. $00 is bare ground, and the $11 before the cave are buttresses.
+# What was decided
+# - It is what is left of a great hall over a chasm nine deep, whose floor glows: the fire is Iflyte's. The glow is invented, the dark is FFA's.
+# - Invented: the columns round the floor, broken off, three other pieces of it that still stand lower down, and the chasm's walls.
+stage iflyte-hall map=0e rooms=0,2:1,2 origin=-14,3 colours=hillside apart=1
+
+colour char   $11 $12 $21 $31 $41 $42 $51 $64
+colour rock   $88
+colour castle $98 $1f $55
+colour fire   $0f
+
+#    letter name           level picture row ground
+area p iflyte-floor        0     $98  0  walk
+area a iflyte-ledge        0     $88  0  walk
+area q iflyte-broken      -0.7   $98  -  rock
+area B iflyte-buttress     3.2   $41  -  rock
+area s iflyte-shoulder     1.4   $41  -  rock growth=scree
+area M iflyte-crag         3     $41  -  rock growth=scree
+area K iflyte-height       5     $41  -  rock growth=scree
+area k iflyte-near-rim    -2.4   $41  -  rock growth=scree
+area i iflyte-fallen      -2.2   $98  -  rock
+area l iflyte-low-fallen  -3     $98  -  rock
+area ~ iflyte-chasm       -9     $41  -  rock
+
+#        x -14       -4        6         16        26        36        
+#          |         |         |         |         |         |
+plan 3   MMMMMMKKKKKKKKKKKKKKKKKKMMKKKKKKKKMMKKKKKKKMMMMMMMM
+plan 4   MMMMMKKKKKKKMKKKKKKKKKKMMKKKKKKKKKMMKKKKKKMMMMMMMMM
+plan 5   MMMMMKKKKMMMMMKKKKKMMMMMMKKKKKKKKKMMKKKKKMMMMMMMMMM
+plan 6   MMMMMMKKMMMMMMMMMKMMMMMMMKKKKKKKKKMMMMMMMMMMMMMMMMM
+plan 7   MMMMMMMMMMM~~MMMMMMM~M~~MMKKKKKKKKKMMMMMM~MMMMMMMMM
+plan 8   MMMM~MMM~~~~~~~~MMM~~~~~~MKKKKKKKKKMMMMM~~MMMMMMMMM
+plan 9   MMMMM~~~~~~~~~~~~~~~~~~~MMKKKKKKKKKM~~~~~~MMMMMMMMM
+plan 10  MMMMMM~~~~~~~~~~~~~~~~~MMKKKKKKKKKMM~~~~~~MMMMMMMMM
+plan 11  MMMMMM~~~~~~~~~~~~~~~~~MMKKKKKKKKKMMM~~~~~~MMMMMMMM
+plan 12  MMMMMM~~~~~iiiii~~~~~~~~MKKKKKKKKKMM~~~~~~~MMMMMMMM
+plan 13  MMMMM~~~~~iiiiiii~~~~~~~MMKKKKKKKKKM~~~~~~~MMMMMMMM
+plan 14  MMMMM~~~~~~iiii~~~~~~~~~MMKKKKKKKKKM~~~~~~~MMMMMMMM
+plan 15  MMMM~~~~~~~~~~~~~~~~~~~~MMKKKKKKKKKMM~~~~~~MMMMMMMM
+plan 16  MMMM~~~~~~~~~~~~~~~~~~~~MKKKKKKKKMMMM~~~~~MMMMMMMMM
+plan 17  MMMM~~~~~~~~~~~~p~pp~p~~MKKKKKKKKMMM~~~~~~MMMMMMMMM
+plan 18  MMMMM~~~~~~~~~~pppppppp~~BaBapBaBMMM~~~~~~MMMMMMMMM
+plan 19  MMMMMM~~~~~~~~~qppppppq~~aaBapBaassM~~~~~~MMMMMMMMM
+plan 20  kkkkkk~~~~~~~~~qppppppq~~aapppaaassMM~~~~~MMMMMMMMM
+plan 21  kkkkkk~~~~~~~~~pppppppppppppaaaa~~MMM~~~~~~MMMMMMMM
+plan 22  kkkkk~~~~~~~~~~~p~pp~p~~~~~~~~~~~~~~~~~~~~~MMMMMMMM
+plan 23  kkkkk~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~MMMMMMMM
+plan 24  kkkk~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~kkkkkkkk
+plan 25  kkkk~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~lll~~~kkkkkkkk
+plan 26  kkkk~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~lllll~~kkkkkkkk
+plan 27  kkkkk~~~~~iiii~~~~~~~~~~~~~~~~~~~~~~~ll~~~kkkkkkkkk
+plan 28  kkkkkk~~~iiiiii~~~~~~~~~~~~lllll~~~~~~~~~~kkkkkkkkk
+plan 29  kkkkkk~~~iiiii~~~~~~~~~~~~lllllll~~~~~~~~~kkkkkkkkk
+plan 30  kkkkkk~~~~~iii~~~~~~~~~~~~~llll~~~~~~~~~~~kkkkkkkkk
+plan 31  kkkkk~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~kkkkkkkkk
+plan 32  kkkkk~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~kkkkkkkk
+plan 33  kkkk~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~kkkkkkkk
+plan 34  kkkk~~~~~~kkk~~~~~~~~kkk~~~~~~~~kk~~~~~~~k~kkkkkkkk
+plan 35  kkkkk~~k~kkkkkkk~~kkkkkkkkk~~kkkkkkkk~~~kkkkkkkkkkk
+plan 36  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+plan 37  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+plan 38  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+plan 39  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+plan 40  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+
+wedge -9 4 nw M  -3 4 se M  -1 4 sw M  8 4 se M  11 4 nw M  27 4 se M  -9 5 sw M  -6 5 se M
+wedge 0 5 sw M  4 5 se M  22 5 sw M  26 5 se M  -8 6 sw M  -7 6 se M  3 6 sw M  11 6 sw M
+wedge -4 7 se ~  -1 7 sw ~  5 7 se ~  7 7 sw ~  10 7 sw ~  20 7 ne M  26 7 se ~  -9 8 sw ~
+wedge -7 8 se ~  2 8 sw ~  4 8 se ~  25 8 se ~  -10 9 ne ~  10 9 nw ~  20 9 se M  -9 10 ne ~
+wedge 9 10 nw ~  11 10 nw M  28 10 sw ~  9 11 sw ~  22 11 se ~  -9 12 se ~  -3 12 nw ~  1 12 ne ~
+wedge 11 12 sw M  -4 13 sw ~  2 13 se ~  20 13 ne M  -10 14 se ~  -3 14 sw ~  0 14 se ~  20 15 se M
+wedge 22 15 ne ~  11 16 nw M  22 16 se ~  28 16 nw ~  10 17 sw ~  -10 18 ne ~  11 18 se a  18 18 sw a
+wedge -9 19 ne ~  16 19 se a  22 20 ne ~  28 20 sw ~  -9 21 se ~  20 21 sw ~  22 21 se ~  -10 23 se ~
+wedge 23 25 nw ~  25 25 ne ~  22 26 sw ~  26 26 se ~  -10 27 ne ~  -4 27 nw ~  -1 27 ne ~  23 27 sw ~
+wedge 24 27 se ~  28 27 nw ~  -9 28 ne ~  -5 28 nw ~  0 28 se ~  13 28 nw ~  17 28 ne ~  -5 29 sw ~
+wedge 12 29 sw ~  18 29 se ~  -9 30 se ~  -3 30 sw ~  -1 30 se ~  13 30 sw ~  16 30 se ~  28 31 sw ~
+wedge -10 32 se ~  -4 34 nw ~  -2 34 ne ~  7 34 nw ~  9 34 ne ~  18 34 nw ~  19 34 ne ~  27 34 ne ~
+wedge -10 35 ne ~  -7 35 ne ~  -5 35 nw ~  1 35 ne ~  4 35 nw ~  12 35 ne ~  15 35 nw ~  22 35 ne ~
+wedge 26 35 nw ~
+
+cave 15 17
+decided 15 17 the cave's mouth, entered by touching it
+
+# The columns that stood round the floor.
+column 1 19 2.6 broken
+column 1 20 1.5 broken
+column 8 19 3.4 broken
+column 8 20 0.9 broken
+column -3 28 2.2 broken
+column -1 29 0.9 broken
+column 14 29 1.8 broken
+column 17 29 0.7 broken
+column -2 13 3 broken
+column 1 13 1.2 broken
+column 24 26 1.6 broken
+stone 0.4 28.6 0.3  -4.3 28.7 0.25  15.9 28.6 0.35  12.9 29.6 0.25  -0.4 12.7 0.3  23.4 26.6 0.3
+
+# Piers of rock under and between them, and the crags above.
+stack 4.6 25.6 1.1 6.4  9.6 26.6 0.9 5.6  -7 23 1.2 7.2  5.6 31.6 1.1 6  21 32.6 1 5.8  10.6 13.4 1 6.6  5.4 11.4 1.2 8.2  -7.4 13 1 7  24.6 20.6 1.1 7.6
+peak 11.6 13.4 1.6 3  18.6 12.6 1.9 3.6  15.4 9.6 2.2 3.4  -11.6 10.6 1.7 3.2  30.6 14.6 1.9 3.4  3.6 4.6 1.9 3  24.6 5 2 3.2  -5.6 5 1.6 2.6
+peak -11.6 33 1.5 1.8  31 30.6 1.6 2  4 38.6 1.7 2  18 38.4 1.5 1.7
+
+# Its fire, far down.
+vapour 4.6 26.5 3.6 0.6  11.5 23.7 2.8 0.5  -4 21 3 0.6  18.4 26.4 3 0.5  8 32.4 3.4 0.6  -6 31.4 2.8 0.5
+vapour 5 13.2 3 0.5  -4.6 10.4 2.2 0.5  25.6 30 2.6 0.6  23.6 15 2 0.5  0.4 34 2.4 0.5  15 33 2.4 0.5

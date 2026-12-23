@@ -159,4 +159,38 @@ return function(Parser, key, picture)
         end
         stage.town[#stage.town + 1] = house
     end
+
+    -- Pinnacles of rock, bare or snowed on: x z of the middle, their reach at the foot, and height.
+    for _, kind in ipairs({ "peak", "snowpeak", "stack", "snowstack" }) do
+        Parser[kind] = function(stage, row, where)
+            assert(#row > 1 and #row % 4 == 1, where .. ": " .. kind .. "s are x z width height")
+            for index = 2, #row, 4 do
+                local x, z = tonumber(row[index]), tonumber(row[index + 1])
+                local area = assert(stage:area_at(math.floor(x), math.floor(z)), where .. ": the peak is off the plan")
+                assert(area.kind ~= "walk", where .. ": the peak stands where the player walks")
+                local peak = add(stage, { kind = kind, x = x, z = z, y = area.level, width = tonumber(row[index + 2]), high = tonumber(row[index + 3]) })
+                peak.y1, peak.x1 = peak.y + peak.high, math.ceil(x + peak.width)
+            end
+        end
+    end
+
+    -- A round column on one cell: x z height, and `broken` when its head is gone.
+    function Parser.column(stage, row, where)
+        assert(row[5] == nil or row[5] == "broken", where .. ": column is x z height [broken]")
+        local column = on_ground(stage, row, where, "column")
+        column.high, column.broken = tonumber(row[4]), row[5] == "broken"
+        column.y1, column.x1 = column.y + column.high, column.x
+        stage.blocked[key(column.x, column.z)] = true
+    end
+
+    -- Brick facing on the south faces of the cells z, from x0 on: how high it still stands on each.
+    function Parser.facing(stage, row, where)
+        local x0, z = tonumber(row[2]), tonumber(row[3])
+        for index = 4, #row do
+            local x, high = x0 + index - 4, tonumber(row[index])
+            local cliff, ground = stage:area_at(x, z), stage:area_at(x, z + 1)
+            assert(cliff and ground and cliff.level - ground.level >= high, where .. ": there is no wall to face at " .. x)
+            if high > 0 then add(stage, { kind = "facing", x = x, z = z, y = ground.level, high = high, full = cliff.level - ground.level }) end
+        end
+    end
 end

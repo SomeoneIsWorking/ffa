@@ -2,6 +2,7 @@
 -- cell's north-west corner in the world and its place in the room, by which it finds what it joins on to. Those the caves
 -- share are here too; what only a cave has is love/render/kit_cave.lua.
 local Paint = require("love.render.kit_paint")
+local Rock = require("love.render.kit_rock")
 local StageFurniture = require("love.render.stage_furniture")
 
 local Things = {}
@@ -28,10 +29,43 @@ end
 
 -- Ways up and down ------------------------------------------------------------------------------------
 
--- Steps sinking to the south under the floor, so that each is seen below the last, in a kerb of dressed stone.
-function Things.stairs_down(self, x, z)
-    local light = self:light(x + 0.5, 0, z + 1.1)
+-- Which way stairs run: into the wall beside them, as FFA draws them, so that one walks on from the open room.
+local function beside(self, cell_x, cell_z)
+    return self:walled(cell_x + 1, cell_z) and 1 or self:walled(cell_x - 1, cell_z) and -1 or nil
+end
+
+-- The west and east ends of piece `step` of `steps` between two sides, counted toward the wall.
+local function slice(x0, x1, step, steps, way)
+    local wide = (x1 - x0) / steps
+    if way > 0 then return x0 + step * wide, x0 + (step + 1) * wide end
+    return x1 - (step + 1) * wide, x1 - step * wide
+end
+
+local function kerb(self, light, sides)
+    for _, side in ipairs(sides) do
+        lie(self, "trim", 3, light, side[1], side[2], side[3], side[4], 0.06)
+        lie(self, "trim", 1, light, side[1] + 0.02, side[2] - 0.02, side[3] + 0.02, side[4] - 0.02, 0.06 + LAYER)
+    end
+end
+
+-- Steps sinking under the floor in a kerb of dressed stone: sideways into the wall beside them, or to the south.
+function Things.stairs_down(self, x, z, cell_x, cell_z)
+    local light, way = self:light(x + 0.5, 0, z + 1.1), beside(self, cell_x, cell_z)
     lie(self, "wall", 3, { 0.1, 0.1, 0.12 }, x, x + 1, z, z + 1, -1.3)
+    if way then
+        for step = 0, 4 do
+            local x0, x1 = slice(x + 0.06, x + 0.94, step, 5, way)
+            local depth, lit = -0.1 - step * 0.2, scaled(light, 1.08 - step * 0.21)
+            -- The shaft's far side over the step, then the step with a lit lip where one treads on it.
+            plate(self, "wall", 2, scaled(lit, 0.7), x0, depth, x1, 0, z + 0.08)
+            lie(self, "trim", 3, lit, x0, x1, z + 0.08, z + 1, depth)
+            lie(self, "trim", 1, lit, x0 + 0.015, x1 - 0.015, z + 0.1, z + 1, depth + LAYER)
+            local lip = way > 0 and x1 - 0.055 or x0 + 0.015
+            lie(self, "trim", 0, lit, lip, lip + 0.04, z + 0.1, z + 1, depth + LAYER * 2)
+        end
+        local far = way > 0 and { x + 0.94, x + 1, z, z + 1 } or { x, x + 0.06, z, z + 1 }
+        return kerb(self, light, { far, { x, x + 1, z, z + 0.08 }, { x, x + 1, z + 0.92, z + 1 } })
+    end
     for step = 0, 4 do
         local depth, z0 = -0.12 - step * 0.21, z + 0.06 + step * 0.17
         local lit = scaled(light, 1.05 - step * 0.24)
@@ -40,16 +74,31 @@ function Things.stairs_down(self, x, z)
         lie(self, "trim", 3, lit, x + 0.08, x + 0.92, z0, z0 + 0.18, depth)
         lie(self, "trim", 0, lit, x + 0.1, x + 0.9, z0 + 0.02, z0 + 0.15, depth + LAYER)
     end
-    for _, side in ipairs({ { x, x + 0.1, z, z + 1 }, { x + 0.9, x + 1, z, z + 1 }, { x, x + 1, z, z + 0.08 } }) do
-        lie(self, "trim", 3, light, side[1], side[2], side[3], side[4], 0.06)
-        lie(self, "trim", 1, light, side[1] + 0.02, side[2] - 0.02, side[3] + 0.02, side[4] - 0.02, 0.06 + LAYER)
-    end
+    kerb(self, light, { { x, x + 0.1, z, z + 1 }, { x + 0.9, x + 1, z, z + 1 } })
     lie(self, "trim", 3, light, x, x + 1, z + 0.94, z + 1, LAYER)
 end
 
--- Steps rising to the north; against the far wall they lead into a dark doorway, elsewhere to a hatch in the vault above.
+-- Steps climbing sideways into the wall beside them, each a block of stone taller than the last.
+local function climbing(self, x, z, way)
+    for step = 0, 4 do
+        local x0, x1 = slice(x + 0.02, x + 1, step, 5, way)
+        local y, z0, z1 = 0.16 + step * 0.2, z + 0.1, z + 0.94
+        local lit = scaled(self:light(x0, y + 0.3, z1 + 0.3), 0.8 + step * 0.075)
+        plate(self, "trim", 3, lit, x0, 0, x1, y, z1)
+        plate(self, "trim", 2, lit, x0 + 0.015, 0.03, x1 - 0.015, y - 0.02, z1 + LAYER)
+        lie(self, "trim", 3, lit, x0, x1, z0, z1, y)
+        lie(self, "trim", 1, lit, x0 + 0.015, x1 - 0.015, z0 + 0.02, z1 - 0.02, y + LAYER)
+        -- The lit lip is the edge one steps up over.
+        local lip = way > 0 and x0 + 0.015 or x1 - 0.065
+        lie(self, "trim", 0, lit, lip, lip + 0.05, z0 + 0.02, z1 - 0.02, y + LAYER * 2)
+    end
+end
+
+-- Steps going up: north through a dark doorway in the far wall, sideways into a wall beside them, elsewhere to a hatch in the vault above.
 function Things.stairs_up(self, x, z, cell_x, cell_z)
     local wall = self:walled(cell_x, cell_z - 1)
+    local way = not wall and beside(self, cell_x, cell_z)
+    if way then return climbing(self, x, z, way) end
     local steps, rise = 6, wall and 0.2 or 0.19
     for step = 0, steps - 1 do
         local z1, y = z + 1 - step / steps * 0.96, step * rise
@@ -88,7 +137,15 @@ end
 
 -- Nothing under it: the northern side is seen going down into the dark, and the kerb round it is broken stone.
 function Things.chasm(self, x, z, cell_x, cell_z)
-    lie(self, "wall", 3, { 0, 0, 0 }, x, x + 1, z, z + 1, -1.7)
+    lie(self, "wall", 3, { 0, 0, 0 }, x, x + 1, z, z + 1, self:sunk(cell_x, cell_z, 0) < 0 and self:sunk(cell_x, cell_z, 0) or -1.7)
+    if self:sunk(cell_x, cell_z, 0) < 0 then return end
+    if self.rough then
+        -- Living rock going down, crumbling at the edge.
+        if self:kind(cell_x, cell_z - 1) ~= "chasm" then
+            Rock.face(self, self.rough, x, -1.7, 0, z - 0.02, function(at_x, y) return scaled(self:light(at_x, 0, z - 0.2), math.max(0.05, 0.95 + y * 0.6)) end, false, { 1, 1, 2, 2 })
+        end
+        return Rock.crumbs(self, x, z, function(dx, dz) return self:kind(cell_x + dx, cell_z + dz) == "chasm" end)
+    end
     if self:kind(cell_x, cell_z - 1) ~= "chasm" then
         for course = 0, 3 do
             local light = scaled(self:light(x + 0.5, 0, z - 0.2), 0.75 - course * 0.21)
@@ -140,7 +197,13 @@ function Things.hole(self, x, z)
     end
 end
 
-function Things.water(self, x, z)
+function Things.water(self, x, z, cell_x, cell_z)
+    local level = self:sunk(cell_x, cell_z, Things.POOL.area.level)
+    if level < Things.POOL.area.level then
+        local area = { level = level + 0.12, kind = "water" }
+        self.water_tops[#self.water_tops + 1] = { x = x, z = z, cell = { area = area }, area = area }
+        return
+    end
     self.water_tops[#self.water_tops + 1] = { x = x, z = z, cell = Things.POOL, area = Things.POOL.area }
     -- The basin's northern side.
     if self:height(x + 0.5, z - 0.5) >= 0 then plate(self, "wall", 2, scaled(self:light(x + 0.5, 0, z + 0.3), 0.8), x, -0.3, x + 1, 0, z) end

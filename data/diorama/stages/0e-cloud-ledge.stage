@@ -1,0 +1,87 @@
+# The ledge above the clouds: map $0E, rooms (4..5, 5), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# Two caves of the ice mountain open on it: 0a(1,4) at x 41 and 0a(5,3) at x 58.
+#
+# How FFA's picture was read
+# - $0d is bare snow. The $3b $10 pairs are peaks: small ones before the ledge, which rise from below it, and a ridge of them behind.
+# - $53, $54, $63 and $64 are clouds and open sky behind the ridge, at the height of the ledge, so the mountain stands in the clouds.
+# What was decided
+# - A shelf of snow between two snowed-on masses. Its south edge breaks off in teeth of rock, and the clouds lie under everything.
+# - Invented: the summits over the caves, and other peaks that come through the clouds.
+stage cloud-ledge map=0e rooms=4,5:5,5 origin=28,28 colours=hillside apart=1
+
+colour snow $25 $23 $3d $3e $35 $0f $e4
+colour rock $11 $12 $21 $42
+
+#    letter name           level picture row ground
+area S cloud-shelf         0     $25  0  walk face=$42
+area N cloud-ridge         1.3   $25  -  rock face=$42
+area M cloud-shoulder      2.2   $25  -  rock face=$42
+area K cloud-mass          4     $25  -  rock face=$42
+area k cloud-lip          -1.1   $25  -  rock face=$42
+area j cloud-foot         -2.6   $25  -  rock face=$42
+area ~ cloud-sky          -3.9   $e4  -  rock
+
+#        x 28        38        48        58        68        
+#          |         |         |         |         |
+plan 28  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 29  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 30  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 31  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 32  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 33  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~M~~MM~~~~~~~~~~
+plan 34  ~~~~~~~~~~M~~M~~~~~~~~~~~~~~~~M~MKMMMM~~~~~~~
+plan 35  ~~~~~~~~~MM~MM~~~~~~~~~~~~~~~MMMKKMKKM~M~~~~~
+plan 36  ~~~~~~M~MKMMKM~M~~~~~~~~~~~~MMMKKKKKKMMM~~~~~
+plan 37  ~~~~~MMMKKMKKMMM~~~j~~~~~~~~MMMKKKKKKMKM~~~~~
+plan 38  ~~~~~MMMKKKKKMKM~~~j~~~~~~~~KKKKKKKKKKKM~~~~~
+plan 39  ~~~~MMMKKKKKKKKM~Mjkjj~~jjjMKKKKKKKKKKK~~~~~~
+plan 40  ~~~~MMMKKKKKKKKMMMjkkjjkkkkkKKKKKKKKKKM~M~~~~
+plan 41  ~~~~MMMKKKKKKKKkMkkkkkkkkkkkKKKKKKKKKKMMM~~~~
+plan 42  ~~~~~MKKKKKKKKKNNNNNNNNSSSSSKKKKKKKKKM~M~~~~~
+plan 43  ~~~~~MKKKKMKKKMNSSSSSSSSSSSSSSSMMMMKKM~M~~~~~
+plan 44  ~~~~~MMMKKMKKKMMSSSSSSSSSkkSSSSMMMMMM~~~~~~~~
+plan 45  ~~~~~MMMKKMKkSSSSSkkkkkkkkkkkkkMkkMMj~~~~~~~~
+plan 46  ~~~~~~~MMMMkkSSkkkkkkkkkkkkkkkkkkkjjj~~~~~~~~
+plan 47  ~~~~~~~MMjMMMkkkkkjkjjjjkkkjjjkkjj~jj~~~~~~~~
+plan 48  ~~~~~~~~~~MMjkkj~~~jj~~~jjj~~jjj~~~jj~~~~~~~~
+plan 49  ~~~~~~~~~~~~jjj~~~~j~~~~jjj~~~~j~~~~j~~~~~~~~
+plan 50  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 51  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 52  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 53  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 54  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 55  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 56  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 57  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 58  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 59  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 60  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+wedge 58 33 ne ~  61 33 nw ~  62 33 ne ~  38 34 ne ~  41 34 ne ~  60 34 nw ~  61 34 ne M  65 34 ne ~
+wedge 37 35 nw ~  40 35 nw ~  57 35 nw ~  60 35 nw M  63 35 nw M  64 35 ne M  67 35 ne ~  34 36 ne ~
+wedge 36 36 nw ~  37 36 ne M  40 36 ne M  43 36 ne ~  56 36 nw ~  59 36 nw M  33 37 nw ~  36 37 nw M
+wedge 39 37 nw M  47 37 ne ~  66 37 ne M  42 38 ne M  67 38 se ~  32 39 nw ~  35 39 nw M  45 39 nw ~
+wedge 47 39 ne j  49 39 ne ~  52 39 nw ~  48 40 ne j  68 40 ne ~  32 41 sw ~  65 41 se M  68 41 se ~
+wedge 34 42 nw M  50 42 se S  56 42 sw S  34 43 sw M  63 43 sw M  64 43 se M  65 43 se ~  67 43 sw ~
+wedge 43 44 se S  33 45 sw ~  36 45 sw M  37 45 se M  39 45 se k  59 45 sw k  63 45 se j  61 46 se j
+wedge 35 47 sw ~  40 47 ne k  47 47 sw j  52 47 sw j  54 47 se j  58 47 sw j  59 47 se j  61 47 se ~
+wedge 38 48 sw ~  41 48 sw j  42 48 se j  43 48 se ~  48 48 se ~  57 48 sw ~  63 48 sw ~  40 49 sw ~
+wedge 42 49 se ~  47 49 sw ~  52 49 sw ~  54 49 se ~  59 49 sw ~  64 49 sw ~
+
+cave 41 44
+decided 41 44 the cave's mouth, entered by touching it
+cave 58 42
+decided 58 42 the cave's mouth, entered by touching it
+
+# The teeth: behind the ledge, and before it, where they rise from below.
+snowpeak 48 41.1 1.16 3.87  54 41.1 1.2 3.97  45 41.6 1.18 3.06  51 41.6 1.01 2.83  42 41.6 1.24 2.92  54 45.15 1.13 1.41
+snowpeak 47 46.15 1.04 1.47  49 46.15 1.06 1.64  51 46.15 0.95 1.46  53 46.15 1.01 1.81  57 46.15 1.1 1.43  59 46.15 1.11 1.42
+snowpeak 44 47.15 1.07 1.41
+# The summits, and others through the clouds.
+snowpeak 38 39.4 3 5.2  35.4 42 2 3.4  40.6 41.6 1.7 2.6  61.6 37.4 3.1 5.6  64.4 40.2 1.9 3.2  58.4 39.2 1.5 2.2  35.4 37 1.8 3.6  66.2 37 1.5 3
+snowpeak 48 34.5 2.4 5.4  52.6 32.6 2.8 6.6  56 34.4 1.6 3.6  44 31.8 1.8 4.2  32 34 2 4.6  69.6 33.4 2.2 5
+snowpeak 33 50.4 2.2 3.6  45.4 53.6 1.7 2.3  54.6 52.2 2 2.7  66.4 51.4 2.4 3.9  60 55.6 1.5 1.9  39 56 1.8 2.6
+cloud 34.5 45.4 -3.4 2.6  44.6 50.6 -3.2 2.8  51 49.6 -3.4 2.4  58.4 50.4 -3.1 3  68.2 44.6 -3.3 2.8  38.6 51.8 -3.6 2.3
+cloud 46 36.4 -2.6 2.7  52.2 37 -2.8 2.4  40.6 33 -3.2 2.6  57.6 32 -3 2.8  49.4 30.8 -3.2 2.7  66 34.6 -3.2 2.5  31.6 30.8 -3.3 2.4
+cloud 37 47.6 -3.5 2  63.8 47.2 -3.5 2.2  48.6 46.9 -3.7 1.9  36 34.6 -3.4 2.4  62 31.4 -3.3 2.6  42.4 29.8 -3.4 2.2  54 28.9 -3.5 2.3  70.6 38.6 -3.4 2.3
+cloud 31.4 55.6 -3.5 2.6  42.6 57.4 -3.4 2.9  50.4 55.4 -3.5 2.7  55.6 58 -3.4 2.5  63.4 58 -3.5 2.8  70 55.4 -3.4 2.4  31 40 -3.4 2.3  69.6 49 -3.5 2.2

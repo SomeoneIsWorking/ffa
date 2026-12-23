@@ -28,7 +28,7 @@ the plan draws its steps as unwalked ground), `fall x0 x1 z top bottom`,
 `grown x z size…` (trees older or younger than the rest),
 `footbridge x0 x1 z area [jetty]` (a log bridge from west to east, `29` in the picture), `cave x z [width=N|skull]` (a mouth in that cell's south face;
 over water the river runs in; needs a `decided` for its picture cell),
-`span x0 x1 z area` (a plank bridge on struts, high over water), `ivy x z top bottom` (vine in rock nobody climbs, between two heights),
+`span x0 x1 z area` (a plank bridge on struts, high over water or a chasm), `ivy x z top bottom` (vine in rock nobody climbs, between two heights),
 `flowers x z…` (walked through), `gangway x z0 z1 north south row rows=N landing=Z` (a timber stair down a cliff to `landing`, then a hung deck; `z0`-`z1` are
 the cells between its two grounds, `row` and `rows` its picture rows), `vault x z` (a shut door in that cell's south face; needs a `decided`), on the sands `ripples|shells|bones|pit x z…` (walked through) and `driftwood|obelisk x z…` (not), plants `tree|fellable|bush|aloe|thistle|palm|thorn|drift|mound|snowpine|snag|marshleaf|shell|boulder|post|palisade|entrance x z…` in world cells (`StageRecords.PLANTS`), `stone x z size…`,
 `pool x z width length…` (a marsh's shallow water, waded through; the sizes are its reach from the middle), `vapour x z size over…` on a chasm's floor (ground below -4 lies in the dark), villages `house|well|sapling`,
@@ -38,9 +38,11 @@ with a gable over either end, unless told otherwise; the sign is FFA's picture o
 walk leaves FFA on purpose.
 on walls and sands (`love/render/stage_works.lua`): `battlement x0 z0 x1 z1 n|s|w|e` (a merlon to a cell along that edge of a wall), `dune x z width length height…` (unwalked).
 Of a mountain village (`love/render/stage_cottage.lua`): `cottage x0 x1 z area door|- depth [$sign]`, low stone walls under a hipped thatch.
+Of ruins (`love/render/stage_ruin.lua`; `0e-ruins.stage`): `column x z height [broken]`, `facing x0 z height…` (the brick skin a cliff's south face still wears, cell by cell).
+Mountain tops (`love/render/stage_peak.lua`): `peak|snowpeak x z width height…` (pinnacles, bare or snowed on; unwalked), `stack|snowstack …` (blunt pillars, as they stand in a chasm).
 A ship in the air (`love/render/stage_ship.lua`, `stage_rigging.lua`; `0e-airship.stage`): `hull LETTER fore aft rake x z…` (the water below, the ends of its straight
 sides, its stem's rake, and its deck's outline from the bow round by the north; the deck is the areas with `growth=hull`), `mast x z height yard`, `deckhouse x0 x1 z area door|- depth short`,
-`gallery x0 x1 z`, `port x z height…`, `bowsprit|lantern|helm|grating|coil x z…`, `hung ladder|chain x z $xx` (in place of a climb's vine; gone when its FFA picture is).
+`gallery x0 x1 z`, `port x z height…`, `bowsprit|lantern|helm|grating|coil x z…`, `hung ladder|chain x z $xx` (in place of a climb's vine; gone when its FFA picture is), `hung plunge x z $xx` (spray at the foot of a fall the hero is dropped down; `0e-great-falls.stage`: its brink and foot are walked areas with `growth=flood`, drawn as water).
 `cloud x z height size…` (`love/render/stage_cloud.lua`) lies in the air; its colours are `$0f`'s.
 A town's pictures: `$00`-`$7f` are the overworld's, and `$80` + n is picture n of its own map.
 A room's walls: `walls plaster|log HEIGHT`, thick, their tops dark, low toward the camera; the room lies in the dark; the plan's rock cells are where they stand.

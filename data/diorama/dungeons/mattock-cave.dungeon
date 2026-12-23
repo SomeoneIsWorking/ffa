@@ -1,8 +1,28 @@
-# The cave the Mattock opens ($00 (9,5), (9,6)).
+# The cave the Mattock opens ($00 (9,5), (9,6)): fallen rock, a slough crossed by one bridge, a hermit's jars.
 dungeon mattock-cave
 look wall=rock floor=earth hour=dusk
-colour wall=cavern earth=cavern floor=cavern leaf=shrub
+colour wall=stone earth=tilled floor=tilled leaf=shrub wood=board glass=lake
 
 room 0d 0,5
-room 0d 0,6
+crack 2
+roots 4 0 2
+tools 6
+scatter 4 4
+moss 1 4
+crack 5 2 2
+room 0d 0,6 hour=dark
+roots 1 0 2
+trickle 6
+moss 7 0 2
+puddle 6 2
+mushrooms 1 2
+moss 2 6 2
+tuft 7 6
 room 0d 0,7
+torch 6
+shelf 3
+props 1 0 2
+planks 3 3
+stain 5 4
+scatter 2 5
+leaves 6 2

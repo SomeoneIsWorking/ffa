@@ -1,36 +1,216 @@
-# The caves of ice under the snow mountains ($00 (13,3)): Lich and the frozen river.
+# The caves of ice under the snow mountains ($00 (13,3)): Lich and the frozen river. The river runs through the first rooms and
+# leads one on; past it the ice gives way to halls of rock where the dead of the mountain lie.
 dungeon ice-caves
-look wall=ice floor=earth hour=day
-colour wall=slate bone=drift glass=lake earth=drift floor=drift trim=masonry glow=lake leaf=glaze
+look wall=ice floor=earth hour=dusk
+colour wall=slate bone=drift glass=lake earth=drift floor=steel trim=masonry glow=lake leaf=sage wood=timber
 
+# The way up is behind; the river's head.
 room 0c 0,0
-room 0c 1,0
+icicles 1 0 3
+crack 6
+patch 2 2 3
+patch 6 5 2
+crack 2 5
+room 0c 1,0 hour=dark
+skull 3
+icicles 5 0 4
+stain 4 1
+bones 4 5
+patch 6 1 3
 room 0c 2,0
+icicles 2 0 2
+fossil 5
+crack 8
+patch 6 1 3
+patch 2 6 2
+crystals 8 5
 room 0c 0,1
+icicles 1 0 2
+gems 7
+patch 6 3 3
+crack 1 5 2
 room 0c 2,1
+icicles 7 0 2
+column 2
+patch 1 2 2
+crystals 2 4
+patch 7 6 2
+# The hall of four teeth.
 room 0c 3,1
+torch 2
+fossil 4 0
+crack 5
+torch 7
+patch 1 6 2
+crack 4 3 2
+crystals 8 1
 room 0c 0,2
-room 0c 1,2
+crack 2
+icicles 6 0 3
+patch 6 5 3
+bones 2 5
+patch 1 2 2
+room 0c 1,2 hour=dark
+column 1
+icicles 4 0 4
+crystals 7 2
+patch 6 6 3
+scatter 7 4
 room 0c 2,2
+gems 2
+icicles 6 0 2
+patch 1 1 3
+crystals 1 5
+crack 7 5 2
+# Out of the river's reach: grass, of all things, where a warm air comes in.
 room 0c 3,2
+roots 7 0 2
+moss 6
+icicles 1 0 3
+tuft 7 3
+patch 2 3 3
+puddle 6 2
 room 0c 1,3
+gems 3
+icicles 6 0 2
+patch 2 4
+crack 2 2
+patch 6 5 3
 room 0c 2,3
+icicles 1 0 3
+crack 7
+crystals 7 5
+patch 5 5 3
+bones 8 2
 room 0d 0,0
-room 0d 1,0
-room 0d 2,0
+icicles 2 0 3
+crack 6
+patch 1 4 3
+scatter 5 5
+crystals 8 6
+room 0d 1,0 wall=rock
+stalactites 1 0 3
+fossil 7
+patch 2 5 3
+crack 7 2
+scatter 6 5
+# A ring of ice nobody poured.
+room 0d 2,0 hour=dark
+runes 3 0 2
+gems 1
+gems 8
+runes 6 0 2
+crystals 4 4
+patch 4 3 2
 room 0d 2,1
-room 0d 0,2
-room 0d 1,2
+fall 3
+icicles 6 0 3
+patch 3 1 3
+crack 3 5 2
+patch 6 5 2
+room 0d 0,2 wall=rock
+crack 2
+skull 5
+stalactites 7 0 2
+bones 3 3
+patch 2 1 3
+scatter 5 5
+room 0d 1,2 wall=rock mire=water
+trickle 2
+stalactites 3 0 4
+trickle 8
+crack 3 3 2
+puddle 6 4
+patch 1 5 2
 room 0d 2,2
-room 0d 3,2
-room 0d 0,3
-room 0d 1,3
+torch 4
+icicles 1 0 3
+torch 5
+patch 1 3 2
+crack 7 4 2
+room 0d 3,2 wall=rock
+claws 2
+crack 4
+column 7
+bones 2 4
+scatter 6 3
+patch 5 5 3
+room 0d 0,3 wall=rock
+fossil 2
+icicles 6 0 3
+scatter 6 4
+patch 1 2 2
+crack 4 5 2
+# Among the fallen.
+room 0d 1,3 hour=dark
+skull 2
+chains 4
+chains 5
+skull 7
+stain 3 3
+bones 5 1
+patch 4 4 2
 room 0d 2,3
-room 0d 3,3
+icicles 1 0 2
+gems 6
+crack 8
+patch 2 4 3
+crystals 5 5
+scatter 1 1
+# Lich's threshold: he has had the walls signed.
+room 0d 3,3 hour=dark
+torch 2
+runes 3
+runes 6
+torch 7
+stain 4 3
+bones 2 5
+crack 5 4 2
+patch 1 1 2
+bones 7 3
 room 0d 0,4
+icicles 2 0 2
+crack 6
+patch 5 1 2
+crystals 8 6
+patch 4 6 3
 room 0d 1,4
-room 0d 2,4
+icicles 1 0 3
+gems 7
+patch 3 5 3
+crack 5 2 2
+room 0d 2,4 hour=dark
+column 1
+icicles 5 0 4
+patch 6 3 2
+crystals 8 6
+crack 6 5 2
+# The deep of the frozen lake, broken open.
 room 0d 1,5
+icicles 1 0 5
+gems 8
+crack 7 1
+patch 1 6 3
+crystals 7 5
 room 0d 2,5
-room 0d 1,6
+trickle 2
+icicles 6 0 3
+patch 6 3 2
+puddle 1 5
+crack 1 1 2
+room 0d 1,6 hour=dark
+gems 2
+runes 3
+runes 6
+gems 7
+patch 1 3 2
+crystals 8 4
+patch 7 6
+# The stair down, and the last of the daylight.
 room 0d 1,7
+icicles 1 0 2
+crack 3
+fossil 6
+patch 5 1 3
+patch 2 5 3
+bones 7 5

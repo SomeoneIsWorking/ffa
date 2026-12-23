@@ -1,10 +1,42 @@
-# The cave among the vine's roots ($01 (0,4), $0E (3,6)).
+# The cave among the vine's roots ($01 (0,4), $0E (3,6)): earth more than rock, held together by what grows through it.
 dungeon root-cave
 look wall=rock floor=earth hour=dusk
-colour wall=tilled earth=tilled floor=tilled leaf=ivy wood=board
+colour wall=log earth=tilled floor=tilled leaf=ivy wood=board cloth=clay
 
 room 08 5,1
+roots 1 0 3
+vines 6
+root 1 2 2
+mushrooms 1 5
+leaves 5 3 2
+moss 7 6
 room 08 5,2
+roots 1 0 2
+roots 7 0 2
+vines 3
+root 2 4 2
+moss 2 1
+leaves 6 1
+mushrooms 8 6
 room 08 6,2
-room 08 4,7
+roots 2 0 4
+moss 5
+root 2 5 2
+tuft 2 2
+leaves 3 3 2
+puddle 5 6
+room 08 4,7 hour=dark
+vines 2 0 2
+roots 5 0 3
+moss 1
+root 5 6 3
+mushrooms 1 2
+leaves 6 4
 room 08 5,7
+vines 1
+roots 3 0 3
+moss 2
+root 1 5 3
+mushrooms 5 5
+tuft 3 2
+leaves 8 5
