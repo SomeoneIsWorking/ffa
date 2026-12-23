@@ -14,18 +14,57 @@ StageHighland.ivy = require("love.render.stage_vine").vine
 
 -- The bridge from west to east, after FFA's: uneven round logs with gaps between them, strung on ropes, no rail. It is laid out in
 -- FFA's pixels, but no log is like the next: all numbers here are pixels, and heights are in pixels too.
-local SLAT = { narrow = 4, wide = 6, rest = 5 }
--- The rows its two ropes run in, how high they are strung, near the logs' tops, so that they run on in one line; and the gap between logs.
-local ROPES, STRUNG, GAP, RING = { 3, 11.5 }, 1.8, 1.25, 18
+local SLAT = { narrow = 4, wide = 6 }
+-- The rows its two ropes run in, how high they are strung, near the logs' tops, so that they run on in one line; the least gap between logs; and the pegs in
+-- the ground at both ends that the ropes come down to: how far from the edge, how wide, deep and tall, and how high the rope is tied.
+local ROPES, STRUNG, GAP, RING = { 3, 11.5 }, 1.8, 1, 18
+local PEG = { from = 4, wide = 3, deep = 2.2, tall = 2.6, tied = 0.9 }
 
 function StageHighland.span(builder, span)
     if span.rope then return require("love.render.stage_sky").rope_bridge(builder, span) end
-    local x0, x1 = span.x * 16 - SLAT.rest, (span.x1 + 1) * 16 + SLAT.rest
+    local x0, x1 = span.x * 16, (span.x1 + 1) * 16
     local function random(at, salt) return chance(at, span.z, salt) end
-    local at, index = x0, 0
-    while at + SLAT.narrow <= x1 do
-        index = index + 1
-        local wide = math.min(x1 - at, SLAT.narrow + math.floor(random(at, 51) * (SLAT.wide - SLAT.narrow + 0.99)))
+    -- As many logs as there is room for, the rest shared out among the gaps; none lies on the banks.
+    local widths, length = {}, x1 - x0
+    local taken = GAP
+    while true do
+        local wide = SLAT.narrow + math.floor(random(#widths * 5, 51) * (SLAT.wide - SLAT.narrow + 0.99))
+        if taken + wide + GAP > length then break end
+        widths[#widths + 1], taken = wide, taken + wide + GAP
+    end
+    local gap = GAP + (length - taken) / (#widths + 1)
+    -- A piece of rope from one height to another.
+    local function cord(number, light, from, to, first, last, y0, y1)
+        painted(builder, PICTURES.wall, number, light, { { from * PIXEL, span.y + y0 * PIXEL, span.z + last * PIXEL }, { to * PIXEL, span.y + y1 * PIXEL, span.z + last * PIXEL },
+            { to * PIXEL, span.y + y1 * PIXEL, span.z + first * PIXEL }, { from * PIXEL, span.y + y0 * PIXEL, span.z + first * PIXEL } })
+    end
+    for _, bank in ipairs({ { x0, -1, x0 + gap }, { x1, 1, x1 - gap } }) do
+        local edge, way, log = bank[1], bank[2], bank[3]
+        local light = builder:light(edge / 16 + way * 0.3, span.y + 0.1, span.z + 0.6)
+        for _, row in ipairs(ROPES) do
+            local peg, high = edge + way * PEG.from, STRUNG + 0.3
+            local function run(number, near, far, first, last, y0, y1)
+                if way > 0 then cord(number, light, near, far, first, last, y0, y1) else cord(number, light, far, near, first, last, y1, y0) end
+            end
+            run(3, log - way * 0.2, edge + way * 0.5, row, row + 1.2, high, high)
+            run(3, edge + way * 0.5, peg, row, row + 1.2, high, PEG.tied)
+            -- The peg: a square stake, inked round, its top lit, the rope tied round it low down.
+            local half, south = PEG.wide / 2, row + 0.6 + PEG.deep / 2
+            local function face(number, west, east, low, tall, lift)
+                local z = span.z + (south + lift) * PIXEL
+                painted(builder, PICTURES.wall, number, light, { { (peg + west) * PIXEL, span.y + low * PIXEL, z }, { (peg + east) * PIXEL, span.y + low * PIXEL, z },
+                    { (peg + east) * PIXEL, span.y + tall * PIXEL, z }, { (peg + west) * PIXEL, span.y + tall * PIXEL, z } })
+            end
+            face(3, -half, half, 0, PEG.tall, 0)
+            face(1, 0.6 - half, 0, 0.2, PEG.tall, 0.06)
+            face(2, 0, half - 0.6, 0.2, PEG.tall, 0.06)
+            face(3, -half, half, PEG.tied - 0.5, PEG.tied + 0.5, 0.12)
+            cord(3, light, peg - half, peg + half, south - PEG.deep, south, PEG.tall, PEG.tall)
+            cord(0, light, peg - half + 0.6, peg + half - 0.6, south - PEG.deep + 0.6, south, PEG.tall + 0.06, PEG.tall + 0.06)
+        end
+    end
+    local at = x0 + gap
+    for index, wide in ipairs(widths) do
         local a, b, middle, r = at, at + wide, at + wide / 2, wide / 2
         local back, south = math.floor(random(at, 52) * 2), 16 - math.floor(random(at, 53) * 2)
         local light = scaled(builder:light(middle / 16, span.y + 0.1, span.z + 0.6), 0.92 + 0.2 * random(at, 55))
@@ -62,17 +101,13 @@ function StageHighland.span(builder, span)
         for _, row in ipairs(ROPES) do
             strip(3, light, 0, wide, row, row + 1.2, 0.3, STRUNG)
             strip(2, light, 1 + index % 2, 2 + index % 2, row + 0.1, row + 0.6, 0.4, STRUNG)
-            if b + GAP + SLAT.narrow <= x1 then
-                local y = span.y + (STRUNG + 0.3) * PIXEL
-                local function across(number, from, to, first, last, up)
-                    painted(builder, PICTURES.wall, number, light, { { from * PIXEL, y + up * PIXEL, span.z + last * PIXEL }, { to * PIXEL, y + up * PIXEL, span.z + last * PIXEL },
-                        { to * PIXEL, y + up * PIXEL, span.z + first * PIXEL }, { from * PIXEL, y + up * PIXEL, span.z + first * PIXEL } })
-                end
-                across(3, b - 0.2, b + GAP + 0.2, row, row + 1.2, 0)
-                across(2, b + 0.2, b + 1, row + 0.1, row + 0.6, 0.1)
+            if index < #widths then
+                local high = STRUNG + 0.3
+                cord(3, light, b - 0.2, b + gap + 0.2, row, row + 1.2, high, high)
+                cord(2, light, b + 0.2, b + 1, row + 0.1, row + 0.6, high + 0.1, high + 0.1)
             end
         end
-        at = b + GAP
+        at = b + gap
     end
 end
 
