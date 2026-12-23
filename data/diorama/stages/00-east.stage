@@ -1,0 +1,268 @@
+# East of the hillside: the desert's end, the gorge and its lake, two caves, the upland, the snowfield's southern end,
+# the castle on its plateau and the fields below: map $00, rooms x 9-12, y 3-7, designed by hand
+# (docs/plans/0188-hand-designed-3d-map.md). Read 00-hillside.stage first; its grounds run on into this sheet.
+#
+# How FFA's picture was read
+# - The desert (11) ends at the gorge. Its zigzag edge is the top of the gorge's cliff, as in the hillside.
+# - Two flights count 5: x 108 climbs from the lake's bank (-1) to the upland (4), x 124-125 from there to the castle's
+#   plateau (9). The upland runs from the gorge round the snowfield's foot and down to the castle's yard.
+# - The vine at x 94 counts 2, from the hillside's far ledge (2) to a small ledge (0) with a cave before it.
+# - The snowfield is 11 and falls to the upland in one broken cliff. No flight in this sheet joins it.
+# What had to be decided
+# - The upland's picture row is 3, not 4: only so its southern cliff ends where the hut's field begins. Both flights of
+#   five then run out one cell from their cliff.
+# - FFA draws three tiles of rock from the cave ledge down to the lower strip, but that strip is the plain (-1): its
+#   bridge at x 105 joins the plain on the level. The second cave opens in a crag of its own, higher than the ledge behind it.
+# - The hillside's low river (-3.25) has a fall at its western end and no way out. Here the lake's river comes from
+#   the east and steps down into it, and it all goes under the mountain through a cave, below the knoll.
+# - The lake is one row longer to the south than FFA's, so the grove before it does not hide it.
+# Borders, for the next designer
+# - North: river x 101-102 at z 23; upland x 103-109 at z 27 (level 4, row 3); snowfield x 112-117 at z 28 (11, row 4), a
+#   crag of 12.5 to 14 over it at x 118-129.
+# - East (x 129): crag to z 32, snowfield z 33-42, castle plateau (9) z 43-53, river z 55-62, whose bridge at z 59 ends at x 131.
+# - South (z 62): plain, and river x 122-129.
+stage east map=00 rooms=9,3:12,7 origin=90,23 colours=hillside
+
+colour snow $25 $23 $3d $3e
+colour rock $42 $43
+colour house-face $35
+colour hut-face $29 $7b
+colour castle $55 $54 $09 $0a $58 $79 $1f
+colour tree $7f
+
+#    letter name      level  picture row  ground
+area D desert   11     $05  4  walk
+area S snowfield 11    $25  4  walk face=$42
+area U upland   4      $00  3  walk
+area P castle-yard 9   $00  7  walk
+area F far      2      $00  2  walk
+area G front    0      $00  0  walk
+area g east-grove 1    $00  1  walk
+area p plain    -1     $00  -1 walk
+area ~ river    -1.25  $17  -  water
+area v lowriver -3.25  $17  -  water
+# Ground that is seen and never walked. The gorge's western side, stepping down from the desert.
+area R gorge-crest 12.5 $41 -  rock
+area H gorge-high 8    $41  -  rock
+area I gorge-mid 5     $41  -  rock
+area J gorge-low 1.75  $41  -  rock
+area j gorge-bank 1.75 $00  -  rock
+area O gorge-shelf 4   $00  -  rock
+area n gorge-nook 2    $00  -  rock
+area k knoll    1      $41  -  rock
+area t knoll-turf 1    $00  -  rock
+area K cave-crag 1.5   $41  -  rock
+area r cave-shelf 0    $00  -  rock
+area b lake-shore -1   $00  -  rock
+# Between the upland and the snowfield, and round the castle.
+area e upland-rock 5.5 $41  -  rock
+area T snow-ledge 7    $25  -  rock face=$42
+area C snow-crag 12.5  $25  -  rock face=$42
+area A snow-peak 14    $41  -  rock
+area y castle-lawn 9   $00  -  rock
+area Q castle-crag 10.5 $00 -  rock
+area w castle-shoulder 7.5 $00 -  rock
+area h upland-grove 5  $00  -  rock
+area u upland-edge 4   $00  -  rock
+
+#        x 90        100       110       120
+#          |         |         |         |
+plan 23  ..........I~~...........................
+plan 24  ..........I~~...........................
+plan 25  ..........I~~...........................
+plan 26  ..........I~~...........................
+plan 27  ..........I~~UUUUUUU....................
+plan 28  DDDDDDDDDRI~~jUUUUUUCCSSSSSSCAAAAAAAAACC
+plan 29  DDDDDDDDDDI~~jUUUUUUCSSSSSSSSCSSSSSSSSCC
+plan 30  DDDDDDDDDDH~~jUUUUUUCSSSSSSSSSSSSSSSSSCC
+plan 31  DDDDDDDDDDJ~~jUUUUUUCSSSSSSSSSSSSSSSSSCC
+plan 32  DDDDDDDDDDO~~jUUUUUUCSSSSSSSSSSSSSSSSSSC
+plan 33  DDDDDDDDDHI~~~jUUUUeTSSSSSSSSSSSSSSSSSSS
+plan 34  DDDDDDDDDHIJ~~jUUUeeTSSSSSSSSTSSSSSSSSSS
+plan 35  DDDDDDDHHHOJ~~jjUeeeTTSSSSTTTTTSSSSSSSSS
+plan 36  DDDDDDDHHHOJ~~jjUUeeTTUUUUTTTTTCSSSSSSSS
+plan 37  DDDDDDDDDHIJ~~jjUUeeTTUUUUUUUCCSSSSSSSSS
+plan 38  DDDDDDDDDHIJ~~~jUUUeTUUUUUUUUCCSSSSSSSSS
+plan 39  DDDDDDDDDHHIJ~~~UUUUUUUUUUUUUCCSSSSSSSSS
+plan 40  DDDDDDDDDDHIJ~~~jUUUUUUUUUUUUCCSSSSSSSSS
+plan 41  DDDDDDDDDDHOO~~~jjbbbbUUUUUhhCCCSSSSSSSS
+plan 42  DDDDDDDDDHIOO~~~jjpppbuUUUhhhQQQSSSSyySS
+plan 43  DDnFFFFFFIJ~~~~~~~ppppuUUUhhhQQQyyyyyyyy
+plan 44  FFFFFFFFFIg~~~~~~~ppppUUUUhhhQQQyyyyyyyy
+plan 45  FFFFGGGGIIg~~~~~~~ppppUUUUhhhQQQyyyyyyyy
+plan 46  kttGGGGGJJg~~~~~ppppppUUUUUUhQyyyyyyyyyy
+plan 47  ttttrrrrJJggbbb~ppppppUUUUUUwQyyyyyyyyyy
+plan 48  tttttKKKkkggggg~pppppppUUUUUwQyyyyyyyyyy
+plan 49  vvkkkpppppppppp~ppppppppUUUUwQyyyyyyyyyy
+plan 50  vvppppppppppppp~ppppppppUUUUwQyyyyPPyyyy
+plan 51  vv~~~~~~~~~~~~~~ppppppppUUUUwQyyPPPPPPyy
+plan 52  pppp~pppppppppp~ppppppppUUUUuyyyPPPPPPyy
+plan 53  pppp~pppppppppp~ppppppppUUUUuuuyyyPPyyyy
+plan 54  pppp~pppppppppp~pppppppppUUUUUUuuuuuuuuu
+plan 55  pppp~pppppppppp~pppppppppUUUUUUUUUUUUUU~
+plan 56  pppp~pppppppppp~pppppppppUUUUUUUUUUUUUU~
+plan 57  pppp~pppppppppp~pppppppppppppppppbbbppp~
+plan 58  pppp~pppppppppp~ppppppppppppppppppppppp~
+plan 59  pppp~~~~~~~~~~~~ppppppppppppppppppppppp~
+plan 60  ppppppppppppppppppppppppppppppppppppppp~
+plan 61  ppppppppppppppppppppppppppppppppppppppp~
+plan 62  pppppppppppppppppppppppppppppppp~~~~~~~~
+
+# Angled cliffs: the named corner of the cell belongs to the other area.
+# The desert's edge over the gorge.
+wedge 98 28 ne R
+wedge 99 29 ne I
+wedge 99 30 se H
+wedge 99 31 ne I
+wedge 99 32 se H
+wedge 98 34 se H
+wedge 96 35 se H
+wedge 96 36 ne H
+wedge 98 37 ne H
+wedge 98 38 se H
+wedge 98 39 ne H
+wedge 99 40 ne H
+wedge 99 41 se H
+wedge 92 42 se n
+wedge 93 42 sw n
+wedge 95 42 se F
+wedge 96 42 sw F
+wedge 90 43 sw F
+wedge 91 43 se n
+wedge 98 42 se H
+wedge 98 43 ne I
+# The gorge's lower ledges and the river's bends.
+wedge 101 33 sw J
+wedge 103 33 ne j
+wedge 104 38 ne j
+wedge 105 39 ne j
+wedge 102 40 se ~
+wedge 102 42 se ~
+wedge 106 42 sw ~
+wedge 107 45 se p
+wedge 105 46 se b
+wedge 107 43 ne p
+wedge 94 59 sw p
+wedge 105 59 se p
+wedge 122 62 nw p
+wedge 92 51 sw v
+# The upland's edges.
+wedge 104 32 sw j
+wedge 105 34 sw j
+wedge 106 39 sw j
+wedge 107 40 sw j
+wedge 107 36 ne e
+wedge 107 34 se e
+wedge 108 33 se e
+wedge 109 32 se e
+wedge 108 38 ne e
+wedge 111 38 nw T
+wedge 112 36 nw T
+wedge 115 36 ne T
+wedge 112 41 sw b
+wedge 118 37 ne C
+wedge 118 40 se h
+wedge 116 41 se h
+wedge 112 47 sw p
+wedge 113 48 sw p
+wedge 114 53 sw p
+wedge 115 56 sw p
+wedge 117 46 ne h
+wedge 118 52 ne y
+wedge 128 56 se ~
+# The snowfield's edges.
+wedge 111 29 nw C
+wedge 118 29 ne C
+wedge 120 29 nw C
+wedge 127 29 ne C
+wedge 128 32 ne C
+wedge 111 34 sw T
+wedge 116 34 se T
+wedge 117 34 sw T
+wedge 118 34 se T
+wedge 120 34 sw T
+wedge 112 35 sw T
+wedge 113 35 se T
+wedge 114 35 sw T
+wedge 115 35 se T
+wedge 121 35 sw T
+wedge 121 36 ne S
+wedge 121 37 nw C
+wedge 121 40 sw C
+wedge 122 42 sw y
+wedge 125 42 se y
+wedge 128 42 sw y
+# The ledges of the caves.
+wedge 98 44 se I
+wedge 93 45 se G
+wedge 97 45 ne I
+wedge 90 47 nw k
+wedge 91 46 nw k
+wedge 93 46 sw t
+wedge 97 46 se J
+wedge 94 49 se p
+# The castle's plateau.
+wedge 121 53 sw u
+wedge 128 53 se u
+
+climb vine   94 44 F G    # 2
+climb stairs 108 40 U p depth=1    # 5
+climb stairs 124 53 P U depth=1    # 5
+climb stairs 125 53 P U depth=1
+
+footbridge 94 94 53 p
+footbridge 105 105 49 p
+footbridge 105 105 57 p
+footbridge 129 129 59 p
+footbridge 107 107 44 p jetty
+
+cave 96 44
+cave 96 48
+cave 90 48 width=2
+
+hut 123 125 58 p 124
+castle 120 129 50 P 124-125 wall=7 gate=open
+
+# Standing plants, FFA's own places.
+aloe 90 28  91 28  93 30  92 31  96 32  95 33  90 35  90 36  92 38  95 38  92 40  95 40
+thorn 103 27  109 27  114 28  109 28  109 29  114 30  115 30  117 30  109 30  109 31  112 32  115 32  116 32  129 34
+thorn 128 35  129 35  128 36  129 36  113 36  114 36  129 37  112 37  113 37  114 37  115 37  116 37  117 37  119 54
+thorn 120 54
+drift 125 31  126 32  126 37  128 39
+mound 122 32  123 34  124 38  123 40
+pine 106 36  106 37  107 37  106 38  107 38  107 39
+tree 100 44  109 42  110 42  100 45  109 43  110 43  111 43  100 46  109 44  110 44  111 44  100 47  101 47  109 45
+tree 110 45  111 45  100 48  101 48  102 48  103 48  104 48  106 46  107 46  108 46  109 46  110 46  111 46
+bush 106 47  107 47  108 47  109 47  110 47  111 47  106 48  107 48  108 48  109 48  110 48  111 48  112 48  112 49
+bush 113 49  113 50  106 52  107 52  108 52  109 52  110 52  106 53  107 53  108 53  109 53  110 53  111 53  90 54
+bush 91 54  92 54  93 54  97 54  98 54  99 54  100 54  106 54  107 54  108 54  109 54  110 54  111 54  112 54
+bush 90 55  91 55  92 55  93 55  97 55  98 55  99 55  100 55  106 55  107 55  108 55  109 55  110 55  111 55
+bush 112 55  90 56  91 56  92 56  93 56  109 56  110 56  111 56  112 56  90 57  109 57  110 57  111 57  112 57
+bush 126 57  127 57  128 57  90 58  109 58  110 58  111 58  112 58  113 58  109 59  110 59  111 59  112 59  113 59
+bush 114 59  115 59  116 59  117 59  105 60  114 60  115 60  116 60  117 60  118 60  119 60  120 60  121 60  128 60
+bush 90 61  105 61  115 61  116 61  117 61  118 61  119 61  120 61  121 61  122 61  123 61  124 61  125 61  126 61
+bush 127 61  128 61  90 62  91 62  92 62  93 62  94 62  95 62  96 62  98 62  99 62  100 62  101 62  104 62
+bush 105 62  106 62  107 62  108 62  109 62  110 62  111 62  112 62  115 62  116 62  117 62  118 62  119 62  120 62
+bush 121 62
+# Invented: pines on the ledges, snow lying on those by the snowfield.
+tree 101 41  102 41  100 36  100 32  103 30  104 34  105 36  105 38  101 42
+tree 90 47  92 46  92 47  94 48
+tree 116 42  118 42  117 43  116 44  118 44  117 45
+tree 122 44  124 43  127 43  129 44  112 43  119 46  120 44  119 42  118 48
+snowpine 110 34  111 35  110 36  118 35  117 36  119 36  116 35  119 37  120 39  119 40
+snowpine 110 28  110 30  110 31  119 29  129 30  129 31  128 29
+# Boulders: x z size.
+stone 93.2 47.4 0.6  91.2 46.5 0.35  95.3 47.4 0.5  96.8 47.5 0.35  98.6 46.4 0.55  99.5 47.5 0.5  98.4 48.4 0.35
+stone 97.5 36.6 0.7  98.4 35.5 0.5  100.4 34.4 0.5  100.6 38.5 0.6  99.6 39.6 0.4  101.5 36.4 0.45  101.4 39.6 0.4
+stone 103.5 28.6 0.5  103.4 31.6 0.4  104.6 35.7 0.6  104.4 37.4 0.45  106.5 41.5 0.6  107.4 42.4 0.45  99.5 44.5 0.5
+stone 108.5 35.4 0.7  107.6 35.6 0.45  109.5 34.4 0.5  109.4 37.4 0.6  110.6 37.5 0.45  116.5 36.5 0.5  112.5 42.6 0.6
+stone 109.4 41.4 0.6  110.6 41.3 0.4  111.4 42.5 0.5  103.4 47.4 0.4
+stone 122.6 54.5 0.6  123.3 54.6 0.35  126.6 54.5 0.5  127.6 54.4 0.7  120.4 42.4 0.7  120.5 44.4 0.5  119.5 45.5 0.6  120.4 46.3 0.45  118.5 49.5 0.5  118.4 51.4 0.4  119.5 50.5 0.4
+stone 121.4 28.5 0.8  124.5 28.5 0.6  126.4 28.4 0.45  123.2 28.4 0.35
+
+# Where the walked ground leaves FFA's collision on purpose: picture x and row, and why.
+decided 96 44 the cave is entered by touching its mouth
+decided 96 49 the cave is entered by touching its mouth
+decided 124 59 the hut's door is its front
+decided 95 38 the desert's edge is an angled corner
+decided 96 38 the desert's edge is an angled corner

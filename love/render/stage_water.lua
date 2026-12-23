@@ -146,7 +146,7 @@ function StageWater.vertices(builder, pause)
     end
     for _, fall in ipairs(builder.water_falls) do
         local function corner(along, y)
-            add(fall.x + along, y, fall.z, fall.x + along, fall.top - y, fall.top - y, y - fall.bottom, 1, 1)
+            add(fall.x + along, y, fall.z0 + (fall.z1 - fall.z0) * along, fall.x + along, fall.top - y, fall.top - y, y - fall.bottom, 1, 1)
         end
         for course = 0, math.ceil(fall.top - fall.bottom) - 1 do
             local y1 = fall.top - course

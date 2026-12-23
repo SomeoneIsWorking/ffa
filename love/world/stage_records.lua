@@ -5,6 +5,8 @@ local StageRecords = {}
 
 -- How far steps with no depth of their own still run out from their ledge.
 local LEAST_RUN = 1 / 8
+-- How high a footbridge's logs lie over its banks.
+local FOOTBRIDGE_DECK = 0.14
 -- The corners a wedge may name, as signs: east is +x, south is +z.
 local CORNERS = { nw = { -1, -1 }, ne = { 1, -1 }, sw = { -1, 1 }, se = { 1, 1 } }
 StageRecords.CORNERS = CORNERS
@@ -113,6 +115,33 @@ function Parser.bridge(stage, row, where)
     assert(z0 - bridge.north.row == bridge.row and z1 - bridge.south.row == bridge.row + 1,
         where .. ": the bridge's banks are not beside its picture row")
     stage.bridges[#stage.bridges + 1] = bridge
+end
+
+-- A log bridge over water from bank to bank along one row, both banks the same ground; a jetty has only its east bank.
+-- Its far end may lie on the next sheet's ground.
+function Parser.footbridge(stage, row, where)
+    local x0, x1, z, area = tonumber(row[2]), tonumber(row[3]), tonumber(row[4]), assert(stage.areas[row[5]], where)
+    local bridge = { x0 = x0, x1 = x1, z = z, area = area, jetty = row[6] == "jetty", deck = FOOTBRIDGE_DECK }
+    assert(row[6] == nil or bridge.jetty, where .. ": unknown footbridge " .. tostring(row[6]))
+    for x = x0 - (bridge.jetty and 0 or 1), x1 + 1 do
+        local under = stage:area_at(x, z)
+        local bank = x < x0 or x > x1
+        assert(not under or bank and under == area or not bank and under.kind == "water", where .. ": the footbridge does not cross water at " .. x)
+        if not bank then stage.raised[key(x, z)] = bridge.deck end
+    end
+    stage.footbridges[#stage.footbridges + 1] = bridge
+end
+
+-- A cave mouth in the south face of (x, z), or of `width=N` cells from x on. FFA enters it by touching its picture.
+function Parser.cave(stage, row, where)
+    local cave = { x = tonumber(row[2]), z = tonumber(row[3]), width = row[4] and assert(tonumber(row[4]:match("^width=(%d)$")), where) or 1 }
+    local rock, before = stage:area_at(cave.x, cave.z), stage:area_at(cave.x, cave.z + 1)
+    assert(rock and before and rock.level - before.level >= 1.5, where .. ": the cave has no cliff to open in")
+    for x = cave.x, cave.x + cave.width - 1 do
+        assert(stage:area_at(x, cave.z) == rock and stage:area_at(x, cave.z + 1) == before, where .. ": the cave's cliff is not one face")
+    end
+    cave.top, cave.bottom, cave.flooded = rock.level, before.level, before.kind == "water"
+    stage.caves[#stage.caves + 1] = cave
 end
 
 function Parser.fall(stage, row, where)
@@ -237,14 +266,14 @@ local function plants(kind)
         for index = 2, #row, 2 do
             local x, z = tonumber(row[index]), tonumber(row[index + 1])
             local area = assert(stage:area_at(x, z), where .. ": plant is off the plan")
-            assert(area.top == 0x00 or area.kind == "walk", where .. ": plant stands on " .. area.name)
+            assert(area.top == 0x00 or area.top == 0x25 or area.kind == "walk", where .. ": plant stands on " .. area.name)
             -- `row` is the plant's own picture row; an invented plant off the walked ground has none.
             stage.plants[#stage.plants + 1] = { kind = kind, x = x, z = z, y = area.level,
                 row = area.row and z - area.row }
         end
     end
 end
-for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "entrance", "thorn" }) do Parser[kind] = plants(kind) end
+for _, kind in ipairs({ "tree", "aloe", "bush", "post", "palisade", "entrance", "pine", "thorn", "drift", "mound", "snowpine" }) do Parser[kind] = plants(kind) end
 
 StageRecords.read = Parser
 

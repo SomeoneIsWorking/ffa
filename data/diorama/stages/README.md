@@ -10,6 +10,7 @@ sheets of one continuous world (`love/world/stage.lua` joins them); an `indoors=
 - FFA's picture has columns and rows (0..159, 0..127 on map $00). Actors keep those coordinates. A walked area's `row` says
   where its ground lies: world `z` = picture row + `row`. For ground read by FFA's own rule, `row` = level.
 - Walked ground that touches must share level and `row`, or be joined by a climb or a bridge.
+- Stairs of more than two levels need `depth=1`, or the cliff's stones cover them; the ground on top then has a `row` one less.
 - A vine, stair or fall N tiles long in the picture is a drop of exactly N.
 - The camera looks north and down: only tops, south faces and south-west and south-east diagonals are seen. High ground hides
   what lies directly north of it: a face of N hides about 0.63 N cells of ground behind its top edge.
@@ -20,7 +21,9 @@ sheets of one continuous world (`love/world/stage.lua` joins them); an `indoors=
 `colour CLASS $xx…`, `area LETTER NAME level $top row|- walk|water|rock [face=$xx]`, `plan z LETTERS` (`.` is not this sheet's),
 `wedge x z corner LETTER`, `climb vine|stairs x z top bottom [depth=N]`, `bridge x z0 z1 north south row`, `fall x0 x1 z top bottom`,
 `shade x0 x1 z`, `hut x0 x1 z area door`, `castle x0 x1 z area door [gate=open|shut] [towers=2] [wall=5] [depth=3]`
-(z is its front wall's cell; the towers, `towers` cells wide, stand one cell before it; `124-125` is a door two wide; an open gate is walked into), plants `tree|bush|aloe|thorn|post|palisade|entrance x z…` in world cells,
+(z is its front wall's cell; the towers, `towers` cells wide, stand one cell before it; `124-125` is a door two wide; an open gate is walked into), plants `tree|bush|aloe|thorn|drift|mound|pine|snowpine|post|palisade|entrance x z…` in world cells,
+`footbridge x0 x1 z area [jetty]` (a log bridge from west to east, `29` in the picture), `cave x z [width=N]` (a mouth in that cell's south face;
+over water the river runs in; needs a `decided` for its picture cell),
 `stone x z size…`, villages `house|well|sapling`, `decided x row reason` where the walk leaves FFA on purpose.
 Letters belong to one file. Area names belong to the world: the same name in two sheets is the same ground and must be declared alike.
 

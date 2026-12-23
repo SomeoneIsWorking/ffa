@@ -83,6 +83,11 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      towers, battlements, a deck with a hall, and an arched door or a gate with a portcullis. Width, towers, height and gate follow the record.
    - The snowfield is one ground (`snowfield`, level 11, row 4): 1380 connected cells of FFA's snow, no climb on any of them. `love/render/stage_snow.lua`
      draws the wind's ripples on it and FFA's leafless shrub (`thorn`).
+   - East done 2026-12-23 (`00-east.stage`): the desert's end over the gorge, the lake and its streams, two caves, the upland (level 4, row 3),
+     the snowfield's southern end, the castle on its plateau (9, row 7) and the hut's field. The low river (-3.25) now ends: it goes under the
+     mountain through a cave. New records: `cave`, `footbridge`; snow lips, snowy shrubs and pines are `love/render/stage_frost.lua`.
+     Open: FFA's shrubs now block as they do in FFA, so the way from the meadow to Topple goes round through rooms (11,8), (10,8) and (9,8), and
+     the last two have no ground yet. Until they are designed Topple cannot be walked to and `authored_reach_selftest` fails.
 
 ### Heights across the world (2026-12-23)
 

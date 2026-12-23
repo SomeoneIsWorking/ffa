@@ -50,7 +50,7 @@ end
 -- The place that `sources` ({ path, text }) draw together.
 function Stage.compose(sources)
     local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {}, castles = {},
-        plants = {}, stones = {}, bridges = {}, village = {}, things = {}, raised = {}, blocked = {}, decided = {},
+        plants = {}, stones = {}, bridges = {}, footbridges = {}, caves = {}, village = {}, things = {}, raised = {}, blocked = {}, decided = {},
         x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
     local by_name = {}
     for _, source in ipairs(sources) do
@@ -145,6 +145,11 @@ function Stage:_walk()
     end
     for _, bridge in ipairs(self.bridges) do
         self.walk[key(bridge.x, bridge.row)] = { area = bridge.south, level = bridge.south.level, bridge = bridge }
+    end
+    for _, bridge in ipairs(self.footbridges) do
+        for x = bridge.x0, bridge.x1 do
+            self.walk[key(x, bridge.z - bridge.area.row)] = { area = bridge.area, level = bridge.area.level, z = bridge.z }
+        end
     end
 end
 
