@@ -65,6 +65,7 @@ end
 
 -- In the entered room, before its doorway is looked at.
 function SaveResume.finish(app, snapshot)
+    app.inventory:combine_items()
     local resume, room = snapshot.resume or {}, app.room_session.active_room
     if resume.music then assert(app.audio_session:music_request(resume.music)) end
     local cells = resume.tiles and room and SaveResume.cells_under(app)

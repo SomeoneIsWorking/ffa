@@ -15,6 +15,7 @@ local OffstageRender = require("love.render.offstage")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
 local TitleArtRender = require("love.render.title_art")
+local QuickWheelRender = require("love.render.quick_wheel")
 local WorldMaps = require("love.world.world_maps")
 
 local FrameView = {}
@@ -76,6 +77,7 @@ local function draw_session(app, width, height)
     NativeMenuRender.draw(app.player_menu:view(app.inventory.item_definitions, app.inventory.spell_definitions,
         app.inventory.equipment_definitions), width, height)
     NativeMenuRender.draw(app.shop_window:view(), width, height)
+    QuickWheelRender.draw(app.quick_wheel:view(), width, height, app.hud_font)
     if app.curtain then
         love.graphics.setColor(0, 0, 0, 1)
         love.graphics.rectangle("fill", 0, 0, width, height)

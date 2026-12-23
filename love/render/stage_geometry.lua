@@ -425,7 +425,7 @@ end
 
 -- The files that model plants, each kind in one of them.
 local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageMarsh, StageMire, StageShore, StageVillage, StageTown, StageWorks,
-    StageHeights, StageMasonry.SEALS }
+    StageHeights, StageMasonry.SEALS, { leaves = StageFurniture.leaves } }
 
 function Builder:plant(plant, vertices)
     for _, models in ipairs(PLANT_MODELS) do
@@ -562,6 +562,9 @@ function StageGeometry.chunks(field)
         end
     end
     stand(stage.things, FURNITURE, nil, "x")
+    for _, thing in ipairs(stage.things) do
+        if thing.shut then table.insert(chunk_at(thing.x, thing.z).plants, { kind = "leaves", x = thing.x, z = thing.z, row = thing.row, tile = thing.shut[1], door = thing }) end
+    end
     stand(stage.walls, StageRoom, "walls", "x")
     stand(stage.bridges, { bridge = StageLogBridge.bridge, gangway = StageGangway.gangway }, nil, "x")
     stand(stage.moats, StageMoat, nil, "x")

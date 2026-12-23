@@ -3,6 +3,7 @@
 local AttackPlacement = require("love.game.attack_record_placement")
 local AttackTile = require("love.game.attack_tile")
 local Collision = require("love.game.room_object_collision")
+local Playfield = require("love.game.playfield")
 local RoomTouch = require("love.app.room_touch")
 local ScriptedChest = require("love.app.scripted_chest")
 local Scripts = require("love.assets.room_scripts")
@@ -48,7 +49,7 @@ local function freeze(app, target)
     -- nothing can end. Here Ice only wounds it.
     if target.boss then return nil end
     local lifecycle, world = app.room_npc_lifecycle, app.world
-    local room, source = world:room_position(target.position), world:source_pixel_position(target.position)
+    local room, source = Playfield.room_of(world, target.position), Playfield.source_of(world, target.position)
     local released = lifecycle:release_source_actor(target.object_id)
     assert(released.ok, released.error)
     local retired = app.npc_runtime:retire_defeated_source(target.object_id)
@@ -69,10 +70,10 @@ end
 -- objectCheckTriggerScriptOrSpikeTile: a snowman made on a switch holds it down at once.
 local function weigh_down(app, snowman)
     local world = app.world
-    local source = world:source_pixel_position(snowman.position)
+    local source = Playfield.source_of(world, snowman.position)
     if not source then return end
     local x, y = math.floor(source.x / 8) - 1, math.floor(source.y / 8) - 1
-    RoomTouch.object_probes(app, world:room_position(snowman.position), {
+    RoomTouch.object_probes(app, Playfield.room_of(world, snowman.position), {
         { x = x, y = y, direction = Touch.SOUTH }, { x = x + 1, y = y, direction = Touch.SOUTH },
     }, AttackEffects.SNOWMAN_FLAGS)
 end

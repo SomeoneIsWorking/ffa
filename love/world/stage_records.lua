@@ -378,10 +378,15 @@ function Parser.vapour(stage, row, where)
 end
 
 -- A room's furniture: kind, x and z of its north-west cell, its size in cells, and with `on=H` that FFA lets
--- the player stand on it, H high.
+-- the player stand on it, H high. `shut=$xx,$xx` makes a door of it, that the player walks through while its FFA tiles are not those.
 function Parser.thing(stage, row, where)
     local thing = { kind = row[2], x = tonumber(row[3]), z = tonumber(row[4]), width = tonumber(row[5]), length = tonumber(row[6]),
-        on = row[7] and assert(tonumber(row[7]:match("^on=(%S+)$")), where .. ": malformed on=") }
+        on = row[7] and tonumber(row[7]:match("^on=(%S+)$")) }
+    if row[7] and not thing.on then
+        local first, second = row[7]:match("^shut=%$(%x%x),%$(%x%x)$")
+        assert(first and thing.width == 2 and thing.length == 1, where .. ": malformed on= or shut=")
+        thing.shut = { tonumber(first, 16), tonumber(second, 16) }
+    end
     for z = thing.z, thing.z + thing.length - 1 do
         for x = thing.x, thing.x + thing.width - 1 do
             local area = assert(stage:area_at(x, z), where .. ": thing is off the plan")

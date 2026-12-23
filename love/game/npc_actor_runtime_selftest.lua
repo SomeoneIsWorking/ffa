@@ -1,6 +1,8 @@
 local NpcAction = require("love.game.npc_action")
 local NpcActor = require("love.game.npc_actor")
 local NpcCollisionAdapter = require("love.game.npc_collision_adapter")
+local NpcMotion = require("love.game.npc_motion")
+local Playfield = require("love.game.playfield")
 local Terrain = require("love.world.terrain")
 
 -- Asserts the four guest runtime stores love/game/npc_actor owns for one npcRunBehavior tick:
@@ -218,7 +220,19 @@ local function a_push_ends_the_action()
         and actor.action_phase == 0 and value.jump_height == nil and value.action_dropped == nil)
 end
 
+-- An object on the line between two rooms stops there, as on its own room's lower edge (issue 0199).
+local function lower_edge_belongs_to_the_room_above()
+    local world = setmetatable({}, { __index = Terrain })
+    local edge = { x = 5.5, y = 0, z = 8 }
+    local source, room = Playfield.source_of(world, edge), Playfield.room_of(world, edge)
+    assert(source.x == 88 and source.y == Playfield.MAX_Y and room.x == 0 and room.z == 0)
+    local step = NpcMotion.dispatch({ direction = 8, phase = 0, position = edge, source = source, object_speed = 2,
+        collision_flags = 0x91, floor_query = function() return 0 end })
+    assert(step.ok and step.movement == "playfield_boundary" and step.position.z == 8, "a monster walks out of its room")
+end
+
 function Selftest.run()
+    lower_edge_belongs_to_the_room_above()
     a_push_ends_the_action()
     preflight_bytes()
     actor_owns_runtime_byte()

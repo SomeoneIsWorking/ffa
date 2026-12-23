@@ -4,7 +4,7 @@
 # FFA draws the walls folded flat round the floor. Here they stand: the far wall and the sides are a
 # little over a hero high, and the near wall is cut low so the room is seen into, like a doll's house.
 # What FFA's pictures are: a brazier in the corner, a bed below it, a plank workbench round a corner, a big
-# jar, an arched back door that does not open yet, a woven rug before it, a round table and four stools.
+# jar, an arched back door that Bogard opens (`shut=` its tiles while it is closed), a woven rug before it, a round table and four stools.
 # FFA lets the player stand on the stools and the foot of the bed (`on=`).
 stage bogards-house map=06 rooms=3,2:3,2 origin=30,16 indoors=1
 
@@ -38,7 +38,7 @@ plan 23  SSSSffSSSS
 thing brazier   31 17 1 1
 thing bed       31 18 1 1
 thing bedfoot   31 19 1 1 on=0.42
-thing shutter   34 16 2 1
+thing shutter   34 16 2 1 shut=$12,$13
 thing rug       34 17 2 1 on=0.03
 thing bench     33 19 1 1
 thing bench     31 20 3 1

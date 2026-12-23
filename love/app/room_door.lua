@@ -4,6 +4,7 @@
 -- move, turns the player and hands back the story to start with the door's direction as A and $C9 as C.
 local Follower = require("love.app.follower")
 local Door = require("love.game.room_door")
+local LockedDoor = require("love.app.locked_door")
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local PlayerForm = require("love.game.player_form")
 local Simulation = require("love.game.simulation")
@@ -45,6 +46,7 @@ function RoomDoor.before_move(app, actions)
         return failure(string.format("map $%02X room (%d,%d) door script %d has no decoded story",
             app.room_session.map, room.x, room.z, found.script_index))
     end
+    if found.script_index == LockedDoor.KEY_SCRIPT then story = LockedDoor.ask(story, app.inventory) end
     app.simulation:face(facing)
     return { ok = true, started = true, story = story, script_index = found.script_index,
         trigger = { player_facing = found.trigger, collision_flags = RoomDoor.TRIGGER_FLAGS } }

@@ -5,6 +5,8 @@ Inventory.MAGIC_CAPACITY = 8
 Inventory.EQUIPMENT_CAPACITY = 12
 Inventory.EMPTY_ID = 0
 Inventory.MULTI_USE_MASK = 0x80
+-- Things of a kind share a slot, up to this many uses (plan 0195); FFA gives each its own.
+Inventory.STACK_LIMIT = 99
 Inventory.CATEGORY_WEAPON = 0x01
 Inventory.CATEGORY_ARMOR = 0x02
 Inventory.CATEGORY_HELM = 0x04
@@ -80,11 +82,19 @@ function Inventory:give_item(item_id)
     if not valid_id(self.item_definitions, item_id) then
         return failure("item ID " .. tostring(item_id) .. " is not in its decoded table")
     end
+    local definition = self.item_definitions[item_id]
+    local held = definition.default_amount > 0 and self:_find_masked(self.item_slots, item_id)
+    if held then
+        if self.item_amounts[held] + definition.default_amount > Inventory.STACK_LIMIT then
+            return { ok = true, added = false, reason = "capacity" }
+        end
+        self.item_amounts[held] = self.item_amounts[held] + definition.default_amount
+        return { ok = true, added = true, slot = held, stored_id = self.item_slots[held], amount = self.item_amounts[held] }
+    end
     local slot = self:_first_empty(self.item_slots)
     if not slot then
         return { ok = true, added = false, reason = "capacity" }
     end
-    local definition = self.item_definitions[item_id]
     local stored_id = definition.multi_use and item_id + Inventory.MULTI_USE_MASK or item_id
     self.item_slots[slot] = stored_id
     self.item_amounts[slot] = definition.default_amount
@@ -162,9 +172,40 @@ function Inventory:_remove(slots, value, label)
     return true, nil, index
 end
 
+-- One of a kind goes, with all the uses it came with.
 function Inventory:remove_item(item_id)
-    local removed, error_message = self:_remove(self.item_slots, item_id, "item")
-    return removed, error_message
+    if type(item_id) ~= "number" or item_id ~= math.floor(item_id) or item_id < 1 then return false, "item ID is invalid" end
+    local slot = self:_find_masked(self.item_slots, item_id)
+    if not slot then return false end
+    self:_take(slot, math.max(1, self.item_definitions[item_id].default_amount))
+    return true
+end
+
+-- Takes `count` uses out of a slot, and answers how many are left; an empty slot leaves the hand too.
+function Inventory:_take(slot, count)
+    local left = math.max(self.item_amounts[slot] - count, 0)
+    if left == 0 then
+        if self.equipped_item_id % Inventory.MULTI_USE_MASK == self.item_slots[slot] % Inventory.MULTI_USE_MASK then self.equipped_item_id = 0 end
+        self.item_slots[slot] = Inventory.EMPTY_ID
+    end
+    self.item_amounts[slot] = left
+    return left
+end
+
+-- An older save's things of a kind, each in a slot of its own, put together.
+function Inventory:combine_items()
+    local first = {}
+    for slot, stored in ipairs(self.item_slots) do
+        local definition = stored ~= 0 and self.item_definitions[stored % Inventory.MULTI_USE_MASK]
+        local into = first[stored]
+        if definition and definition.default_amount > 0 then
+            local amount = math.max(1, self.item_amounts[slot])
+            if into and self.item_amounts[into] + amount <= Inventory.STACK_LIMIT then
+                self.item_amounts[into] = self.item_amounts[into] + amount
+                self.item_slots[slot], self.item_amounts[slot] = Inventory.EMPTY_ID, 0
+            else first[stored], self.item_amounts[slot] = slot, amount end
+        end
+    end
 end
 
 function Inventory:remove_magic(spell_id)
@@ -386,19 +427,15 @@ end
 
 function Inventory:consume_equipped_item()
     if self.equipped_item_id == 0 then return failure("no item is equipped") end
-    local item_id = self.equipped_item_id % Inventory.MULTI_USE_MASK
+    return self:consume_item(self.equipped_item_id % Inventory.MULTI_USE_MASK)
+end
+
+-- One use of a thing in the pack, in hand or not.
+function Inventory:consume_item(item_id)
     local slot = self:_find_masked(self.item_slots, item_id)
-    if not slot then return failure("equipped item is not in the item inventory") end
-    if not self.item_definitions[item_id].multi_use then
-        self.item_slots[slot], self.equipped_item_id = 0, 0
-        return { ok = true, item_id = item_id, consumed = true, remaining = 0, removed = true }
-    end
-    self.item_amounts[slot] = math.max(self.item_amounts[slot] - 1, 0)
-    if self.item_amounts[slot] > 0 then
-        return { ok = true, item_id = item_id, consumed = true, remaining = self.item_amounts[slot], removed = false }
-    end
-    self.item_slots[slot], self.equipped_item_id = 0, 0
-    return { ok = true, item_id = item_id, consumed = true, remaining = 0, removed = true }
+    if not slot then return failure("item " .. tostring(item_id) .. " is not in the item inventory") end
+    local left = self:_take(slot, 1)
+    return { ok = true, item_id = item_id, consumed = true, remaining = left, removed = left == 0 }
 end
 
 return Inventory

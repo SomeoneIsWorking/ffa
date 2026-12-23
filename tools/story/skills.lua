@@ -1,0 +1,145 @@
+-- What the scripted player does with its things: choosing them in the menu, using them on tiles, opening chests, buying.
+local MetatileAttributes = require("love.game.room_metatile_attributes")
+local NativeMenu = require("love.game.native_menu")
+
+local Skills = {}
+
+local function press(player, button)
+    player:tick(button)
+    player:tick()
+end
+
+local PAGES = { [NativeMenu.ITEMS] = "item_definitions", [NativeMenu.MAGIC] = "spell_definitions",
+    [NativeMenu.EQUIPMENT] = "equipment_definitions" }
+
+-- The menu page and row that hold something by its name in the ROM; `kind` tells a set's pieces apart.
+local function find(player, name)
+    local menu = player.app.player_menu
+    local page, cursor = menu.page, menu.cursor
+    for candidate, definitions in pairs(PAGES) do
+        menu.page = candidate
+        for row, entry in ipairs(menu:entries()) do
+            local definition = player.app.inventory[definitions][entry.id]
+            if definition and definition.name:gsub("%s+$", "") == name then
+                menu.page, menu.cursor = page, cursor
+                return candidate, row, entry
+            end
+        end
+    end
+    menu.page, menu.cursor = page, cursor
+end
+
+function Skills:has(name) return find(self, name) ~= nil end
+
+-- Chooses an item, a spell or gear in the menu, by the buttons.
+function Skills:equip(name)
+    if self:busy() then self:settle() end
+    local menu = self.app.player_menu
+    local page, row = find(self, name)
+    if not page then self:fail("no %s in the pack", name) end
+    if self.chosen == name then return end
+    for _ = 1, 60 do if menu:is_open() then break end press(self, "m") end
+    if not menu:is_open() then self:fail("the menu does not open") end
+    while menu.page ~= page do press(self, "right") end
+    while menu.cursor ~= row do press(self, "down") end
+    press(self, "z")
+    local message = menu.message
+    press(self, "x")
+    if not message:find("in use", 1, true) then self:fail("%s cannot be chosen: %s", name, message) end
+end
+
+-- The best gear of each kind the pack holds.
+function Skills:dress()
+    local inventory = self.app.inventory
+    for _, kind in ipairs({ "armor", "helm", "shield" }) do
+        local worn = inventory.equipment_definitions[inventory["equipped_" .. kind .. "_id"]]
+        local best, power = nil, worn and worn.power or 0
+        for slot, id in ipairs(inventory.equipment_slots) do
+            local definition = inventory.equipment_definitions[id]
+            if definition and definition.category_flags == (worn and worn.category_flags) and definition.power > power then
+                best, power = definition.name:gsub("%s+$", ""), definition.power
+            end
+        end
+        if best then self:equip(best) end
+    end
+end
+
+local SIDES = { { 0, 1, "up" }, { 0, -1, "down" }, { 1, 0, "left" }, { -1, 0, "right" } }
+
+local function tile_word(player, x, z, tile_x, tile_y)
+    return MetatileAttributes.word(player.app.room_art_runtime:current(), player.app.map_collision.metatile_attributes,
+        { x = x, z = z }, tile_x * 2, tile_y * 2)
+end
+
+-- Clears a rock or a tree: goes beside the tile, faces it and uses the weapon ("z") or the item ("c") until it changes.
+function Skills:clear_tile(x, z, tile_x, tile_y, button)
+    local target = self:spot(x, z, tile_x, tile_y)
+    local before = tile_word(self, x, z, tile_x, tile_y)
+    for _, side in ipairs(SIDES) do
+        local from = { x = target.x + side[1], z = target.z + side[2] }
+        local off, short = self:walk(from, 0.3)
+        if off and not short then
+            self:forget()
+            for _ = 1, 8 do
+                self:tick(side[3])
+                self:tick(side[3])
+                self:tick(button)
+                for _ = 1, 40 do self:tick() end
+                if self:busy() then self:settle() end
+                if tile_word(self, x, z, tile_x, tile_y) ~= before then
+                    self:say("the way is clear at (%d,%d)", tile_x, tile_y)
+                    return true
+                end
+                if self:threat(2.5) then self:fight(600) end
+                self:walk(from, 0.3)
+            end
+        end
+    end
+    self:fail("tile (%d,%d) of (%d,%d) does not give way", tile_x, tile_y, x, z)
+end
+
+-- Opens the room's story chest, by walking into it.
+function Skills:open_chest(what)
+    for _ = 1, 120 do if self:person() then break end self:tick() end
+    self:talk()
+    if what and not self:has(what) then self:fail("the chest does not give %s", what) end
+    self:say("found %s", what or "something")
+end
+
+-- Gold that a price asks for and the purse lacks is given, and counted.
+function Skills:afford(price)
+    local progression = self.app.progression
+    if progression.money < price then
+        self.given_gold = (self.given_gold or 0) + price - progression.money
+        progression.money = price
+    end
+end
+
+-- Buys from the salesman here, `wanted` as { name, count } pairs. What he offers first is taken: yes is the answer to everything.
+function Skills:buy(...)
+    local window = self.app.shop_window
+    for _, want in ipairs({ ... }) do
+        for _ = 1, want[2] do
+            self:walk_into(self:person(1), function() return self:busy() ~= nil end)
+            for _ = 1, 3000 do
+                if window:is_open() then break end
+                press(self, "z")
+                for _ = 1, 8 do self:tick() end
+            end
+            if not window:is_open() then self:fail("no shop opens") end
+            local row, entry
+            for index, candidate in ipairs(window.stock) do
+                if candidate.name and candidate.name:gsub("%s+$", "") == want[1] then row, entry = index, candidate end
+            end
+            if not row then self:fail("%s is not sold here", want[1]) end
+            self:afford(entry.price)
+            press(self, "z")
+            while window.cursor ~= row do press(self, "down") end
+            press(self, "z")
+            self:settle()
+        end
+        self:say("bought %d %s", want[2], want[1])
+    end
+end
+
+return function(Player) for name, skill in pairs(Skills) do Player[name] = skill end end

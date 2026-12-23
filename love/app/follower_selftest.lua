@@ -3,6 +3,7 @@
 local App = require("love.app")
 local Activation = require("love.app.room_story_activation_selftest")
 local Follower = require("love.app.follower")
+local Playfield = require("love.game.playfield")
 local Projectile = require("love.game.npc_projectile")
 local RoomArea = require("love.app.room_area")
 local RoomFlow = require("love.app.room_flow")
@@ -109,6 +110,14 @@ local function assert_enters_with_player(app)
     assert(Follower.current(app) == follower and app.targets[1] == follower, "the companion came along")
     assert(math.abs(follower.position.x - app.simulation.position.x) < 2
         and math.abs(follower.position.z - app.simulation.position.z) < 2, "and stands with the player")
+    -- Coming in on the seam between two joined rooms, it stands inside the new one, or it would walk back out.
+    local at = app.simulation.position
+    local column = room.x * 10
+    while not app.world:cell_walkable(column, (room.z + 1) * 8 + 1) do column = column + 1 end
+    app.simulation.position = { x = column + 0.5, y = at.y, z = (room.z + 1) * 8 }
+    Follower.enter_room(app)
+    assert(follower.position.z == (room.z + 1) * 8 + Playfield.MIN_Y / 16, "a companion comes in as far as FFA's room change does")
+    app.simulation.position = at
     local census = app.room_session.census.living
     assert(census < #app.room_npc_lifecycle:runtime_records() or census == 0, "a companion is no enemy")
 end

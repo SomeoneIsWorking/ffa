@@ -4,6 +4,7 @@
 -- the object's script (NPC data +$14) with A = the player's side and C = $81. A start on the idle or
 -- blocked path is dropped (runScriptByIndex 00:31AD with wMainGameStateFlags bit 1), the face-off is not.
 local Direction = require("love.game.collision_direction")
+local Playfield = require("love.game.playfield")
 local PlayerForm = require("love.game.player_form")
 local RoomFlow = require("love.app.room_flow")
 local ScriptedChest = require("love.app.scripted_chest")
@@ -62,7 +63,7 @@ function ObjectTouch.start_script(app, target, side)
 end
 
 local function face_off(app, room, target, before, side, stepped)
-    local placed = Touch.face_off(before, app.world:source_pixel_position(target.position),
+    local placed = Touch.face_off(before, Playfield.source_of(app.world, target.position),
         FACING_BITS[app.simulation.facing])
     if not placed.ok then return placed end
     local player = app.world:position_from_source(room, placed.player_source)
@@ -92,7 +93,7 @@ function ObjectTouch.after_move(app, before, stepped)
     if not room or not from or not to then return failure("object touch has no source projection") end
     local direction_byte = stepped and Touch.STEPPING + FACING_BITS[app.simulation.facing] or 0
     for _, target in ipairs(talk_targets(app.room_npc_lifecycle)) do
-        local at = app.world:source_pixel_position(target.position)
+        local at = Playfield.source_of(app.world, target.position)
         if at and Touch.overlaps(to, at) then
             local decided = Touch.decide(from, at, direction_byte, target.direction)
             if not decided.ok then return decided end

@@ -1,4 +1,5 @@
 local FlagConditions = require("love.game.script_flag_conditions")
+local Inventory = require("love.game.inventory")
 
 local ScriptEvents = {}
 ScriptEvents.__index = ScriptEvents
@@ -81,8 +82,10 @@ function ScriptEvents:_holds_all(ids, equipped)
     for _, id in ipairs(ids) do
         if not valid_byte(id) or id == 0 then return failure("inventory condition ID must be in $01..$FF") end
         -- The stored bytes are masked to seven bits and the listed ID is not, so $80 and up never match.
-        local held = id < 0x80 and (equipped and self.inventory:has_equipped(id)
-            or not equipped and self.inventory:owns(id))
+        -- What the story asks for in hand it may take out of the pack (plan 0195); gear has to be worn.
+        local from_pack = not equipped or Inventory.resolve_unified(id) == "item"
+        local held = id < 0x80 and (self.inventory:has_equipped(id) or from_pack and self.inventory:owns(id))
+        if held and equipped and from_pack then self.inventory.asked_item_id = id end
         if not held then return { ok = true, matched = false } end
     end
     return { ok = true, matched = true }

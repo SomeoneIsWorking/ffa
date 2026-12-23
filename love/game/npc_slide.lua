@@ -1,6 +1,7 @@
 -- A carrying tile takes an NPC along between two of its actions: npcRunBehavior 03:407D finds the object
 -- sliding and runs action $1B, call_03_4eb5, which moves it at the slide's own speed every tick.
 local Mode = require("love.game.object_collision_mode")
+local Playfield = require("love.game.playfield")
 local Slide = require("love.game.object_slide")
 local Walkability = require("love.world.walkability")
 
@@ -17,7 +18,7 @@ end
 -- Asks the tiles under an NPC standing between two actions which way they carry it.
 function NpcSlide.settle(entry, world, word_at, kept)
     entry.slide = nil
-    local source = world:source_pixel_position(entry.position)
+    local source = Playfield.source_of(world, entry.position)
     if not word_at or not source or not NpcSlide.MODES[Mode.of(entry.collision_flags)] then return end
     entry.slide = Slide.way(source, kept, NpcSlide.FACINGS[entry.direction], word_at)
 end
@@ -35,7 +36,7 @@ function NpcSlide.tick(entry, world, obstruction, word_at)
             return
         end
         entry.position, entry.y = to, to.y
-        local source = world:source_pixel_position(to)
+        local source = Playfield.source_of(world, to)
         if source and on_grid(source) then
             NpcSlide.settle(entry, world, word_at, way)
             return

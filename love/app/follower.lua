@@ -2,6 +2,7 @@
 -- asked from the menu. It is an ordinary actor of the room's object table (record 0, class $Dx, see
 -- love/game/room_npc_lifecycle.lua); this module is what the player and the scripts do with it.
 local DeathChestPosition = require("love.game.death_chest_position")
+local Playfield = require("love.game.playfield")
 local Scripts = require("love.assets.room_scripts")
 
 local Follower = {}
@@ -26,10 +27,19 @@ local function stand_on_player(app, follower)
     follower.out_of_view = follower.current_hp == 0 or app.simulation.out_of_view
 end
 
--- initEnemiesCounterAndMoveFolower 03:4C38: on entering a room the companion is where the player is.
+-- initEnemiesCounterAndMoveFolower 03:4C38: on entering a room the companion is where the player is. FFA's room change has
+-- by then carried the player to the edge objects stop at (checkPlayfieldBoundaryCollision); here rooms join and the player
+-- is on the seam, from where a companion would walk off out of the room.
 function Follower.enter_room(app)
     local follower = Follower.current(app)
-    if follower then stand_on_player(app, follower) end
+    if not follower then return end
+    stand_on_player(app, follower)
+    local world = app.world
+    local room, at = world:room_position(follower.position), world:source_pixel_position(follower.position)
+    if not room or not at then return end
+    local inside = world:position_from_source(room, {
+        x = math.max(Playfield.MIN_X, math.min(Playfield.MAX_X, at.x)), y = math.max(Playfield.MIN_Y, math.min(Playfield.MAX_Y - 8, at.y)) })
+    if inside and world:cell_walkable(math.floor(inside.x), math.floor(inside.z)) then follower.position, follower.y = inside, inside.y end
 end
 
 -- giveFollower 03:43C5: record 0's NPC goes and the companion is made on the tile it stood nearest to.

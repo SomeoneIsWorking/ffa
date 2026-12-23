@@ -49,6 +49,18 @@ function ModalLadder.advance_player_menu(app, frame, story_active)
     return true
 end
 
+-- The weapon and magic wheels open where the menu does, and stand as long as their button is held.
+function ModalLadder.advance_quick_wheel(app, frame, story_active)
+    local wheel = app.quick_wheel
+    if not wheel:is_open() then
+        if story_active or app.status_infliction:is_active() or app.attack_runtime:is_active() then return false end
+        return wheel:show(app.inventory, frame.newly_pressed_buttons)
+    end
+    local result = wheel:handle(app.input.held_buttons, frame.newly_pressed_buttons)
+    assert(result.ok, result.error)
+    return true
+end
+
 function ModalLadder.advance_level_up(app, frame)
     if not app.level_up then return false end
     local result = app.level_up:handle(frame.newly_pressed_buttons, app.player_stats.values,
@@ -72,6 +84,7 @@ function ModalLadder.advance(app, frame)
     local chest_active = not story_active and RoomFlow.advance_chest(app)
     local message_active = not story_active and not chest_active and ModalLadder.advance_message(app)
     local menu_active = not chest_active and not message_active and ModalLadder.advance_player_menu(app, frame, story_active)
+    menu_active = menu_active or not chest_active and not message_active and ModalLadder.advance_quick_wheel(app, frame, story_active)
     local level_up_active = not chest_active and not message_active and not menu_active
         and ModalLadder.advance_level_up(app, frame)
     local status_active = not chest_active and not message_active and not menu_active and not level_up_active

@@ -16,6 +16,11 @@ local function is_blank(rom, location)
     return true
 end
 
+-- Whether a location is shown as a picture, with no place built for it.
+function PictureRoom.shows(app, location)
+    return location.map == Overview.SHEET_MAP or is_blank(app.rom_bytes, location)
+end
+
 -- After a load: `offstage` when no stage is built there.
 function PictureRoom.enter(app, location, offstage)
     app.picture_room = nil

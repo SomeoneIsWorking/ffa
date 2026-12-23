@@ -157,10 +157,11 @@ function NpcCollisionAdapter.preflight(action, collision_flags, source, position
         result.reason = verdict
         return result
     end
+    -- An object on the line between two rooms is on the upper one's lower edge (love/game/playfield.lua).
     local room_origin = {
         x = math.floor(position.x / NpcCollisionAdapter.ROOM_METATILE_WIDTH)
             * NpcCollisionAdapter.ROOM_METATILE_WIDTH,
-        z = math.floor(position.z / NpcCollisionAdapter.ROOM_METATILE_HEIGHT)
+        z = math.max(0, math.ceil(position.z / NpcCollisionAdapter.ROOM_METATILE_HEIGHT) - 1)
             * NpcCollisionAdapter.ROOM_METATILE_HEIGHT,
     }
     result.room_origin = room_origin

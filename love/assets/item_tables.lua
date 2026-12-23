@@ -40,6 +40,12 @@ local function decode_name(record)
     return table.concat(characters)
 end
 
+-- The icon a name begins with, by its name in Codes.ICON_NAMES.
+local function decode_icon(record)
+    local value = record:byte(2)
+    return Codes.ICON_NAMES[value - ICON_TEXT_BASE + 1]
+end
+
 local function decode_table(rom, file_offset, cpu_address, count, label, first_id)
     local table_end = file_offset + ItemTables.RECORD_BYTES * count
     if type(rom) ~= "string" or table_end > #rom then
@@ -61,7 +67,7 @@ local function decode_table(rom, file_offset, cpu_address, count, label, first_i
             source = { bank = ItemTables.TABLE_BANK, cpu_address = cpu_address
                 + table_index * ItemTables.RECORD_BYTES, rom_offset = offset },
             record_bytes = record,
-            name = decode_name(record),
+            name = decode_name(record), icon = decode_icon(record),
             unsellable = math.floor(record:byte(10) / ItemTables.UNSELLABLE_FLAG) % 2 == 1,
             mana_cost = record:byte(10) % 32,
             multi_use = math.floor(record:byte(10) / ItemTables.MULTI_USE_FLAG) == 1,

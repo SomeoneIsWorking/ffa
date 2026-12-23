@@ -25,14 +25,17 @@ end
 -- `animation_types` is itemAnimations 01:5DDD by item ID, the frame an item with no effect launches.
 function PlayerEffects:use_equipped_item(npc_targets, animation_types)
     if not self.inventory or self.inventory.equipped_item_id == 0 then return failure("no item equipped") end
-    local item_id = self.inventory.equipped_item_id % 0x80
+    return self:use_item(self.inventory.equipped_item_id % 0x80, npc_targets, animation_types)
+end
+
+function PlayerEffects:use_item(item_id, npc_targets, animation_types)
     if PlayerEffects.OFFENSIVE_ITEM_IDS[item_id] then
         return self:begin_equipped_damage_item()
     end
     local effect = ItemEffects.resolve_consumable(item_id, self.item_definitions)
     if not effect.ok then return effect end
     if effect.no_effect then return self:_use_no_effect_item(item_id, animation_types) end
-    local consumed = self.inventory:consume_equipped_item()
+    local consumed = self.inventory:consume_item(item_id)
     if not consumed.ok then return consumed end
     local restored = self.vitals:restore_health(effect.restore_hp)
     if not restored.ok then return restored end
@@ -147,7 +150,7 @@ function PlayerEffects:_use_no_effect_item(item_id, animation_types)
     end
     local remaining, removed = nil, false
     if self.item_definitions[item_id].multi_use then
-        local consumed = self.inventory:consume_equipped_item()
+        local consumed = self.inventory:consume_item(item_id)
         if not consumed.ok then return consumed end
         remaining, removed = consumed.remaining, consumed.removed
     end

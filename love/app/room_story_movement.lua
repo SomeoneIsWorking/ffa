@@ -15,6 +15,7 @@
 --     love/game/npc_actor.lua gives its own action dispatch, so a script-moved NPC and a
 --     behaviour-moved NPC are asked the same questions.
 local PlayerPlacement = require("love.app.player_placement")
+local Playfield = require("love.game.playfield")
 local Movement = require("love.game.script_npc_movement")
 local Walkability = require("love.world.walkability")
 
@@ -56,7 +57,7 @@ function Wiring.from_room(app, current)
         function(index) return Wiring.actor_at(runtime, index) end,
         function() return Wiring.follower_present(runtime) end,
         Walkability.step_query(world, obstruction),
-        function(position) return world:source_pixel_position(position) end,
+        function(position) return Playfield.source_of(world, position) end,
         -- destroyNPC 03:4348 frees the record and its object.
         function(actor)
             local released = current.lifecycle:release_source_actor(actor.entry.object_id)

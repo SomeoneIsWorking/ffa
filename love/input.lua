@@ -10,6 +10,10 @@ Input.B = 32
 Input.ITEM = 64
 Input.MENU = 128
 Input.SPELL = 256
+-- The port's own buttons: the Mattock, and the weapon and magic wheels while they are held.
+Input.MATTOCK = 512
+Input.WHEEL = 1024
+Input.MAGIC_WHEEL = 2048
 
 local KEY_BITS = {
     right = Input.RIGHT,
@@ -21,7 +25,15 @@ local KEY_BITS = {
     c = Input.ITEM,
     m = Input.MENU,
     v = Input.SPELL,
+    s = Input.MATTOCK,
+    a = Input.WHEEL,
+    d = Input.MAGIC_WHEEL,
 }
+-- A controller's buttons, by the key each stands for.
+Input.PAD_KEYS = { dpright = "right", dpleft = "left", dpup = "up", dpdown = "down", a = "z", b = "x", x = "c", y = "v",
+    start = "m", back = "escape", rightshoulder = "s", leftshoulder = "a" }
+-- How far the left stick is pushed before it counts as a direction, and how far it comes back before it does not.
+local STICK_ON, STICK_OFF = 0.5, 0.35
 
 function Input.new()
     return setmetatable({ held_buttons = 0, newly_pressed_buttons = 0 }, Input)
@@ -42,6 +54,23 @@ function Input:keyreleased(key)
     end
 end
 
+-- The left stick as the four directions, and the left trigger as the magic wheel's button.
+function Input:stick(axis, value)
+    local ways = axis == "leftx" and { "left", "right" } or axis == "lefty" and { "up", "down" } or axis == "triggerleft" and { false, "d" }
+    for index, key in ipairs(ways or {}) do
+        local push = index == 1 and -value or value
+        self.pushed = self.pushed or {}
+        if not key then -- a trigger is pushed one way only
+        elseif push > STICK_ON and not self.pushed[key] then
+            self.pushed[key] = true
+            self:keypressed(key)
+        elseif push < STICK_OFF and self.pushed[key] then
+            self.pushed[key] = nil
+            self:keyreleased(key)
+        end
+    end
+end
+
 -- The one button-mask test, so every owner that reads a frame's button mask asks it the same way.
 function Input.pressed(mask, bit)
     return math.floor(mask / bit) % 2 == 1
@@ -51,7 +80,8 @@ end
 function Input.edges(held, previous)
     local pressed = 0
     for _, bit in ipairs({ Input.RIGHT, Input.LEFT, Input.UP, Input.DOWN, Input.A, Input.B, Input.ITEM,
-        Input.MENU, Input.SPELL }) do
+        Input.MENU, Input.SPELL, Input.MATTOCK, Input.WHEEL,
+        Input.MAGIC_WHEEL }) do
         if Input.pressed(held, bit) and not Input.pressed(previous, bit) then pressed = pressed + bit end
     end
     return pressed

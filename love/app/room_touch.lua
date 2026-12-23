@@ -2,7 +2,9 @@
 -- room-local source pixels (Terrain:source_pixel_position), love/game/room_touch_trigger.lua answers
 -- the script its probes reach over the room's live metatiles, and the story it hands back starts with
 -- the probe's direction byte and the player's collision flags as runScriptByIndex's A and C.
+local LockedDoor = require("love.app.locked_door")
 local MetatileAttributes = require("love.game.room_metatile_attributes")
+local PictureRoom = require("love.app.picture_room")
 local PlayerForm = require("love.game.player_form")
 local RoomFlow = require("love.app.room_flow")
 local Touch = require("love.game.room_touch_trigger")
@@ -14,16 +16,14 @@ local function failure(message)
 end
 
 -- Whether the port can carry a touch through: every operation of its programs is ported, and every room
--- they load is authored. A place that is not built yet is a closed door, not a failure of the game.
+-- they load is authored or a picture (a scene may cut to the black room). A place that is not built yet is a closed door, not a failure of the game.
 function RoomTouch.is_open(app, story)
     if not story.programs[story.source.rom_offset] then return false end
     for _, program in pairs(story.programs) do
         if program.unsupported then return false end
         for _, instruction in ipairs(program.instructions) do
-            if instruction.room_x and not app.room_session:authors({ map = instruction.map,
-                room = { x = instruction.room_x, z = instruction.room_y } }) then
-                return false
-            end
+            local to = instruction.room_x and { map = instruction.map, room = { x = instruction.room_x, z = instruction.room_y } }
+            if to and not app.room_session:authors(to) and not PictureRoom.shows(app, to) then return false end
         end
     end
     return true
@@ -60,7 +60,7 @@ function RoomTouch.after_move(app, previous)
         if found.direction < Touch.LEAVING then assert(app.simulation:place(previous)) end
         return { ok = true, closed = true }
     end
-    return { ok = true, touch = found.touch, direction = found.direction, story = found.touch.story,
+    return { ok = true, touch = found.touch, direction = found.direction, story = LockedDoor.special(found.touch.story, app.inventory),
         trigger = { player_facing = found.direction, collision_flags = PlayerForm.source_collision_flags(app.simulation.form) } }
 end
 

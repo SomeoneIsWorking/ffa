@@ -6,6 +6,7 @@ local AttackLaunch = require("love.app.attack_launch")
 local BossFight = require("love.app.boss_fight")
 local CollisionDirection = require("love.game.collision_direction")
 local Input = require("love.input")
+local MattockButton = require("love.app.mattock_button")
 local PlayerHurt = require("love.game.player_hurt")
 local Simulation = require("love.game.simulation")
 
@@ -72,7 +73,9 @@ end
 
 local function use_effect(app, frame)
     local special = AttackLaunch.special(app)
-    if Input.pressed(frame.newly_pressed_buttons, Input.ITEM) then
+    if Input.pressed(frame.newly_pressed_buttons, Input.MATTOCK) then
+        app.last_player_effect = app.player_effects:use_item(MattockButton.ITEM, app.targets, app.attack_animations.animation_types)
+    elseif Input.pressed(frame.newly_pressed_buttons, Input.ITEM) then
         app.last_player_effect = app.player_effects:use_equipped_item(app.targets, app.attack_animations.animation_types)
     else
         app.last_player_effect = app.player_effects:cast_equipped_spell(app.targets)
@@ -94,6 +97,7 @@ local function normal(app, frame)
     if not app.simulation:can_combat() then return end
     local pressed = frame.newly_pressed_buttons
     local buttons = Input.pressed(pressed, Input.ITEM) or Input.pressed(pressed, Input.SPELL)
+        or Input.pressed(pressed, Input.MATTOCK) and MattockButton.ready(app)
     if app.attack:route_status(buttons and Input.B or 0, app.player_status.flags).action_route then
         use_effect(app, frame)
     elseif not buttons and app.attack:route_input(pressed, false, app.player_status.flags) then

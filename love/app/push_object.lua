@@ -5,6 +5,7 @@
 local CollisionDirection = require("love.game.collision_direction")
 local PlayerForm = require("love.game.player_form")
 local PlayerHurt = require("love.game.player_hurt")
+local Playfield = require("love.game.playfield")
 local RoomFlow = require("love.app.room_flow")
 local RoomTouch = require("love.app.room_touch")
 local ScriptTouch = require("love.game.player_script_touch")
@@ -14,8 +15,6 @@ local Walkability = require("love.world.walkability")
 local PushObject = {}
 
 PushObject.CLASS = 0xA0
--- checkPlayfieldBoundaryCollision: an object stays this far inside the room's picture, on its raw bytes.
-PushObject.MIN_X, PushObject.MAX_X, PushObject.MIN_Y, PushObject.MAX_Y = 8, 152, 16, 128
 
 local STEPS = { east = { 1, 0 }, west = { -1, 0 }, north = { 0, -1 }, south = { 0, 1 } }
 
@@ -27,20 +26,20 @@ end
 -- One pixel of `target` toward `facing`; whether it moved.
 local function push(app, target, facing)
     local world, step, from = app.world, STEPS[facing], target.position
-    local source = world:source_pixel_position(from)
+    local source = Playfield.source_of(world, from)
     if not source then return false end
     if source.x % 8 ~= 0 or source.y % 8 ~= 0 then
         facing = target.pushed_facing or facing
         step = STEPS[facing]
     end
     local x, y = source.x + step[1], source.y + step[2]
-    if x < PushObject.MIN_X or x > PushObject.MAX_X or y < PushObject.MIN_Y or y > PushObject.MAX_Y then return false end
+    if x < Playfield.MIN_X or x > Playfield.MAX_X or y < Playfield.MIN_Y or y > Playfield.MAX_Y then return false end
     local to = { x = from.x + step[1] / 16, y = from.y, z = from.z + step[2] / 16 }
     to.y = Walkability.floor_for_step(world, app.prop_collision, from, to)
     if not to.y then return false end
     target.position, target.y, target.pushed_facing = to, to.y, facing
     local probes = assert(Touch.probes(source, { x = x, y = y }))
-    if #probes > 0 then RoomTouch.object_probes(app, world:room_position(to), probes, target.collision_flags) end
+    if #probes > 0 then RoomTouch.object_probes(app, Playfield.room_of(world, to), probes, target.collision_flags) end
     return true
 end
 
@@ -51,7 +50,7 @@ function PushObject.after_move(app, before, stepped)
     local at, room, left = world:source_pixel_position(position), world:room_position(position), world:room_position(before)
     if not at or room.x ~= left.x or room.z ~= left.z then return end
     for _, target in ipairs(app.targets) do
-        local source = PushObject.is_pushable(target) and world:source_pixel_position(target.position)
+        local source = PushObject.is_pushable(target) and Playfield.source_of(world, target.position)
         if source and ScriptTouch.overlaps(at, source) then
             local side = CollisionDirection.between(before, target.position, 0)
             local facing = PlayerHurt.facing_of(side)

@@ -182,7 +182,10 @@ function HANDLERS:take_xp(command)
 end
 
 function HANDLERS:take_equipped_item()
-    local consumed = self.app.inventory:consume_equipped_item()
+    -- The thing the story asked for, which need not be in hand.
+    local inventory = self.app.inventory
+    local consumed = inventory.asked_item_id and inventory:consume_item(inventory.asked_item_id) or inventory:consume_equipped_item()
+    inventory.asked_item_id = nil
     -- 00:3B77 with nothing equipped only clears the empty slot again.
     return consumed.ok and consumed or DONE
 end

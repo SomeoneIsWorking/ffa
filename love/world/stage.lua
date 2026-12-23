@@ -166,6 +166,17 @@ function Stage:_walk()
         self.plant_cells[key(plant.x, plant.z)] = plant
         if plant.row then self.plant_rows[key(plant.x, plant.row)] = plant end
     end
+    -- A back door's two cells lie in the far wall, on the floor before it.
+    for _, thing in ipairs(self.things) do
+        for index, tile in ipairs(thing.shut or {}) do
+            local x = thing.x + index - 1
+            local floor = assert(self:area_at(x, thing.z + 1), self.name .. ": a back door has no floor before it")
+            local at = key(x, thing.z - floor.row)
+            self.walk[at] = { area = floor, level = floor.level, z = thing.z }
+            thing.row = thing.z - floor.row
+            self.plant_rows[at] = { kind = "leaves", x = x, z = thing.z, y = floor.level, row = thing.row, shut = tile }
+        end
+    end
     for _, climb in ipairs(self.climbs) do
         if climb.broad then self.landings[key(climb.x, climb.last_row + 1)] = climb.run end
         for row = climb.first_row, climb.last_row do

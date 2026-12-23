@@ -90,7 +90,8 @@ function Vendor.sell_list(item_tables, inventory)
         local id = stored % 0x80
         local definition = id ~= 0 and not skipped[slot] and item_tables.items[id]
         if definition and not definition.unsellable then
-            local quantity = inventory.item_amounts[slot] == 0 and 1 or inventory.item_amounts[slot]
+            -- One of a stack is sold at a time.
+            local quantity = math.max(1, math.min(inventory.item_amounts[slot], math.max(1, definition.default_amount)))
             entries[#entries + 1] = { kind = "item", slot = slot, id = id, name = definition.name,
                 quantity = quantity, price = sell_price(definition, quantity) }
         end
@@ -111,7 +112,7 @@ end
 function Vendor.sell(entry, progression, inventory)
     local cleared
     if entry.kind == "item" then
-        cleared = inventory:clear_item_slot(entry.slot)
+        cleared = { ok = inventory:remove_item(entry.id), error = "the item to sell is gone" }
     else
         cleared = inventory:clear_equipment_slot(entry.slot)
     end

@@ -5,6 +5,7 @@ local App = require("love.app")
 local Activation = require("love.app.room_story_activation_selftest")
 local Attack = require("love.game.attack")
 local AttackView = require("love.app.attack_view")
+local Playfield = require("love.game.playfield")
 local PushObject = require("love.app.push_object")
 local Walkability = require("love.world.walkability")
 local Will = require("love.game.will_charge")
@@ -258,7 +259,7 @@ local function assert_snowman(app, home)
     app.input:keypressed("right")
     step(app, 400)
     app.input:keyreleased("right")
-    assert(snowman.active ~= false and snowman.position.x - math.floor(home.x / 10) * 10 <= PushObject.MAX_X / 16,
+    assert(snowman.active ~= false and snowman.position.x - math.floor(home.x / 10) * 10 <= Playfield.MAX_X / 16,
         "a snowman leaves the room")
 end
 

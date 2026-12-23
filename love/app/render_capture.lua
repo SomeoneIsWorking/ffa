@@ -138,6 +138,31 @@ local function riding(form, cell_x, cell_row)
     end
 end
 
+local function wheel(key)
+    return function(rom)
+        local app = hillside(77, 46)(rom)
+        for _, id in ipairs({ 2, 3, 4, 7 }) do assert(app.inventory:give_equipment(id).added) end
+        for id = 1, 8 do assert(app.inventory:give_magic(id).added) end
+        app.input:keypressed(key)
+        app:update(app.FIXED_STEP_SECONDS)
+        app.input:keypressed("right")
+        app:update(app.FIXED_STEP_SECONDS)
+        return app
+    end
+end
+
+local function locked_door(rom)
+    local app = place(0x09, 7, 11)(rom)
+    assert(app.inventory:give_item(0x1F).added)
+    app.input:keypressed("right")
+    for _ = 1, 400 do
+        app:update(app.FIXED_STEP_SECONDS)
+        if app.message_controller:is_active() then app.input:keyreleased("right") end
+        if app.message_controller:view().choice then return app end
+    end
+    error("the locked door asks nothing")
+end
+
 RenderCapture.SCENES = {
     ["hill-whole"] = wide(74, 38, 34),
     ["hill-hut"] = hillside(68, 36),
@@ -164,6 +189,10 @@ RenderCapture.SCENES = {
         app.options_menu:toggle()
         return app
     end,
+    -- The wheels and the locked door (docs/plans/0195) as they stand while the player decides.
+    ["weapon-wheel"] = wheel("a"),
+    ["magic-wheel"] = wheel("d"),
+    ["locked-door"] = locked_door,
     topple = topple,
     ["topple-inn"] = topple_inn,
     cave = cave,

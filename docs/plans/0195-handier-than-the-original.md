@@ -1,0 +1,42 @@
+---
+id: 195
+title: Handier than the original
+status: in-progress
+created: 2026-12-23
+state_items: S007, S010
+---
+
+# 0195: Handier than the original
+
+The user wants the game changed where FFA is fiddly to play. These changes are deliberate departures from the guest; everything not
+listed stays as FFA does it.
+
+| what | FFA | here | owner |
+|---|---|---|---|
+| Same items | each bought item takes a slot of its own | they stack in one slot, up to 99 uses; an old save's are put together on load; the vendor buys one at a time | `love/game/inventory.lua`, `love/game/vendor.lua` |
+| Ordinary locked door | opens only with a Key held in hand | "Locked. Use a Key?" Yes / No; Yes spends one use from the pack; with no Key, FFA's "Locked." | `love/app/locked_door.lua` |
+| Door with a key of its own (Bone, Bronze) | the key must be held | opens for whoever carries the key, without a question; without it "Locked. Needs a special key." | `love/app/locked_door.lua` |
+| Other scripts that ask for an item in hand | the item must be equipped | carrying it is enough; a weapon or armour must still be worn | `love/game/script_events.lua` `_holds_all` |
+| Mattock | equipped as the item, then used | a button of its own. It does nothing unless a rock it can break is in front, so a wrong press wastes no use | `love/app/mattock_button.lua` |
+| Weapon change | in the menu | hold the wheel's button, point, let go; the game stands still meanwhile | `love/game/quick_wheel.lua`, `love/render/quick_wheel.lua` |
+| Spell change | in the menu | a second wheel; casting has had its own button since the spells were ported | same |
+
+## Buttons
+
+| action | key | gamepad |
+|---|---|---|
+| attack | Z | A |
+| back | X | B |
+| use the item | C | X |
+| cast | V | Y |
+| Mattock | S | right shoulder |
+| weapon wheel | hold A | left shoulder |
+| magic wheel | hold D | left trigger |
+| menu | M | start |
+| options | Escape | back |
+| walk | arrows | d-pad or left stick |
+
+`love/app/handy_play_selftest.lua` plays each of these. Scenes `locked-door`, `weapon-wheel` and `magic-wheel` of
+`tools/capture_scene.py` show them.
+
+Open: whether the pad's layout feels right on a real pad is for the user to say.

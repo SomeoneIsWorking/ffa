@@ -233,6 +233,12 @@ local function plate(builder, id, number, light, x0, y0, x1, y1, z)
     StageModels.painted(builder, id, number, light, { { x0, y0, z }, { x1, y0, z }, { x1, y1, z }, { x0, y1, z } })
 end
 
+-- The leaves of a back door, as long as FFA's tiles say it is shut.
+function StageFurniture.leaves(builder, plant, vertices)
+    local door = plant.door
+    StageFurniture.shutter(setmetatable({ solid = vertices }, { __index = builder }), { x = door.x, y = door.y, z = door.z, width = 2 })
+end
+
 -- A window in the far wall: daylight in small panes, curtains drawn back, a pot of leaves on the sill.
 function StageFurniture.window(builder, thing)
     local z, bright = thing.z + 1 + HUNG, { 1, 1, 1 }
@@ -354,8 +360,9 @@ end
 -- The shut door in the far wall, two cells wide, that FFA draws as a round-topped shutter: two leaves of dark oak under
 -- a stone arch, banded with iron, a ring on each.
 local ARCH = { half = 0.7, spring = 1.42, rise = 0.6, stone = 0.2, stones = 9, planks = 4 }
--- `open` leaves the arch without its leaves, on the dark beyond.
+-- `open` leaves the arch without its leaves, on the dark beyond; a door that opens in play has them from `leaves`.
 function StageFurniture.shutter(builder, thing, open)
+    open = open or thing.shut ~= nil
     local x, z = thing.x + 1, thing.z + 1 + HUNG * 2.4
     local light = builder:light(x, 1.2, z + 0.6)
     local dim = StageModels.scaled(light, 0.62)

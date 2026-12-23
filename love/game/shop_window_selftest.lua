@@ -92,7 +92,10 @@ function Selftest.run(rom)
 
     -- A full inventory refuses before any money is taken.
     for slot = 1, Inventory.ITEM_CAPACITY do
-        if inventory.item_slots[slot] == Inventory.EMPTY_ID then assert(inventory:give_item(CURE).added) end
+        if inventory.item_slots[slot] == Inventory.EMPTY_ID then
+            -- A slot of something the shop does not add to: like things share one.
+            inventory.item_slots[slot], inventory.item_amounts[slot] = CURE + 0x18 + slot, 1
+        end
     end
     progression.money = 100
     local full = Vendor.buy(stock[1], progression, inventory)

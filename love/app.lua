@@ -14,6 +14,7 @@ local SaveController = require("love.game.save_controller")
 local SaveResume = require("love.app.save_resume")
 local SessionSnapshot = require("love.game.session_snapshot")
 local NativeMenu = require("love.game.native_menu")
+local QuickWheel = require("love.game.quick_wheel")
 local TitleScreen = require("love.game.title_screen")
 local ShopWindow = require("love.game.shop_window")
 local GameplayTick = require("love.app.gameplay_tick")
@@ -43,8 +44,7 @@ function App.new(filesystem, arguments)
         rom_path = RomSetup.argument(arguments),
         player_poses = nil,
         room_art_runtime = nil,
-        hud_font = nil,
-        status_hud = nil,
+        hud_font = nil, status_hud = nil,
         input = Input.new(),
         camera_lean = CameraLean.new(),
         attack = Attack.new(),
@@ -58,8 +58,7 @@ function App.new(filesystem, arguments)
         message_controller = MessageController.new(),
         shop_window = nil,
         last_level_up = nil,
-        player_vitals = nil,
-        player_mana = nil,
+        player_vitals = nil, player_mana = nil,
         player_stats = nil,
         will_charge = nil,
         player_effects = nil,
@@ -108,9 +107,10 @@ function App.new(filesystem, arguments)
         app:load(selection.bytes)
     end, rom_store)
     local save_store = love and love.filesystem and SaveStore.new() or SaveStore.unavailable()
-    app.player_menu = NativeMenu.new(nil, function()
+    local function equipment_changed()
         return PlayerCombat.refresh_from_inventory(app.player_combat, app.inventory, app.player_stats.values)
-    end)
+    end
+    app.player_menu, app.quick_wheel = NativeMenu.new(nil, equipment_changed), QuickWheel.new(equipment_changed)
     app.save_controller = SaveController.new(save_store,
         function() return SessionSnapshot.capture(app, SaveResume.capture(app)) end,
         function(snapshot) return SessionLifecycle.restore_save(app, snapshot) end)

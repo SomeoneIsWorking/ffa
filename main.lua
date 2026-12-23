@@ -1,4 +1,5 @@
 local App = require("love.app")
+local Input = require("love.input")
 local RenderCapture = require("love.app.render_capture")
 
 local app
@@ -78,6 +79,21 @@ end
 
 function love.keyreleased(key)
     app.input:keyreleased(key)
+end
+
+-- A controller plays by the keys its buttons stand for (love/input.lua).
+function love.gamepadpressed(_, button)
+    local key = Input.PAD_KEYS[button]
+    if key then app:keypressed(key) end
+end
+
+function love.gamepadreleased(_, button)
+    local key = Input.PAD_KEYS[button]
+    if key then app.input:keyreleased(key) end
+end
+
+function love.gamepadaxis(_, axis, value)
+    app.input:stick(axis, value)
 end
 
 function love.textinput(text)

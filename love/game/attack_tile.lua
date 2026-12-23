@@ -22,6 +22,8 @@ local CHAIN_STEPS, SPECIAL_CHAIN_STEPS = 3, 4
 AttackTile.SCRIPT = { index = 0x0B, player_facing = 0x08, collision_flags = 0x48 }
 AttackTile.PULL_PIXELS = 16
 
+function AttackTile.class_of(word) return word % 8 end
+
 local function failure(message)
     return { ok = false, error = message }
 end

@@ -82,7 +82,7 @@ function Selftest.differences(entry, stage)
                 local plant = stage:plant_at(x, row)
                 if kind and not own and not (plant and plant.kind == kind) then
                     differ(sheet, "FFA's %s at picture cell %d,%d does not stand here", kind, x, row)
-                elseif plant and not kind and not plant.tile and plant.kind ~= "entrance" then
+                elseif plant and not kind and not plant.tile and plant.kind ~= "entrance" and plant.shut ~= picture(x, row) then
                     differ(sheet, "the %s at picture cell %d,%d is not in FFA's picture ($%02x) and never shows", plant.kind, x, row, picture(x, row))
                 end
                 for _, beside in ipairs({ { x + 1, row }, { x, row + 1 } }) do

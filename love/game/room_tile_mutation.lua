@@ -36,12 +36,20 @@ local function kit_shut(world, word, metatile, cell_x, cell_z)
     return not Mutation.open_land(word) and not KitTiles.passage(kit.tiles, metatile)
 end
 
+-- A hand-designed stage's plant stands while FFA's tile there is solid, its door while the tile is the shut one (love/world/stage.lua).
+local function plant_shut(world, word, metatile, cell_x, cell_z)
+    local plant = world.plant_at and world:plant_at(cell_x, cell_z)
+    if plant and plant.shut then return metatile == plant.shut end
+    return plant ~= nil and not Mutation.open_land(word)
+end
+
 -- A door's two cells after it opened or closed: each is shut or not by the metatile now drawn on it.
 function Mutation.set_doorway(metatile_attributes, world, room, cells, metatiles)
     for index, cell in ipairs(cells) do
         local cell_x, cell_z = room.x * ROOM_WIDTH + cell % ROOM_WIDTH, room.z * ROOM_HEIGHT + math.floor(cell / ROOM_WIDTH)
         local shut = kit_shut(world, metatile_attributes[metatiles[index] + 1], metatiles[index], cell_x, cell_z)
-        if shut ~= nil then world:set_cell_closed(cell_x, cell_z, shut) end
+        if shut == nil then shut = plant_shut(world, metatile_attributes[metatiles[index] + 1], metatiles[index], cell_x, cell_z) end
+        world:set_cell_closed(cell_x, cell_z, shut)
     end
 end
 
@@ -51,7 +59,8 @@ function Mutation.open_far_side(world, room, cells, next_room, far)
     if not world:has_room(world.map, next_room) then return end
     for index, cell in ipairs(cells) do
         local x, z = room.x * ROOM_WIDTH + cell % ROOM_WIDTH, room.z * ROOM_HEIGHT + math.floor(cell / ROOM_WIDTH)
-        if not world.closed[x .. "," .. z] and world:kit_at(x, z) then
+        local door = world.plant_at and world:plant_at(x, z)
+        if not world.closed[x .. "," .. z] and (world:kit_at(x, z) or door and door.shut) then
             world:set_cell_closed(next_room.x * ROOM_WIDTH + far[index] % ROOM_WIDTH,
                 next_room.z * ROOM_HEIGHT + math.floor(far[index] / ROOM_WIDTH), false)
         end
@@ -70,9 +79,7 @@ function Mutation.install_room(art_runtime, metatile_attributes, world, room, ti
         end
         local x, z = (index - 1) % ROOM_WIDTH, math.floor((index - 1) / ROOM_WIDTH)
         local cell_x, cell_z = room.x * ROOM_WIDTH + x, room.z * ROOM_HEIGHT + z
-        -- A hand-designed stage's plant stands while FFA's tile there is solid (love/world/stage.lua).
-        local plant = world.plant_at and world:plant_at(cell_x, cell_z) and not Mutation.open_land(word)
-        world:set_cell_closed(cell_x, cell_z, kit_shut(world, word, metatile, cell_x, cell_z) or Mutation.gate(word) or plant or false)
+        world:set_cell_closed(cell_x, cell_z, kit_shut(world, word, metatile, cell_x, cell_z) or Mutation.gate(word) or plant_shut(world, word, metatile, cell_x, cell_z))
     end
     return installed
 end

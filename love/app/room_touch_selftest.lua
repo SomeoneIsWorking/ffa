@@ -5,6 +5,8 @@ local App = require("love.app")
 local Activation = require("love.app.room_story_activation_selftest")
 local RoomLoad = require("love.app.room_load_selftest")
 local Reach = require("love.game.navigation_reach")
+local RoomScripts = require("love.assets.room_scripts")
+local RoomTouch = require("love.app.room_touch")
 local ScriptPointers = require("love.assets.script_pointers")
 
 local Selftest = {}
@@ -145,9 +147,29 @@ local function closed_door(filesystem, rom)
     assert(not started() and app.simulation.position.z > below.z, "the player must walk away from a closed door")
 end
 
+-- Every door, stair and bed of the game leads somewhere built.
+local function assert_all_open(app)
+    local count = 0
+    for map = 0, 15 do
+        for room = 0, 0xFF do
+            local at = { x = math.floor(room / 16), z = room % 16 }
+            if app.room_session:authors({ map = map, room = at }) then
+                local record = RoomScripts.record(app.room_session.scripts_by_map[map], at)
+                for _, touch in ipairs(record and record.touch_scripts or {}) do
+                    count = count + 1
+                    assert(touch.unused or RoomTouch.is_open(app, touch.story),
+                        string.format("map $%02X room (%d,%d) touch $%02X is shut", map, at.x, at.z, touch.position))
+                end
+            end
+        end
+    end
+    assert(count > 500, "the game's touch scripts are not all there")
+end
+
 function Selftest.run(filesystem, rom)
     closed_door(filesystem, rom)
     local app, steps, inbound = Selftest.walk_into_topple(filesystem, rom)
+    assert_all_open(app)
 
     -- Topple's exit metatile (7,7) lies one tile below the arrival at (120,112).
     assert(app.progression:set_script_flag(RoomLoad.STORY_FLAG_0C0, true).ok)

@@ -10,7 +10,7 @@ local Player = {}
 Player.__index = Player
 
 local OPPOSITE = { up = "down", down = "up", left = "right", right = "left" }
-Player.BUTTONS = { "up", "down", "left", "right", "z", "x", "c", "m", "v" }
+Player.BUTTONS = { "up", "down", "left", "right", "z", "x", "c", "m", "v", "s", "a" }
 
 function Player.new(app)
     -- Sound takes most of a tick and nothing here listens.
@@ -47,6 +47,7 @@ function Player:tick(...)
     self.app:update(App.FIXED_STEP_SECONDS)
     self.ticks = self.ticks + 1
     self:watch()
+    if self.trace then self:trace() end
 end
 
 -- Help is counted: a hero about to die is healed and the story goes on.
@@ -70,14 +71,20 @@ function Player:busy()
     if app.name_entry then return "names" end
     if app.shop_window and app.shop_window:is_open() then return "shop" end
     if app.message_controller:is_active() then return "message" end
+    if app.chest_session and app.chest_session:is_active() then return "chest" end
     if RoomFlow.script_running(app) then return "story" end
     if app.level_up and app.level_up.is_active and app.level_up:is_active() then return "level up" end
+    if app.status_infliction and app.status_infliction:is_active() then return "ailment" end
     return nil
 end
 
 -- Reads and waits until the player can walk again.
 function Player:settle(limit)
     local free = 0
+    if self:busy() then
+        self.stories = (self.stories or 0) + 1
+        self:forget()
+    end
     for tick = 1, limit or 12000 do
         local busy = self:busy()
         free = busy and 0 or free + 1
@@ -121,53 +128,74 @@ function Player:leads_away(touch)
     return touch.leads
 end
 
--- The nearest place `goal(position)` accepts, over the half-cell steps the movement owner walks, as directions.
-function Player:path(goal)
+-- Where a half-cell step from `position` leads, or nil. The ground is asked once: `forget` when it may have changed.
+function Player:step_from(position, direction)
     local app = self.app
-    local start = app.simulation.position
-    if goal(start) then return {} end
+    if self.walked_world ~= app.world or self.walked_form ~= app.simulation.form then
+        self.walked, self.walked_world, self.walked_form = {}, app.world, app.simulation.form
+    end
+    local at = key(position) .. direction
+    if self.walked[at] == nil then
+        local probe = Simulation.new(position, app.world, app.prop_collision)
+        probe.form = app.simulation.form
+        self.walked[at] = probe.position
+        for _ = 1, Reach.LATTICE_TICKS do
+            if not probe:tick({ [direction] = true }) then self.walked[at] = false break end
+        end
+        if self.walked[at] then self.walked[at] = probe.position end
+    end
+    return self.walked[at] or nil
+end
+
+function Player:forget() self.walked_world = nil end
+
+-- The way to the nearest place whose `far(position)` is `reach` or less, over the half-cell steps the movement owner walks, as
+-- directions. With no such place, the way to where `far` is least, and true.
+function Player:path(far, reach)
+    local start = self.app.simulation.position
     local seen, queue, head = { [key(start)] = {} }, { start }, 1
     local arrived = self:on_door(start) -- stepping off the door one came by is no way through it
     local function shut(position)
         local door = self:on_door(position)
         return door and door ~= arrived
     end
+    local function way(name)
+        local directions = {}
+        while seen[name].from do
+            table.insert(directions, 1, seen[name].direction)
+            name = seen[name].from
+        end
+        return directions
+    end
+    local best, least = key(start), far(start)
+    if least <= reach then return {} end
     while head <= #queue do
         local position = queue[head]
         head = head + 1
         for _, direction in ipairs(Reach.DIRECTIONS) do
-            local probe = Simulation.new(position, app.world, app.prop_collision)
-            probe.form = app.simulation.form
-            local moved = true
-            for _ = 1, Reach.LATTICE_TICKS do
-                if not probe:tick({ [direction] = true }) then moved = false break end
-            end
-            local reached = probe.position
-            local name = key(reached)
-            if moved and not seen[name] and (goal(reached) or not shut(reached)) then
-                seen[name] = { from = key(position), direction = direction }
-                if goal(reached) then
-                    local directions = {}
-                    while seen[name].from do
-                        table.insert(directions, 1, seen[name].direction)
-                        name = seen[name].from
-                    end
-                    return directions
+            local reached = self:step_from(position, direction)
+            local name = reached and key(reached)
+            if reached and not seen[name] then
+                local off = far(reached)
+                if off <= reach or not shut(reached) then
+                    seen[name] = { from = key(position), direction = direction }
+                    if off <= reach then return way(name) end
+                    if off < least then best, least = name, off end
+                    queue[#queue + 1] = reached
                 end
-                queue[#queue + 1] = reached
             end
         end
     end
-    return nil, #queue
+    return way(best), true
 end
 
--- The live enemies of the room and the parts of its boss.
+-- The live enemies of the room and the parts of its boss. One that blinks from a blow is of class 1 for that while.
 function Player:enemies()
     local app, found = self.app, {}
     for _, object in ipairs(BossFight.objects(app, true)) do
         local boss = object.boss
         local class = object.collision_flags and math.floor(object.collision_flags / 16)
-        if object.position and (boss or class == 0x9 or object.hostile) and (object.current_hp or 1) > 0 and not object.dead
+        if object.position and (boss or class == 0x9 or class == 0x1 or object.hostile) and (object.current_hp or 1) > 0 and not object.dead
             and not object.out_of_view then
             found[#found + 1] = object
         end
@@ -185,16 +213,39 @@ function Player:strike(enemy, tick)
     local off = across and dz or dx
     local aside = across and (dz > 0 and "down" or "up") or (dx > 0 and "right" or "left")
     local distance = math.max(math.abs(dx), math.abs(dz))
-    if math.abs(off) > 0.45 then self:tick(aside)
-    elseif distance > 1.7 then self:tick(toward)
+    local before = self.app.simulation.position
+    local moving = math.abs(off) > 0.45 and aside or distance > 1.7 and toward
+    if moving then
+        self:tick(moving)
+        -- A wall between: round it to a side the enemy can be struck from.
+        local now = self.app.simulation.position
+        self.stalled = now.x == before.x and now.z == before.z and (self.stalled or 0) + 1 or 0
+        if self.stalled >= 8 then
+            self.stalled = 0
+            self:beside(enemy)
+        end
     elseif distance < 0.9 and tick % 24 < 6 then self:tick(OPPOSITE[toward])
     elseif tick % 14 == 0 then self:tick(toward, "z")
     else self:tick(tick % 14 > 11 and toward or nil) end
 end
 
+-- Some steps toward the nearest spot in line with an enemy and a blow's length off, from where a walk into it meets no wall.
+function Player:beside(enemy)
+    local goal = { x = enemy.position.x, z = enemy.position.z }
+    local directions = self:path(function(at)
+        local x, z = math.abs(at.x - goal.x), math.abs(at.z - goal.z)
+        return math.max(math.min(x, z), math.abs(math.max(x, z) - 1.2))
+    end, 0.4)
+    for step = 1, math.min(#directions, 6) do
+        if not self:step(directions[step]) then self:forget() break end
+    end
+end
+
 -- Fights until the room holds no enemy, or `done()`.
 function Player:fight(limit, done)
+    local start, quiet = self.ticks, 0
     for tick = 1, limit or 6000 do
+        if self.ticks - start > (limit or 6000) then break end
         if done and done() then return true end
         if self:busy() then self:settle() end
         local nearest, least
@@ -203,14 +254,29 @@ function Player:fight(limit, done)
             local far = math.abs(dx) + math.abs(dz)
             if not least or far < least then nearest, least = enemy, far end
         end
+        quiet = nearest and 0 or quiet + 1
         if not nearest then
-            if not done then return true end
+            -- One that jumps or reels is no target for a moment, and still there.
+            if not done and quiet > 40 then return true end
             self:tick()
+        elseif least > 2.5 and not nearest.boss and self:approach(nearest) then -- on the way
+
         else
             self:strike(nearest, tick)
         end
     end
     return false
+end
+
+-- Some steps along the ground toward an enemy; false when none lead nearer.
+function Player:approach(enemy)
+    local goal = { x = enemy.position.x, z = enemy.position.z }
+    local directions = self:path(function(at) return math.max(math.abs(at.x - goal.x), math.abs(at.z - goal.z)) end, 1.2)
+    for step = 1, math.min(#directions, 4) do
+        if not self:step(directions[step]) then self:forget() break end
+        if self:threat(1.8) then break end
+    end
+    return #directions > 0
 end
 
 function Player:here() return self.app.room_session.location end
@@ -263,8 +329,8 @@ function Player:walk(target, reach)
         if self:here().map ~= map or self:here().offstage then return nil end
         local at = self.app.simulation.position
         if far(at) <= reach then return far(at) end
-        local directions = self:path(function(position) return far(position) <= reach end)
-        if not directions then return far(at), true end
+        local directions, short = self:path(far, reach)
+        if #directions == 0 then return far(at), short end
         self:follow(directions)
     end
     return far(self.app.simulation.position), true
@@ -276,10 +342,10 @@ function Player:enter(x, z)
     for _ = 1, 40 do
         if self:busy() then self:settle() end
         if self:here().map ~= map or self:at(map, x, z) then return end
-        local directions = self:path(function(at)
-            return at.x > x * 10 + 0.4 and at.x < x * 10 + 9.6 and at.z > z * 8 + 0.4 and at.z < z * 8 + 7.6
-        end)
-        if not directions then self:fail("no way to walk to %02X(%d,%d)", map, x, z) end
+        local directions, short = self:path(function(at)
+            return math.max(0, x * 10 + 0.4 - at.x, at.x - x * 10 - 9.6) + math.max(0, z * 8 + 0.4 - at.z, at.z - z * 8 - 7.6)
+        end, 0)
+        if short and #directions == 0 then self:fail("no way to walk to %02X(%d,%d)", map, x, z) end
         self:follow(directions)
     end
     self:fail("never came to %02X(%d,%d)", map, x, z)
@@ -296,36 +362,47 @@ function Player:follow(directions)
             end
             return
         end
-        if not self:step(direction) then return end
+        if not self:step(direction) then return self:forget() end
     end
 end
 
--- Leaves by a room's door, stairs or cave mouth: walks beside the tile and presses on until the game takes the player.
-function Player:leave(x, z, tile_x, tile_y, expected)
-    local target, from = self:spot(x, z, tile_x, tile_y), self:here()
-    if self.app.room_session.doors and (from.room.x ~= x or from.room.z ~= z) then self:travel(x, z) end
-    for reach = 0, 3 do
-        local off, short = self:walk(target, 0.3 + reach * 0.5)
-        if off == nil then break end
-        if not short then
-            for tick = 1, 60 do
-                local at = self.app.simulation.position
-                local dx, dz = offset(at, target)
-                if self:busy() then break end
-                local first = math.abs(dx) > math.abs(dz) and (dx > 0 and "right" or "left") or (dz > 0 and "down" or "up")
-                local second = math.abs(dx) > math.abs(dz) and (dz > 0 and "down" or "up") or (dx > 0 and "right" or "left")
-                self:tick(tick % 20 < 15 and first or second)
-            end
-            self:settle()
-            if self:here().map ~= from.map or self:here().room.x ~= x or self:here().room.z ~= z then break end
+-- Steps on a room's door, stairs or cave mouth and presses on until the game takes the player; false when it does not.
+function Player:take(x, z, tile_x, tile_y)
+    local target, map = self:spot(x, z, tile_x, tile_y), self:here().map
+    for try = 1, 4 do
+        local off = self:walk(target, 0.3)
+        if off and off > 2 then return false end
+        for _ = 1, off and 60 or 0 do
+            local dx, dz = offset(self.app.simulation.position, target)
+            if self:busy() then break end
+            -- In line with the tile first, then onto it.
+            local sideways, along = dx > 0 and "right" or "left", dz > 0 and "down" or "up"
+            if try % 2 == 1 then self:tick(math.abs(dx) > 0.03 and sideways or along)
+            else self:tick(math.abs(dz) > 0.03 and along or sideways) end
         end
+        self:settle()
+        if self:here().map ~= map or not self:at(map, x, z) then return true end
+        -- A tile asks nothing of a hero who blinks from a blow, nor of one who stands on it already: back off and come again.
+        for _, back in ipairs({ "down", "up", "left", "right" }) do
+            for _ = 1, 24 do self:tick(back) end
+            if self:busy() then self:settle() end
+            if not self:at(map, x, z) then return true end
+            if not self:on_door(self.app.simulation.position) then break end
+        end
+        for _ = 1, 200 do if self.app.player_hurt.timer == 0 then break end self:tick() end
     end
-    local to = self:here()
-    if expected and not self:at(expected[1], expected[2], expected[3]) then
+    return false
+end
+
+-- Leaves by such a tile of any room of this map, to `expected`.
+function Player:leave(x, z, tile_x, tile_y, expected)
+    local from = self:here()
+    if self.app.room_session.doors and (from.room.x ~= x or from.room.z ~= z) then self:travel(x, z) end
+    self:take(x, z, tile_x, tile_y)
+    if not self:at(expected[1], expected[2], expected[3]) then
         self:fail("%02X(%d,%d) tile (%d,%d) does not lead to %02X(%d,%d)", from.map, x, z, tile_x, tile_y, expected[1], expected[2], expected[3])
     end
     self:say("through %02X(%d,%d) tile (%d,%d)", from.map, x, z, tile_x, tile_y)
-    return to
 end
 
 -- Fights the room's boss to its end and through the story that follows.
@@ -352,8 +429,9 @@ function Player:expect(byte, bit, what)
     self:say("%s", what)
 end
 
--- Every enemy of the room.
+-- Every enemy of the room, which may come a moment after the player.
 function Player:clear()
+    for _ = 1, 60 do if #self:enemies() > 0 then break end self:tick() end
     if not self:fight(9000) then self:fail("%d enemies are left", #self:enemies()) end
     self:settle()
 end
@@ -369,18 +447,15 @@ function Player:person(index)
     end
 end
 
--- Walks up to someone and into them until they speak.
-function Player:talk(index)
+-- Walks up to someone and into them until `heard()`.
+function Player:walk_into(person, heard)
+    if not person then self:fail("nobody there") end
     for _ = 1, 12 do
-        local person = self:person(index)
-        if not person then self:fail("nobody number %d to talk to", index or 1) end
         self:walk(person.position, 1.1)
-        for tick = 1, 40 do
-            if self:busy() then
-                self:settle()
-                self:say("talked to someone")
-                return
-            end
+        if person.position and not self:busy() then self:beside(person) end
+        for _ = 1, 40 do
+            if heard() then return true end
+            if not person.position then return false end
             local dx, dz = offset(self.app.simulation.position, person.position)
             local across = math.abs(dx) > math.abs(dz)
             local toward = across and (dx > 0 and "right" or "left") or (dz > 0 and "down" or "up")
@@ -388,7 +463,14 @@ function Player:talk(index)
             self:tick((across and math.abs(dz) or math.abs(dx)) > 0.3 and aside or toward)
         end
     end
-    self:fail("number %d does not speak", index or 1)
+    self:fail("walking into them does nothing")
+end
+
+function Player:talk(index)
+    local told = self.stories
+    self:walk_into(self:person(index), function() return self:busy() ~= nil or self.stories ~= told end)
+    self:settle()
+    self:say("talked to someone")
 end
 
 -- Speaks to everyone here in turn, over and over, until the story moves on.
@@ -408,6 +490,10 @@ local SIDES = {
     { key = "right", dx = 1, dz = 0, x = 8.5, z = 4 }, { key = "left", dx = -1, dz = 0, x = 1.5, z = 4 },
     { key = "up", dx = 0, dz = -1, x = 5, z = 1.5 }, { key = "down", dx = 0, dz = 1, x = 5, z = 6.5 },
 }
+for index, side in ipairs(SIDES) do side.index = index end
+
+function Player:side(index) return SIDES[index] end
+
 function Player:door_bytes(_, x, z)
     if x < 0 or z < 0 or not self:authored(x, z) then return nil end
     local record = self.app.room_session:record({ x = x, z = z })
@@ -418,7 +504,16 @@ function Player:authored(x, z)
     return self.app.room_session:authors({ map = self:here().map, room = { x = x, z = z } })
 end
 
-local WALL = { [2] = true, [9] = true, [0x89] = true }
+-- FFA's door bytes: 2 and 12 lead to no room, 9 waits for the story to open it.
+local SHUT, WALL = 9, { [2] = true, [12] = true }
+
+function Player:passable(x, z, index, byte)
+    local here = self:here().room
+    if here.x == x and here.z == z and math.floor(self.app.room_session.doors.states / 2 ^ (index - 1)) % 2 == 1 then
+        return not WALL[byte]
+    end
+    return not WALL[byte] and byte % 0x80 ~= SHUT
+end
 
 -- Through a side of the room, pressing its door open; false when it does not give way.
 function Player:cross(side)
@@ -441,6 +536,14 @@ function Player:cross(side)
     return through()
 end
 
+-- Out of a house by the way out in its near wall.
+function Player:go_out(map, x, z)
+    local from = self:where()
+    if not self:cross(SIDES[4]) then self:fail("the way out is shut") end
+    if not self:at(map, x, z) then self:fail("%s's way out does not lead to %02X(%d,%d)", from, map, x, z) end
+    self:say("out of %s", from)
+end
+
 -- From room to room of a map whose rooms join by doors, to the room (x, z).
 function Player:travel(x, z)
     local map, shut = self:here().map, {}
@@ -458,7 +561,7 @@ function Player:travel(x, z)
             for index, side in ipairs(SIDES) do
                 local nx, nz = rx + side.dx, rz + side.dz
                 local at = name(nx, nz)
-                if bytes and not WALL[bytes[index]] and not shut[name(rx, rz) .. side.key] and not seen[at]
+                if bytes and self:passable(rx, rz, index, bytes[index]) and not shut[name(rx, rz) .. side.key] and not seen[at]
                     and self:door_bytes(map, nx, nz) then
                     seen[at] = { from = name(rx, rz), side = side }
                     if nx == x and nz == z then found = at break end
@@ -476,5 +579,8 @@ function Player:travel(x, z)
     end
     self:fail("lost on the way to (%d,%d)", x, z)
 end
+
+require("tools.story.skills")(Player)
+require("tools.story.route")(Player)
 
 return Player

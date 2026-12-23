@@ -35,7 +35,8 @@ one SHA-1-matching 256 KiB image; archive paths, entry counts, compressed bytes,
 and duplicate matches are bounded before replacing the private install. An `.env` entry, `--rom`,
 or repo-local drop-in remains available for automated and developer setups. Once a ROM is loaded,
 press `M` to open the LÖVE item/magic/equipment menu; use arrows and `Z` to select the active loadout,
-then navigate to its system page for two-step save/load commands. The checkpoint includes level/XP/money,
+then navigate to its system page for two-step save/load commands. `Z` attacks, `C` uses the item, `V` casts, `S` swings the
+Mattock at a rock in front; hold `A` for the weapon wheel and `D` for the magic wheel (docs/plans/0195 has the gamepad buttons). The checkpoint includes level/XP/money,
 script flags, resources, and inventory/loadout state in one of two private slots. NPC death rewards
 now create source-selected chests that open on contact, apply their decoded reward scripts, show
 source-timed messages, and become empty chests. Supported self-target/item-status effects,

@@ -5,6 +5,7 @@ local NpcBehavior = require("love.game.npc_behavior")
 local Npc = require("love.assets.npc")
 local NpcObjectJumpHandler = require("love.game.npc_object_jump_handler")
 local NpcSlide = require("love.game.npc_slide")
+local Playfield = require("love.game.playfield")
 local Target = require("love.game.target")
 local Walkability = require("love.world.walkability")
 
@@ -152,7 +153,7 @@ function NpcActor:tick(player_position, player_hp, due)
     if due and self.current_action < 0 and self.entry.current_behavior == NpcAction.STEP_BACKWARD then
         self.current_action, self.action_phase = NpcAction.STEP_BACKWARD, 0
     end
-    local actor_source = self.world:source_pixel_position(self.entry.position)
+    local actor_source = Playfield.source_of(self.world, self.entry.position)
     local player_source = self.world:source_pixel_position(player_position)
     if not actor_source or not player_source then
         self.blocked_on_opaque_action = true
