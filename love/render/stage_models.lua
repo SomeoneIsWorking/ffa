@@ -3,7 +3,6 @@
 -- pixels; the shape is designed here. Every function adds triangles to a love/render/stage_geometry.lua
 -- builder. North is never seen, so nothing models its own back.
 local Projection = require("love.render.projection")
-local Stage = require("love.world.stage")
 
 local StageRecords = require("love.world.stage_records")
 
@@ -366,43 +365,6 @@ function StageModels.palisade(builder, plant, vertices)
         local tall = 0.78 + 0.1 * chance(plant.x + stake * 0.5, plant.z, 8)
         turned(builder, PICTURES.palisade, light, x, plant.z + 0.6, plant.y, { { 0.22, 0, 14 / 16 }, { 0.23, tall * 0.72, 5 / 16 },
             { 0.03, tall, 1 / 16 } }, stake * 0.5 + 0.02, stake * 0.5 + 0.48, 5, 0, vertices)
-    end
-end
-
--- A plank bridge climbing over the water between two banks, with a beam and posts at each side.
-function StageModels.bridge(builder, bridge)
-    local length, x0, x1 = bridge.z1 - bridge.z0, bridge.x + 0.02, bridge.x + 0.98
-    local planks = length * 4
-    local function deck(along) return bridge.z0 + length * along, Stage.bridge_height(bridge, along) end
-    for plank = 0, planks - 1 do
-        local za, ya = deck(plank / planks)
-        local zb, yb = deck((plank + 1) / planks)
-        local light = scaled(builder:light(bridge.x + 0.5, yb + 0.1, (za + zb) / 2), 0.92 + 0.14 * chance(plank, bridge.x, 15))
-        local y, row = (ya + yb) / 2, (plank % 3) * 4
-        slab(builder, PICTURES.bridge, light, x0, y, zb - 0.03, x1, y, za, 1 / 16, (row + 1) * PIXEL, 15 / 16, (row + 4) * PIXEL)
-        slab(builder, PICTURES.bridge, scaled(light, 0.6), x0, y - 0.14, zb - 0.03, x1, y, zb - 0.03, 1 / 16, 6.2 / 16, 15 / 16, 7 / 16)
-    end
-    for _, x in ipairs({ bridge.x - 0.06, bridge.x + 0.94 }) do
-        for part = 0, 5 do
-            local za, ya = deck(part / 6)
-            local zb, yb = deck((part + 1) / 6)
-            local light = builder:light(x + 0.06, yb + 0.6, zb)
-            painted(builder, PICTURES.wall, 1, light, { { x, yb + 0.5, zb + 0.02 }, { x + 0.12, yb + 0.5, zb + 0.02 }, { x + 0.12, ya + 0.5, za },
-                { x, ya + 0.5, za } })
-            painted(builder, PICTURES.wall, 3, light, { { x, yb + 0.4, zb + 0.02 }, { x + 0.12, yb + 0.4, zb + 0.02 },
-                { x + 0.12, yb + 0.5, zb + 0.02 }, { x, yb + 0.5, zb + 0.02 } })
-        end
-        for post = 0, 3 do
-            local z, y = deck(post / 3)
-            local light = builder:light(x + 0.06, y + 0.4, z + 0.1)
-            for face, number in ipairs({ 3, 2 }) do
-                local edge = (face - 1) * 0.03
-                painted(builder, PICTURES.wall, number, light, { { x - 0.03 + edge, y - 0.35, z + 0.04 + face / 100 }, { x + 0.15 - edge, y - 0.35, z + 0.04 + face / 100 },
-                    { x + 0.15 - edge, y + 0.7, z + 0.04 + face / 100 }, { x - 0.03 + edge, y + 0.7, z + 0.04 + face / 100 } })
-            end
-            painted(builder, PICTURES.wall, 0, light, { { x - 0.03, y + 0.7, z + 0.06 }, { x + 0.15, y + 0.7, z + 0.06 }, { x + 0.15, y + 0.7, z - 0.1 },
-                { x - 0.03, y + 0.7, z - 0.1 } })
-        end
     end
 end
 

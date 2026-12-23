@@ -13,8 +13,6 @@ Stage.__index = Stage
 local ROOM_WIDTH, ROOM_HEIGHT = 10, 8
 -- How far in front of its cliff a climber hangs, in the vine; less near either end, where they step on and off.
 local CLIMB_GAP = 3 / 16
--- How far a bridge arches over the line between its banks.
-local BRIDGE_ARCH = 0.3
 -- How far before and behind the edge of a trail's step the walker rises over it.
 local STEP_REACH = 0.3
 -- What is higher over a trail than this is rock.
@@ -281,10 +279,10 @@ function Stage:_climb_about(creeper)
     end
 end
 
--- The bridge's height at a part of its length, from 0 at its north bank to 1: it climbs, and it is arched.
+-- The bridge's height at a part of its length, from 0 at its north bank to 1: straight from bank to bank.
 function Stage.bridge_height(bridge, along)
     local north, south = bridge.north.level, bridge.south.level
-    return north + (south - north) * along + BRIDGE_ARCH * math.sin(math.pi * along)
+    return north + (south - north) * along
 end
 
 -- The ground's height on a trail, its steps rounded off so that the walker does not jump. A step to the ground at

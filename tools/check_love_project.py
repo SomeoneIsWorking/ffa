@@ -339,6 +339,7 @@ LUA_FILES = (
     "love/render/terrain_art_gpu.lua",
     "love/render/stage_art.lua",
     "love/render/stage_crag.lua",
+    "love/render/stage_log_bridge.lua",
     "love/render/stage_vine.lua",
     "love/render/stage_giants.lua",
     "love/render/stage_heights.lua",
