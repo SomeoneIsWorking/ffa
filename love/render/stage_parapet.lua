@@ -121,7 +121,7 @@ function StageParapet.portal(builder, portal)
     end
     local leaf = z + 0.035
     if portal.style == "sky" then
-        fill(builder, 0xE4, LIGHT, { 0.9, 0.9, 0.9 }, inner, leaf)
+        fill(builder, 0xE4, LIGHT, { 1, 1, 1 }, inner, leaf)
         -- The far side of the arch, in shade.
         local depth = {}
         for index, point in ipairs(inner) do depth[index] = { point[1] - 0.14 * (point[1] < middle and 0 or 1), point[2] } end
