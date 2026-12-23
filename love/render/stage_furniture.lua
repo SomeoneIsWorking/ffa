@@ -126,31 +126,46 @@ function StageFurniture.stool(builder, thing) round_top(builder, thing, 0.32, 0.
 
 StageFurniture["table"] = function(builder, thing) round_top(builder, thing, 0.5, 0.74, 0.12, 4) end
 
--- FFA's pot: wide and squat, pale glaze in steps up to a broad open mouth, with a dotted band round its belly. Each ring
--- is { radius, height, the picture and slot of the band above it }.
-local POT = { { 0.33, 0, WOOD, 3 }, { 0.4, 0.05, WOOD, 1 }, { 0.45, 0.12, WOOD, 0 }, { 0.48, 0.4, WOOD, 3 }, { 0.47, 0.44, WOOD, 0 }, { 0.41, 0.52, WOOD, 1 },
-    { 0.38, 0.54, WOOD, 3 }, { 0.36, 0.55, WOOD, 0 }, { 0.3, 0.61, WOOD, 3 }, { 0.28, 0.62, WOOD, 0 }, { 0.275, 0.68, WOOD, 0 }, { 0.215, 0.7 } }
-local POT_SIDES, POT_DOTS = 20, 13
+-- FFA's pot: wide and squat, pale glaze in steps up to a broad open mouth, its belly rounding in to a small foot with a
+-- dotted band about it. Each ring is { radius, height, the slot of the band above it }.
+local POT = { { 0.2, 0, 3 }, { 0.22, 0.03, 0 } }
+local BELLY = { radius = 0.485, middle = 0.36, foot = 0.22 }
+-- The belly's radius at a height: a quarter round from the foot to the widest part.
+local function belly(y)
+    local up = (BELLY.middle - y) / (BELLY.middle - 0.03)
+    return BELLY.foot + (BELLY.radius - BELLY.foot) * math.sqrt(math.max(0, 1 - up * up))
+end
+for part = 1, 7 do
+    local y = BELLY.middle - (BELLY.middle - 0.03) * math.cos(part / 8 * math.pi / 2)
+    POT[#POT + 1] = { belly(y), y, 0 }
+end
+for _, ring in ipairs({ { 0.485, 0.36, 0 }, { 0.482, 0.44, 0 }, { 0.465, 0.52, 3 }, { 0.448, 0.55, 0 }, { 0.41, 0.61, 1 }, { 0.385, 0.63, 3 }, { 0.365, 0.64, 0 }, { 0.305, 0.69, 3 },
+    { 0.285, 0.7, 0 }, { 0.275, 0.76, 0 }, { 0.215, 0.78 } }) do POT[#POT + 1] = ring end
+local POT_SIDES, POT_DOTS = 28, 11
 function StageFurniture.jar(builder, thing)
     local x, z, ground = thing.x + 0.5, thing.z + 0.52, thing.y
     local light = builder:light(x, ground + 0.6, z + 0.55)
     local function at(angle, radius, y) return { x + math.cos(angle) * radius, ground + y, z + math.sin(angle) * radius } end
-    -- Lit from the west, as FFA's shadows fall to the east.
-    local function lit(angle) return StageModels.scaled(light, 0.93 - 0.2 * math.cos(angle)) end
+    -- Lit from the west, as FFA's shadows fall to the east, and darker where the belly turns under.
+    local function lit(angle, y)
+        local under = math.max(0, 1 - y / BELLY.middle)
+        return StageModels.scaled(light, (0.95 - 0.2 * math.cos(angle)) * (1 - 0.55 * under ^ 1.3))
+    end
     for step = 0, POT_SIDES - 1 do
         local a, b = -step * 2 * math.pi / POT_SIDES, -(step + 1) * 2 * math.pi / POT_SIDES
         for index = 1, #POT - 1 do
             local low, high = POT[index], POT[index + 1]
-            StageModels.painted(builder, low[3], low[4], lit((a + b) / 2), { at(a, low[1], low[2]), at(b, low[1], low[2]), at(b, high[1], high[2]), at(a, high[1], high[2]) })
+            StageModels.painted(builder, WOOD, low[3], lit((a + b) / 2, (low[2] + high[2]) / 2), { at(a, low[1], low[2]), at(b, low[1], low[2]), at(b, high[1], high[2]), at(a, high[1], high[2]) })
         end
     end
-    -- The dots, two rows out of step, on the half that is seen.
+    -- The dots, two rows out of step, following the curve on the half that is seen.
     for dot = 0, POT_DOTS - 1 do
         local angle = math.pi - (dot + 0.5) * math.pi / POT_DOTS
-        local y, reach = dot % 2 == 0 and 0.16 or 0.27, 0.075
-        StageModels.painted(builder, CLOTH, 2, lit(angle), { at(angle + reach, 0.475, y), at(angle - reach, 0.475, y), at(angle - reach, 0.488, y + 0.09), at(angle + reach, 0.488, y + 0.09) })
+        local y, reach = dot % 2 == 0 and 0.27 or 0.39, 0.075
+        local low, high = belly(y) + 0.012, belly(y + 0.07) + 0.012
+        StageModels.painted(builder, CLOTH, 2, lit(angle, y + 0.1), { at(angle + reach, low, y), at(angle - reach, low, y), at(angle - reach, high, y + 0.07), at(angle + reach, high, y + 0.07) })
     end
-    for ring, look in ipairs({ { 0.22, 2, 0.68 }, { 0.2, 3, 0.68 } }) do
+    for ring, look in ipairs({ { 0.22, 2, 0.76 }, { 0.2, 3, 0.76 } }) do
         local points = {}
         for step = 0, POT_SIDES - 1 do points[#points + 1] = at(-step * 2 * math.pi / POT_SIDES, look[1], look[3] + 0.02 + ring * LAYER) end
         for _, point in ipairs(points) do point[3] = point[3] + (ring - 1) * 0.02 end

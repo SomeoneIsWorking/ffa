@@ -175,7 +175,8 @@ where the counts contradict each other, which the climbing bridge already settle
    tops are dark masonry sinking into a dark surround, a lit timber along their inner edge, and a tall warm far wall, plaster and timber in a
    village house and logs in a hut. The lit room is what is looked at (`walls`, `love/render/stage_room.lua`).
    Corrected by the user: Bogard's back door (FFA's shutter picture pleated like a curtain). It is a double door of oak in a stone arch.
-   And the jars (tall narrow vases): FFA's are wide squat pots, pale, stepped up to a broad open mouth, a dotted band round the belly.
+   And the jars (tall narrow vases): FFA's are wide squat pots, pale, stepped up to a broad open mouth, the belly rounding
+   in to a small foot (not a cylinder), a dotted band on its front.
 
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 
