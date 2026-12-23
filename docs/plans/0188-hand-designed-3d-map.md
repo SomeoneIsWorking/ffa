@@ -91,6 +91,8 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      tiles longer than its drop: where FFA moves it sideways it is a balcony. The top meadow's south-east corner is given up
      for the hut below it. Thistles, flowers, ivy and the bridge are `love/render/stage_highland.lua`. The cave at (48, 27)
      is plain rock until the eastern sheet's `cave` record is here: `cave 48 34`.
+   - The castle (`love/render/stage_castle.lua`, record `castle`) is a model for every castle front of FFA's overworld: brick wall, two round
+     towers, battlements, a deck with a hall, and an arched door or a gate with a portcullis. Width, towers, height and gate follow the record.
 
 ### Heights across the world (2026-12-23)
 
