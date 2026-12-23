@@ -151,6 +151,12 @@ RenderCapture.SCENES = {
     topple = topple,
     ["topple-inn"] = topple_inn,
     cave = cave,
+    overview = function(rom)
+        local app = new_game(rom)
+        local MapOverview = require("love.app.map_overview")
+        app.map_overview = { frames = 0, picture = assert(require("love.assets.overview").picture(rom, 0, app.room_session.active_room)) }
+        return assert(MapOverview.marker_shown(app.map_overview)) and app
+    end,
 }
 
 -- Scenes made up on the command line: `cell-X-ROW` stands the player at a picture cell of the overworld, and

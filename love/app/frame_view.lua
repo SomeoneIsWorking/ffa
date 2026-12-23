@@ -6,6 +6,8 @@ local Diorama = require("love.render.diorama")
 local StatusPalette = require("love.render.status_palette")
 local LevelUpRender = require("love.render.level_up")
 local NameEntryRender = require("love.render.name_entry")
+local MapOverview = require("love.app.map_overview")
+local MapOverviewRender = require("love.render.map_overview")
 local MessageRender = require("love.render.message")
 local NativeMenuRender = require("love.render.native_menu")
 local OffstageRender = require("love.render.offstage")
@@ -39,6 +41,12 @@ local function draw_session(app, width, height)
                 attacks = AttackView.list(app), view = app.whole_view,
                 outdoor_art = app.world_maps:entry(WorldMaps.START_MAP).room_art_runtime.base })
     end
+    if app.map_overview then
+        MapOverviewRender.draw(app.map_overview.picture, MapOverview.marker_shown(app.map_overview),
+            app:colour_scheme():hud_ramp(), width, height)
+        if app.room_story_visual_effects then app.room_story_visual_effects:draw_overlay(width, height) end
+        return
+    end
     -- A capture of a whole place is the place alone.
     if app.whole_view then return end
     app.hud_font:set_colors(StatusPalette.base_colors(app:colour_scheme():hud_ramp()))
@@ -60,7 +68,7 @@ local function draw_session(app, width, height)
     end
     if app.name_entry then NameEntryRender.draw(app.name_entry:view(), width, height, app.hud_font) end
     if app.room_story_visual_effects then
-        app.room_story_visual_effects:draw_overlay(width, height)
+        if app.room_story_visual_effects then app.room_story_visual_effects:draw_overlay(width, height) end
     end
 end
 

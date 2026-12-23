@@ -1,5 +1,5 @@
 -- The host's room-script operations against a live App: the player's facing, place, speed, poses, jump
--- and scroll, and the exact list of operations that still refuse by name.
+-- and scroll. Every host operation has a handler.
 local Activation = require("love.app.room_story_activation_selftest")
 local Opcodes = require("love.assets.room_story_opcodes")
 local StoryOperations = require("love.app.story_operations")
@@ -7,14 +7,9 @@ local VisualEffects = require("love.game.room_story_visual_effects")
 
 local Selftest = {}
 
--- Each still has no owner; docs/plans/0193-what-does-not-play-yet.md says why.
-local REFUSED = { close_map = true, open_map = true,
-    wait_map_close = true }
-
-local function assert_refusals()
+local function assert_handlers()
     for name in pairs(Opcodes.host_names) do
-        assert(StoryOperations.performs(name) == not REFUSED[name],
-            name .. (REFUSED[name] and " runs now: take it off the refused list" or " has no handler"))
+        assert(StoryOperations.performs(name), name .. " has no handler")
     end
 end
 
@@ -112,7 +107,7 @@ local function assert_scroll(app, operations)
 end
 
 function Selftest.run(filesystem, rom)
-    assert_refusals()
+    assert_handlers()
     local app = Activation.unharmed(Activation.new_session(filesystem, rom))
     Activation.finish_story(app)
     local effects, rebound = VisualEffects.new(), 0
@@ -124,11 +119,7 @@ function Selftest.run(filesystem, rom)
     assert_session_state(app, operations, effects)
     assert_scroll(app, operations)
     assert(rebound == 2, "a scroll rebinds the script's owners to the room it reaches")
-    local names = {}
-    for name in pairs(REFUSED) do names[#names + 1] = name end
-    table.sort(names)
-    print("story operations: the player, palettes, chests and scrolls run; still refused by name: "
-        .. table.concat(names, " "))
+    print("story operations: every host operation has a handler; the player, palettes, chests and scrolls run")
     return true
 end
 

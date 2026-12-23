@@ -32,7 +32,7 @@ NPC action rows that refuse by name (`call_03_4ef0`, `npcDeathAction` and the un
 | 11 | `$EC` into a room that still has live NPCs | various | `love/app/room_session.lua` | runs |
 | 12 | `$ED`/`$EE` run the exit or all-killed script | script_01a0 | 00:0E77, 00:0E7B | runs |
 | 13 | Chocobo, Chocobot, Chocoboat, minecart | Chocobo's egg | 01:5136-5195, 00:01A3-01DB | runs: the boat swims FFA's water at the stage's height (`love/world/water.lua`), and the shores turn it into the Chocobot and back; sliding is row 15 |
-| 14 | The map screen (`$A9`, `$AC`-`$AE`) | any overworld room | 00:0D5F-1204 | open |
+| 14 | The map screen (`$A9`, `$AC`-`$AE`) | any overworld room | 00:0D5F-1204 | runs: the menu's Map (`love/app/map_overview.lua`, `love/assets/overview.lua`), checked by `love/app/map_overview_selftest.lua` |
 | 15 | Will-charged special attacks, Lights items, ice | optional, later | `love/game/active_attack.lua` | attacks run; Lights items and ice floors open |
 | 16 | Screen effects: letterbox, dark, fade to white (`$B6`-`$B9`, `$BE`) | the falls, the ending | 00:0D8C, 00:1178, 00:10A7 | runs |
 | 17 | The ending: script_019f into 053f-0541, `$FF`, `$C8` | the last room | 00:3B9E | open |

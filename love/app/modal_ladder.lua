@@ -3,6 +3,7 @@
 -- window and the status window. Gameplay runs only on a tick none of them holds.
 local Follower = require("love.app.follower")
 local Input = require("love.input")
+local MapOverview = require("love.app.map_overview")
 local PlayerCombat = require("love.game.player_combat")
 local PlayerStatusFlow = require("love.app.player_status_flow")
 local RoomFlow = require("love.app.room_flow")
@@ -36,8 +37,9 @@ function ModalLadder.advance_player_menu(app, frame, story_active)
             app.player_menu:set_message(result.error)
         end
     end
-    if action and action.kind == "ask" then
-        local story, story_error = Follower.story(app)
+    if action and (action.kind == "ask" or action.kind == "map") then
+        local owner = action.kind == "ask" and Follower or MapOverview
+        local story, story_error = owner.story(app)
         assert(story, story_error)
         local started = RoomFlow.start_story(app, app.room_session.current, story)
         assert(started.ok, started.error)

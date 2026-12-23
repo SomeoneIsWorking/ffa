@@ -61,6 +61,15 @@ function History:enter(map, room)
     return { ok = true, recently_cleared = false }
 end
 
+-- checkRoomVisited 00:21F6: whether the room is among the 64 entries.
+function History:contains(map, room)
+    local wanted = History.room_byte(room.x, room.z)
+    for slot = 1, History.ENTRIES * 2, 2 do
+        if self.bytes[slot] % History.CLEARED == map and self.bytes[slot + 1] == wanted then return true end
+    end
+    return false
+end
+
 -- runRoomScriptOnAllEnemiesDefeated 00:24AA sets bit 7 of the head entry's map byte.
 function History:mark_cleared()
     if self.bytes[1] < History.CLEARED then

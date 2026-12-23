@@ -30,7 +30,7 @@ function SessionLifecycle.clear(app)
     app.player_hurt = PlayerHurt.new()
     app.chest_scripts, app.touched_object_id, app.reset_requested = {}, nil, false
     app.next_room = nil -- wNextRoomOverride
-    app.boss_fight, app.name_entry, app.curtain, app.queued_story = nil, nil, false, nil
+    app.boss_fight, app.name_entry, app.curtain, app.queued_story, app.map_overview = nil, nil, false, nil, nil
     app.message_controller:set_names(nil, nil)
     app.player_object, app.shield_contact, app.last_shield_contact = nil, nil, nil
     app.projectile_runtime:clear()

@@ -8,6 +8,7 @@ NativeMenu.PAGE_COUNT = 4
 NativeMenu.SYSTEM_OPTIONS = {
     { operation = "save", slot = 1 }, { operation = "save", slot = 2 },
     { operation = "load", slot = 1 }, { operation = "load", slot = 2 },
+    { operation = "map", label = "Map" },
     { operation = "ask", label = "Ask your companion" },
 }
 
@@ -137,9 +138,9 @@ function NativeMenu:_select(entries)
         return { kind = "changed", selected = false }
     end
     local entry = entries[self.cursor]
-    if entry.operation == "ask" then
+    if entry.operation == "ask" or entry.operation == "map" then
         self:close()
-        return { kind = "ask" }
+        return { kind = entry.operation }
     end
     if self.page == NativeMenu.SYSTEM then
         local command = { operation = entry.operation, slot = entry.slot }

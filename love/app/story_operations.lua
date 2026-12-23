@@ -8,7 +8,9 @@ local BossFight = require("love.app.boss_fight")
 local ChestScripts = require("love.app.scripted_chest")
 local Follower = require("love.app.follower")
 local JumpHandler = require("love.game.npc_object_jump_handler")
+local MapOverview = require("love.app.map_overview")
 local NameEntry = require("love.game.name_entry")
+local Overview = require("love.assets.overview")
 local PlayerAttack = require("love.app.player_attack")
 local PlayerForm = require("love.game.player_form")
 local PlayerPlacement = require("love.app.player_placement")
@@ -18,9 +20,8 @@ local PlayerStep = require("love.game.room_story_player_step")
 local StoryOperations = {}
 StoryOperations.__index = StoryOperations
 
--- scriptOpCodeCheckIfCanOpenMap 00:0D5F: the maps with no overview, and the flag that answers.
+-- scriptOpCodeCheckIfCanOpenMap 00:0D5F: the flag that answers.
 StoryOperations.CAN_OPEN_MAP_FLAG = 0x7F
-StoryOperations.MAPS_WITHOUT_OVERVIEW = { [0x01] = true, [0x0E] = true, [0x0F] = true }
 -- playerJumpInit 00:0D51 holds the first phase one frame and every later one eight (00:0D47).
 StoryOperations.JUMP_PHASE_FRAMES = 8
 
@@ -164,7 +165,25 @@ end
 function HANDLERS:check_can_open_map()
     local map = self.app.room_session.location.map
     return self.app.progression:set_script_flag(StoryOperations.CAN_OPEN_MAP_FLAG,
-        not StoryOperations.MAPS_WITHOUT_OVERVIEW[map])
+        not Overview.WITHOUT[map])
+end
+
+-- The map screen, 00:11E5, 00:0DBC and 00:11F8.
+function HANDLERS:open_map()
+    local started
+    self.active, started = MapOverview.open(self.app, self.visual_effects)
+    return started
+end
+
+function HANDLERS:close_map()
+    local started
+    self.active, started = MapOverview.close(self.app, self.visual_effects)
+    return started
+end
+
+function HANDLERS:wait_map_close()
+    self.active = MapOverview.wait(self.app)
+    return { ok = true, complete = false }
 end
 
 -- playerAttackDestroy 00:2F7F.
