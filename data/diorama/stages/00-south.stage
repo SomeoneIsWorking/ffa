@@ -1,0 +1,196 @@
+# The great lake, Menos and the poisoned valley: map $00, rooms x 3-8, y 8-10, designed by hand
+# (docs/plans/0188-hand-designed-3d-map.md, data/diorama/stages/README.md). Edit it as a map.
+#
+# How FFA's picture was read
+# - All of it is low land at -1, picture row = z + 1. Its hills are ridges standing on it.
+# - The black band ($0c, solid) in rooms (3,8) and (4,8) is a chasm: entering (3,8) plays "Poison gas!!" (script_03d6) and
+#   the people of Menos speak of the "northern valley filled with fatal poison gas". The rock drawn above the black is
+#   the chasm's north wall going down. Violet vapour lies on its floor.
+# - The palisade in room (4,9) is Menos: its gap (44, row 73) loads 0E(5,3). A small village stands behind it.
+# - The sand in the west, with its pool and palms ($47), is flat with the meadow: they touch without a step further west.
+# - The vine at (85, row 75) is 2 tiles: the shelf above it is at 1, reached only by the vine and from the east.
+# - $7f is the tree an axe clears away (`fellable`); it looks like any other.
+# What was decided
+# - The chasm runs on unbroken from x 30 to 49. FFA breaks it at x 31-36, where its picture shows only the wall.
+#   It ends at Menos' back yard, so the village has a row of ground of its own.
+# - The shelf and the plain north of it are both one tile below the rock between them in FFA, which cannot hold with a
+#   two-tile vine. The rock is a ridge at 2, one over the shelf and three over the plain, with a grass trough behind it.
+# - The ridges' heights (0 to 4), their green shelves with firs, palms and desert plants, and the stones in the lakes are invented.
+# - The spit at (67, rows 70-72) loads 0E(6,2); FFA draws nothing there, and neither does this.
+#
+# Borders, for the next sheets (picture row on low land = z + 1)
+# - North, z 63 (row 64), x 30-59: rock to 3 at x 30-36, meadow -1, the chasm at x 39-40 (area `south-chasm`, -5), meadow,
+#   rock to 2 at x 43-49, meadow, lake `river` -1.25 at x 54-59. The chasm must go on north to its head at row 60; until then its
+#   floor shows the table at the top, as a floor 4 below the rim is seen 2.5 cells further south.
+# - West, x 30: rock at z 63 and 67-73 (to 2), 75-80 (to 3), 85-86; the chasm's end at z 70; the rest meadow and sand at -1.
+# - South, z 86 (row 87): rock 1 at x 30-33, sand, ridge 2 at x 39-40, meadow, river at x 44, hills 1 to 4 at x 48-61, wood, river at
+#   x 83, rock 0 to 1 at x 84-89. All of these hills go on south.
+# - East, x 89: ridge 3 and 2 at z 72-73, shelf 1 at z 74-76, river at z 85, rock 1 at z 86, the rest meadow at -1.
+stage south map=00 rooms=3,8:8,10 origin=30,63 colours=hillside
+
+# The chasm's black floor is rock; $0f is a picture map $00 never shows, for the vapour.
+colour rock $0c
+colour palm $47
+colour vapour $0f
+colour tree $7f
+
+#    letter name      level  picture row  ground
+area p plain    -1     $00  -1 walk
+area s south-sand -1   $05  -1 walk
+area i isle     -1     $24  -1 walk
+area u south-shelf 1   $00  1  walk
+area ~ river    -1.25  $17  -  water
+area # south-chasm -5  $0c  -  rock
+area m south-menos -1  $24  -  rock
+area v south-trough -1 $00  -  rock
+area 0 south-rock-0 0  $41  -  rock
+area 1 south-rock-1 1  $41  -  rock
+area 2 south-rock-2 2  $41  -  rock
+area 3 south-rock-3 3  $41  -  rock
+area 4 south-rock-4 4  $41  -  rock
+area b south-green-1 1 $00  -  rock
+area d south-green-2 2 $00  -  rock
+
+#        x 30        40        50        60        70        80
+#          |         |         |         |         |         |
+plan 63  2d33321pp##pp0b22d11pppp~~~~~~..............................
+plan 64  pp1b21ppp##pp0110ppppppp~~~~~~..............................
+plan 65  ppp1b1ppp##pp010pppppppp~~iiii..............................
+plan 66  ppp010ppp##pppppppp#pppp~~iiii..............................
+plan 67  1bppppppp##ppppppp##pppp~~ii~~..............................
+plan 68  21pppppp############pppp~~ii~~..............................
+plan 69  221pppp#############pppp~~~~~~~~~~~~~i~~~~~~~~~~~~~~~~pppppp
+plan 70  ############mmmmmm##pppp~~~~~~~~~~~~~i~~~~~~~~~~~~~~~~pppppp
+plan 71  00#######000pppppp0bpppp~~~~~~~~~~~~~p~~~~~~~~~~~~~~22vvvvvv
+plan 72  b100ssss0bb0pppppp0bpppp~~~~~~~~~~~~~ppppppp~~~iiiii322dd223
+plan 73  00sssssssb1pppppppp1pppp~~~~~~~~~~~~~piii~~~~~~~~~~i2222d222
+plan 74  sss~~~~ss2bppppppppdpppp~~~~~~~~~~~~ppi~~~~~~~~~~~~ii2uuuuuu
+plan 75  1ss~~~~ssddppppppppbpppppppppppppp~~pii~~~~~~~~~~~~iiuuuuuuu
+plan 76  2ssssssss33bpppppp1dpppppppppppppp~~pi~~~~~~~~i~~iiiiiiiuuuu
+plan 77  3sssssss1d42bppp0023pppppppppppppp~~pi~~~~~~~~i~~~~~~~~~~ppp
+plan 78  31b0s1b1244d1ppp1122pppppppppppppp~~pii~~~~~~ii~~~~~~~~~~ppp
+plan 79  d2b1s1d234321ppp01b1pppppppppppppp~~pii~~~~~~ii~~~~~~~~~~ppp
+plan 80  1110sb1d23210ppppppppppppppppppppp~~ppiii~~~iii~~~~~~~~~~ppp
+plan 81  sssss01b2210pppppppppppppppppppppp~~~pppppiiii~~~~~~~~~~~ppp
+plan 82  ssssssss0b1pppppppppppppp~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ppp
+plan 83  sssssssssb0ppp~~~~~~~~~~~~ppp0bppp~~~~~~~~~~~~~~pppp~~pppppp
+plan 84  sssssssss1bppp~pppppppppppppp1dppppppppppppppppppppp~~pppppp
+plan 85  0ssssssssbbppp~ppppppppppppp1d32ppppppppppppppppppppp~~~~~~~
+plan 86  11b0sssss2dppp~ppp1d2b11b2b12342ppppppppppppppppppppp~01b1b1
+
+# The rounded banks of the lakes and the river.
+wedge 58 67 nw i
+wedge 68 71 sw p
+wedge 66 73 se p
+wedge 71 73 nw p
+wedge 80 73 ne i
+wedge 33 74 nw s
+wedge 36 74 ne s
+wedge 54 74 sw p
+wedge 69 74 nw i
+wedge 33 75 sw s
+wedge 36 75 se s
+wedge 80 75 se i
+wedge 68 76 nw i
+wedge 68 77 sw i
+wedge 75 77 se i
+wedge 86 77 ne p
+wedge 69 79 sw i
+wedge 74 79 se i
+wedge 71 80 sw p
+wedge 73 80 se i
+wedge 66 81 ne p
+wedge 76 81 nw i
+wedge 55 82 nw p
+wedge 86 82 se p
+wedge 44 83 nw p
+wedge 55 83 se p
+wedge 64 83 sw p
+wedge 77 83 se p
+wedge 82 84 sw p
+
+# FFA's own plants, where FFA draws them.
+tree 50 63  51 63  52 63  53 63  50 66  50 67  50 68  50 69  51 69  53 69  50 70  51 70
+tree 53 70  43 71  45 71  46 71  89 78  89 79  89 80  89 81  89 82  89 83  89 84  79 85
+tree 80 85  81 85  62 86  63 86  64 86  65 86  66 86  67 86  68 86  69 86  70 86  71 86
+tree 73 86  74 86  75 86  76 86  77 86  78 86  79 86  80 86  81 86
+fellable 75 84  76 84  77 84  74 85  75 85  76 85  77 85  78 85
+bush 84 69  85 69  86 69  87 69  88 69  89 69  84 70  85 70  86 70  87 70  88 70  89 70
+bush 50 71  51 71  53 71  50 72  51 72  53 72  50 73  50 74  50 75  54 75  55 75  50 76
+bush 50 77  50 78  51 78  52 78  53 78  54 78  55 78  58 78  59 78  60 78  61 78  50 79
+bush 51 79  52 79  53 79  54 79  55 79  58 79  59 79  60 79  61 79  47 80  48 80  49 80
+bush 50 80  49 81  50 81  49 82  50 82  43 85  43 86
+palm 34 72  35 72  36 72  37 72  38 73  38 74  32 75  32 76  35 76  36 76
+post 56 65  53 68  77 72  76 76  87 77  85 83  81 84
+palisade 42 71  47 71  42 72  43 72  45 72  46 72  47 72
+
+# Angled edges of the chasm.
+wedge 48 66 se #
+wedge 38 67 se #
+wedge 41 67 sw #
+wedge 47 67 se #
+wedge 37 68 se #
+wedge 36 69 se #
+# Angled rock.
+wedge 36 63 se p
+wedge 32 64 sw p
+wedge 46 64 se p
+wedge 43 65 sw p
+wedge 45 65 se p
+wedge 33 66 sw p
+wedge 35 66 se p
+wedge 31 67 ne p
+wedge 32 69 ne p
+wedge 33 72 se s
+wedge 38 72 sw s
+wedge 41 72 se p
+wedge 48 72 sw p
+wedge 31 73 se s
+wedge 30 75 ne s
+wedge 41 76 ne p
+wedge 48 76 nw p
+wedge 42 77 ne p
+wedge 46 77 nw p
+wedge 38 77 nw s
+wedge 33 78 ne s
+wedge 35 78 nw s
+wedge 46 79 sw p
+wedge 33 80 se s
+wedge 42 80 se p
+wedge 35 81 sw s
+wedge 41 81 se p
+wedge 38 82 sw s
+wedge 40 83 se p
+wedge 59 83 nw p
+wedge 58 85 nw p
+wedge 61 85 ne p
+wedge 48 86 nw p
+wedge 33 86 ne s
+wedge 84 86 nw ~
+wedge 83 75 sw i
+wedge 86 76 sw i
+
+climb vine 85 75 u i    # 2 tiles
+bridge 53 83 83 p p 84
+
+entrance 44 71
+house 42.05 70.95 1.2 0.84 0.62 kettle
+house 43.9 70.6 1.25 0.84 0.62 inn
+house 46.7 70.95 1.2 0.84 0.62 sword
+well 45.75 70.7
+
+vapour 39.6 63.8 1 0.3  40.3 65.2 0.9 0.5  39.4 66.9 1.1 0.3  40.4 68.6 1.2 0.5  38.4 69.5 1 0.3  44 69.2 1.2 0.4
+vapour 47.6 69.3 1 0.5  48.7 68.2 1.1 0.3  48.9 70.2 1 0.7  36.6 70.7 1 0.4  33.5 71 1 0.3  31.2 70.5 0.8 0.4
+
+# Invented: firs on the ridges' green shelves toward the meadow, desert plants and palms toward the sand, fallen
+# rock, and stones standing out of the lakes.
+tree 31 63  33 64  34 65  44 63  47 63  31 67  39 72  40 72  39 73  40 74  39 75  40 75  41 76  42 77
+aloe 30 72  36 79  32 79  36 78  35 80  37 81  32 86
+palm 32 78  30 79  37 80
+tree 39 77  60 83
+tree 49 71  49 72  49 74  49 75  49 76  48 79  41 78
+tree 39 82  39 83  40 84  39 85  40 85  40 86  59 85  49 86  51 86  54 86  56 86  86 86  88 86
+tree 85 72  86 72  86 73
+stone 34.6 63.6 0.6  35.4 63.3 0.4  44.5 65.4 0.5  30.7 68.7 0.6  31.4 69.5 0.5  30.5 73.4 0.5  39.5 71.5 0.5
+stone 48.4 71.6 0.4  40.3 79.7 0.5  38.6 79.5 0.6  47.4 79.5 0.45  31.5 80.4 0.6  40.4 81.6 0.5  61.5 85.6 0.4
+stone 83.5 72.6 0.6  88.5 72.6 0.5  55.4 71.8 0.7  55.9 72.3 0.45  65.2 73.2 0.6  73.6 69.8 0.65  74.3 70.2 0.4  84.6 80.4 0.7  85.3 80.9 0.45  79.2 78.4 0.5  70.4 77.2 0.45
