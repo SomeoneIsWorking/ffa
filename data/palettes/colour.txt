@@ -44,6 +44,10 @@ palette venom    #d8c4ec #a07cc4 #644a8c #2c1c44
 palette strand   #f6ead8 #e6cfb4 #c4a68a #5a463c
 # Sea shells: cream and coral.
 palette nacre    #fff2e0 #f0b89a #b86a5c #45242a
+# Marsh sedge and long unmown grass: olive, between the lawn and the reeds' straw.
+palette sedge    #cdd18a #9aa858 #5c7038 #222e1a
+# The marsh's big leaves: cool deep green with pale edges.
+palette bogleaf  #f0f6bc #a0cc68 #4c8c50 #143022
 # Mountain flowers: rose petals round a cream heart.
 palette bloom    #fff4dc #f29cb4 #c04a78 #34182c
 # Topple's lanes and lawns: sun-bleached sand.
@@ -78,7 +82,7 @@ map * grass=meadow path=tilled rock=stone vine=pine water=lake lava=clay bridge=
 map * floor=hearth wall=timber tree=pine bush=meadow boulder=stone house=clay house-face=timber fixture=timber
 map * palm=frond vapour=venom
 map * castle=masonry snow=drift
-map * bloom=bloom strand=strand nacre=nacre
+map * bloom=bloom sedge=sedge marshleaf=bogleaf strand=strand nacre=nacre
 map * lawn=lawn fire=spark ivy=ivy shrub=shrub village=village hut=board hut-face=log desert=dune aloe=sage unseen=meadow
 map 0e path=village
 map 0d rock=cavern path=cavern boulder=cavern

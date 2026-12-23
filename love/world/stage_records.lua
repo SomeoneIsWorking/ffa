@@ -13,7 +13,7 @@ StageRecords.CORNERS = CORNERS
 local AREA_KINDS = { walk = true, water = true, rock = true }
 -- What stands on a cell of its own, and FFA's picture ($xx metatile of map $00) that shows it there.
 StageRecords.PLANTS = { tree = 0x37, fellable = 0x7F, bush = 0x36, aloe = 0x46, thistle = 0x48, palm = 0x47, thorn = 0x35, drift = 0x3D, mound = 0x3E,
-    shell = 0x1B, boulder = 0x3B,
+    marshleaf = 0x45, shell = 0x1B, boulder = 0x3B,
     post = 0x4E, palisade = 0x4F, entrance = 0x7C }
 -- Those FFA has no picture of.
 StageRecords.INVENTED_PLANTS = { "snowpine" }
@@ -141,7 +141,7 @@ function Parser.gangway(stage, row, where)
     stage.bridges[#stage.bridges + 1] = bridge
 end
 
--- A log bridge over water from bank to bank along one row, both banks the same ground; a jetty has one bank
+-- A log bridge over water from bank to bank along one row, both banks on one level; a jetty has one bank
 -- and ends over the water.
 -- Its far end may lie on the next sheet's ground.
 function Parser.footbridge(stage, row, where)
@@ -153,7 +153,9 @@ function Parser.footbridge(stage, row, where)
     for x = x0 - (bridge.jetty == "west" and 0 or 1), x1 + (bridge.jetty == "east" and 0 or 1) do
         local under = stage:area_at(x, z)
         local bank = x < x0 or x > x1
-        assert(not under or bank and under == area or not bank and under.kind == "water", where .. ": the footbridge does not cross water at " .. x)
+        local fits = not under or not bank and under.kind == "water"
+            or bank and under.kind == "walk" and under.level == area.level and under.row == area.row
+        assert(fits, where .. ": the footbridge does not cross water at " .. x)
         if not bank then stage.raised[key(x, z)] = bridge.deck end
     end
     stage.footbridges[#stage.footbridges + 1] = bridge
@@ -274,6 +276,16 @@ function Parser.stone(stage, row, where)
         local area = assert(stage:area_at(math.floor(x), math.floor(z)), where .. ": stone is off the plan")
         assert(area.kind ~= "walk", where .. ": stone lies where the player walks")
         stage.stones[#stage.stones + 1] = { x = x, z = z, y = area.level, size = tonumber(row[index + 2]) }
+    end
+end
+
+-- Standing water in a marsh, which the player wades through: x z of its middle, and how far it reaches across and down.
+function Parser.pool(stage, row, where)
+    assert(#row % 4 == 1, where .. ": pools are x z width length")
+    for index = 2, #row, 4 do
+        local pool = { kind = "pool", x = tonumber(row[index]), z = tonumber(row[index + 1]), width = tonumber(row[index + 2]), length = tonumber(row[index + 3]) }
+        pool.y = assert(stage:area_at(math.floor(pool.x), math.floor(pool.z)), where .. ": pool is off the plan").level
+        stage.pools[#stage.pools + 1] = pool
     end
 end
 
