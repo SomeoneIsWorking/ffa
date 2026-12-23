@@ -26,7 +26,8 @@ local function places(app)
     for _, map in ipairs(app.world_maps.order) do
         local entry = app.world_maps:entry(map)
         for _, stage in ipairs(entry.world.stages or {}) do
-            found[#found + 1] = { entry = entry, stage = stage }
+            -- FFA's tiles alone say where one walks in a dungeon room (love/app/dungeon_selftest.lua).
+            if not stage.kit then found[#found + 1] = { entry = entry, stage = stage } end
         end
     end
     assert(#found > 0, "there is no hand-designed place")

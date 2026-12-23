@@ -1,17 +1,13 @@
--- The sky seen from above: its open blue, clouds drifting under a cliff or a wall, and the rope bridge hung over it.
--- FFA fills such places with plain grey and small round clouds; here they lie below the player with a body of their own.
+-- The sky seen from above: its open blue with streaks of haze, and the rope bridge hung over it. Its clouds are
+-- love/render/stage_cloud.lua's.
 local StageModels = require("love.render.stage_models")
 
 local StageSky = {}
 
-local painted, polygon, scaled, chance = StageModels.painted, StageModels.polygon, StageModels.scaled, StageModels.chance
--- The map's own pictures: the open sky, and one that holds all four colours and carries the clouds'.
-local SKY, CLOUD = 0xE4, 0xA2
+local painted, scaled, chance = StageModels.painted, StageModels.scaled, StageModels.chance
+-- The map's own pictures: the open sky, and one that holds all four colours and carries the haze's.
+local SKY, HAZE = 0xE4, 0xA2
 local PICTURES = StageModels.PICTURES
--- A cloud's puffs: where each lies along and across it, its radius and height, as parts of the cloud's size.
-local PUFFS = { { -0.72, 0.05, 0.36, 0.24 }, { 0.74, 0.08, 0.32, 0.2 }, { -0.36, -0.16, 0.48, 0.46 }, { 0.3, -0.2, 0.54, 0.58 }, { -0.05, 0.12, 0.5, 0.4 },
-    { 0.52, 0.16, 0.36, 0.26 }, { -0.5, 0.2, 0.34, 0.24 } }
-local SIDES, RINGS = 16, { { 1, 0 }, { 0.94, 0.42 }, { 0.72, 0.76 }, { 0.38, 0.95 }, { 0, 1 } }
 -- Plain colour with no shading of its own, for what is all light.
 local function lit(builder, id, number, corners)
     local u, v = StageModels.ink(builder, id, number)
@@ -30,32 +26,8 @@ function StageSky.sky(builder, x, z, level)
     if chance(x, z, 321) > 0.82 then
         local wide, at = 0.3 + 0.5 * chance(x, z, 322), z + 0.2 + 0.6 * chance(x, z, 323)
         for row = 0, 1 do
-            lit(builder, CLOUD, 1, { { x + 0.1 * row, level + 0.02, at + row / 16 + 1 / 16 }, { x + wide - 0.12 * row, level + 0.02, at + row / 16 + 1 / 16 },
+            lit(builder, HAZE, 1, { { x + 0.1 * row, level + 0.02, at + row / 16 + 1 / 16 }, { x + wide - 0.12 * row, level + 0.02, at + row / 16 + 1 / 16 },
                 { x + wide - 0.12 * row, level + 0.02, at + row / 16 }, { x + 0.1 * row, level + 0.02, at + row / 16 } })
-        end
-    end
-end
-
--- A heaped cloud: rounded puffs, white where the sun reaches them, blue-grey under their bellies.
-function StageSky.cloud(builder, cloud)
-    for index, puff in ipairs(PUFFS) do
-        local size = cloud.size * (0.85 + 0.3 * chance(cloud.x + index, cloud.z, 331))
-        local x, z = cloud.x + puff[1] * cloud.size, cloud.z + puff[2] * cloud.size
-        local radius, high = puff[3] * size, puff[4] * size
-        local function at(ring, step)
-            local angle = step * 2 * math.pi / SIDES
-            return { x + math.cos(angle) * radius * RINGS[ring][1], cloud.y + high * RINGS[ring][2], z + math.sin(angle) * radius * RINGS[ring][1] * 0.8 }
-        end
-        for step = 0, SIDES - 1 do
-            local angle = (step + 0.5) * 2 * math.pi / SIDES
-            -- Lit from the west and above.
-            local toward = -math.cos(angle) * 0.75 + math.sin(angle) * 0.25
-            for ring = 1, #RINGS - 1 do
-                local up = (RINGS[ring][2] + RINGS[ring + 1][2]) / 2
-                local bright = up * 1.1 + toward * 0.55
-                local number = bright > 0.02 and 0 or 2
-                lit(builder, CLOUD, number, { at(ring, step), at(ring, step + 1), at(ring + 1, step + 1), at(ring + 1, step) })
-            end
         end
     end
 end

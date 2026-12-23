@@ -1,0 +1,13 @@
+# The burning caves, the deep floor.
+dungeon lava-deep
+look wall=rock floor=earth hour=dark
+colour wall=clay earth=tilled floor=tilled glow=spark
+
+room 0b 1,3
+room 0b 2,3
+room 0b 3,3
+room 0b 1,4
+room 0b 3,4
+room 0b 1,5
+room 0b 2,5
+room 0b 3,5

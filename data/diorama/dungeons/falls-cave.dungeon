@@ -1,0 +1,9 @@
+# The way behind the waterfall ($00 (8,11), (8,13)): where Bogard brings his news.
+dungeon falls-cave
+look wall=rock floor=earth hour=dusk
+colour wall=stone earth=stone floor=stone leaf=ivy glass=lake
+
+room 0a 0,3
+room 0a 1,3
+room 0a 0,4
+room 0a 0,5

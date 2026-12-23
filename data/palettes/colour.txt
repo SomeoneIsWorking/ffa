@@ -57,6 +57,8 @@ palette clay     #f8dccc #dc7c62 #903a32 #30120e
 # The log huts: honey-coloured wood under a roof of old red-brown boards.
 palette log      #f4dcae #cf9d5e #8a5a34 #2a1810
 palette board    #dba27c #a8623f #6b3527 #24110e
+# Thatch: weathered straw, warmer than the lanes and darker than the sand.
+palette thatch   #f2dc98 #cda65a #85602f #2a1b10
 # House walls and doors: whitewash and timber.
 palette timber   #faf4e6 #dcc6a6 #8e7258 #2a1e18
 # Castle bricks: cool pale stone, so a castle parts from the warm rock and sand round it.
@@ -79,6 +81,10 @@ palette folk     #fcf4f4 #bcb2e2 #6a5aa4 #18182a
 palette spark    #fffae2 #f8d452 #c46a1a #321a0a
 # Status bar and windows: ink on parchment.
 palette parchment #fbf8ee #c8c4b2 #5a5a62 #121420
+# Iron and steel: blue-grey with a cold light.
+palette steel    #e6ecf2 #98a6b4 #525e6e #1a1e28
+# Bone, marble and glazed clay.
+palette ivory    #fffaee #ddd0b8 #9c8c78 #3a302c
 # The diorama's wooden base and the table under it.
 palette walnut   #d8c8b0 #a08468 #5e4634 #241812
 
@@ -102,7 +108,7 @@ map * grass=meadow path=tilled rock=stone vine=pine water=lake lava=clay bridge=
 map * floor=hearth wall=timber tree=pine bush=meadow boulder=stone house=clay house-face=timber fixture=timber
 map * palm=frond vapour=venom
 map * castle=masonry slate=slate snow=drift
-map * glaze=glaze
+map * glaze=glaze thatch=thatch
 map * bloom=bloom sedge=sedge marshleaf=bogleaf strand=strand nacre=nacre
 map * lawn=lawn fire=spark ivy=ivy shrub=shrub village=village hut=board hut-face=log desert=dune aloe=sage unseen=meadow
 map 0e path=village

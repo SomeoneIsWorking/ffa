@@ -1,0 +1,10 @@
+# The keep behind the rampart door of $0F (2,5).
+dungeon rampart-keep
+look wall=ashlar floor=flags hour=dusk
+colour wall=masonry trim=stone earth=stone cloth=clay
+
+room 02 2,5
+room 02 2,6
+room 02 3,6
+room 03 2,5
+room 03 2,6

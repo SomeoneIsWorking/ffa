@@ -15,7 +15,7 @@ colour village $05
 colour flags   $98
 colour cobble  $c3
 colour sky     $e4
-colour cloud   $a2 $d3 $d4
+colour cloud   $0f $a2 $d3 $d4
 colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
 colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
 colour slate   $0d

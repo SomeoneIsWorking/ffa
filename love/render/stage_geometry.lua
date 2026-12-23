@@ -27,9 +27,14 @@ local StageSnow = require("love.render.stage_snow")
 local StageTown = require("love.render.stage_town")
 local StageRoom = require("love.render.stage_room")
 local StageVillage = require("love.render.stage_village")
+local KitThings = require("love.render.kit_things")
+local StageWorks = require("love.render.stage_works")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 
 local StageGeometry = {}
+
+-- A house's furniture: the kit's counters, crates and braziers, and the rest its own.
+local FURNITURE = setmetatable(KitThings.HOUSE, { __index = StageFurniture })
 
 local PICTURES = StageModels.PICTURES
 StageGeometry.PICTURES = PICTURES
@@ -70,12 +75,18 @@ function Builder:height(x, z)
     local area = self.stage:half(cell_x, cell_z, x - cell_x - 0.5, z - cell_z - 0.5)
     if not area then return -math.huge end
     local hut = self.huts[Stage.key(cell_x, cell_z)]
-    local roof = hut and (hut.kind == "townhouse" and StageTown or StageModels).roof_height(hut.z + 1 - z, hut)
+    local roof = hut and (StageWorks.ROOFED[hut.kind] or StageModels).roof_height(hut.z + 1 - z, hut)
     if roof then return area.level + roof end
     local castle = self.castles[Stage.key(cell_x, cell_z)]
     local wall = castle and StageCastle.height(castle, x, z)
     if wall then return area.level + wall end
     return area.level
+end
+
+-- The ground's height where water may lap at it: what hangs in the air over the water is no bank.
+function Builder:bank(x, z)
+    local cell = self.stage.cells[Stage.key(math.floor(x), math.floor(z))]
+    return cell and cell.area.growth == "hull" and -math.huge or self:height(x, z)
 end
 
 -- Whether a cell lies before a hut's door, where feet have worn the grass.
@@ -368,7 +379,8 @@ function Builder:each_walked(visit)
 end
 
 -- The files that model plants, each kind in one of them.
-local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageMarsh, StageMire, StageShore, StageVillage, StageTown, StageHeights }
+local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageMarsh, StageMire, StageShore, StageVillage, StageTown, StageWorks,
+    StageHeights }
 
 function Builder:plant(plant, vertices)
     for _, models in ipairs(PLANT_MODELS) do
@@ -420,8 +432,8 @@ function StageGeometry.field(stage, art)
         end
     end
     for _, house in ipairs(stage.town) do
-        if house.kind == "townhouse" then
-            house.y1 = house.area.level + StageTown.top(house)
+        if StageWorks.ROOFED[house.kind] then
+            house.y1 = house.area.level + StageWorks.ROOFED[house.kind].top(house)
             field.highest = math.max(field.highest, house.y1)
             for z = house.z - house.depth + 1, house.z do
                 for x = house.x0, house.x1 do field.huts[Stage.key(x, z)] = house end
@@ -492,15 +504,23 @@ function StageGeometry.chunks(field)
     end
     stand(stage.huts, StageModels, "hut", "x0")
     stand(stage.castles, StageCastle, "castle", "x0")
-    stand(stage.climbs, StageModels, nil, "x")
-    stand(stage.things, StageFurniture, nil, "x")
+    for _, climb in ipairs(stage.climbs) do
+        -- What a story can take away stands or falls by its FFA tile, as a plant does.
+        if climb.look then
+            table.insert(chunk_at(climb.x, climb.z).plants, { kind = climb.look, x = climb.x, z = climb.z, row = climb.first_row, tile = climb.tile, climb = climb })
+        else
+            stand({ climb }, StageModels, nil, "x")
+        end
+    end
+    stand(stage.things, FURNITURE, nil, "x")
     stand(stage.walls, StageRoom, "walls", "x")
     stand(stage.bridges, { bridge = StageModels.bridge, gangway = StageGangway.gangway }, nil, "x")
     stand(stage.moats, StageMoat, nil, "x")
     stand(stage.vaults, StageShore, "vault", "x")
     stand(stage.village, StageVillage, nil, "x")
-    for _, thing in ipairs(stage.town) do stand({ thing }, StageTown, nil, thing.x and "x" or "x0") end
+    for _, thing in ipairs(stage.town) do stand({ thing }, StageTown[thing.kind] and StageTown or StageWorks, nil, thing.x and "x" or "x0") end
     stand(stage.stones, StageModels, "stone", "x")
+    stand(stage.works, StageWorks, nil, "x")
     stand(stage.highland, StageHighland, nil, "x")
     stand(stage.heights, StageHeights, nil, "x")
     stand(stage.sands, StageSands, nil, "x")
@@ -515,6 +535,11 @@ end
 -- One cell's ground, its faces and what grows on it.
 local function draw_cell(chunk, x, z, cell)
     local stage = chunk.stage
+    -- A ship's deck hangs over water (love/render/stage_ship.lua).
+    if cell.area.growth == "hull" then
+        chunk.water_tops[#chunk.water_tops + 1] = { x = x, z = z, cell = cell, area = stage.hull.water }
+        return StageWorks.deck(chunk, x, z, cell.area)
+    end
     chunk:top(x, z, cell, cell.area)
     if cell.corner then chunk:top(x, z, cell, cell.cut) end
     chunk:cell_faces(x, z, cell)

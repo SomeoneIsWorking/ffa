@@ -1,0 +1,9 @@
+# Glaive castle, the first tower ($0F (0,2)).
+dungeon glaive-gate
+look wall=ashlar floor=flags hour=dusk
+colour wall=masonry trim=stone earth=stone cloth=clay
+
+room 04 0,3
+room 04 1,3
+room 04 0,4
+room 04 1,4

@@ -1,0 +1,11 @@
+# Glaive castle, the floors behind the walls.
+dungeon glaive-lost
+look wall=ashlar floor=flags hour=dark
+colour wall=masonry trim=slate earth=slate cloth=venom
+
+room 05 4,2
+room 05 4,3
+room 05 5,3
+room 06 4,2
+room 06 3,3
+room 06 4,3

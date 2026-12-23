@@ -1,0 +1,31 @@
+# The airship, inside: cabins, engine rooms and holds (map $0E (2..7,0..2) is its deck and hull).
+dungeon airship
+look wall=panel floor=boards hour=dusk
+colour wall=timber wood=log cloth=slate trim=steel floor=timber
+
+room 02 0,2
+room 02 3,2
+room 02 4,2
+room 02 5,2
+room 02 0,3
+room 02 1,3
+room 02 2,3
+room 02 3,3
+room 02 4,3
+room 02 5,3
+room 02 6,3
+room 02 7,3
+room 02 0,4
+room 02 1,4
+room 03 0,2
+room 03 3,2
+room 03 4,2
+room 03 5,2
+room 03 0,3
+room 03 4,3
+room 03 0,4
+room 04 2,2
+room 04 2,3
+room 04 3,3
+room 04 4,3
+room 04 2,4

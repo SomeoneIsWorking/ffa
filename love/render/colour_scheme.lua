@@ -100,7 +100,8 @@ function ColourScheme:class_ramp(map, class)
     class = class or ColourScheme.UNSEEN
     local own, all = self.maps[map] or {}, self.maps["*"]
     local base = PictureClasses.base(class)
-    local name = own[class] or all[class] or own[base] or all[base]
+    -- A dungeon's look names palettes themselves.
+    local name = own[class] or all[class] or own[base] or all[base] or self.palettes[class] and class
     assert(name, string.format("colour scheme gives class %s on map $%02x no palette", class, map))
     return self:_named(name)
 end

@@ -1,0 +1,18 @@
+# The mine where Watts digs for silver: rails, ore and a cave-in.
+dungeon silver-mine
+look wall=rock floor=earth hour=dark
+colour wall=cavern earth=tilled floor=tilled gold=steel wood=board leaf=sedge
+
+room 0a 1,5
+room 0a 2,5
+room 0a 3,5
+room 0a 4,5
+room 0a 1,6
+room 0a 2,6
+room 0a 3,6
+room 0a 4,6
+room 0a 0,7
+room 0a 1,7
+room 0a 2,7
+room 0a 3,7
+room 0a 4,7

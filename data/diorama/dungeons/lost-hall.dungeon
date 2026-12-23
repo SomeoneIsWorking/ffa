@@ -1,0 +1,6 @@
+# A hall no door, stair or story leads to.
+dungeon lost-hall
+look wall=marble floor=tiles hour=dark
+colour wall=masonry earth=masonry
+
+room 06 5,6

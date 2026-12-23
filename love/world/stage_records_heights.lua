@@ -1,5 +1,5 @@
 -- The records of the high places (love/render/stage_heights.lua): battlements, masonry doors and drains, stairwells,
--- torches, clouds, giant trees and what a story opens later. Each reads one record, as love/world/stage_records.lua does.
+-- torches, giant trees and what a story opens later. Each reads one record, as love/world/stage_records.lua does.
 local Heights = {}
 
 local function cell_key(x, z) return tonumber(z) * 65536 + tonumber(x) end
@@ -92,17 +92,6 @@ function Heights.banner(stage, row, where)
     for index = 2, #row, 2 do
         local x, z = tonumber(row[index]), tonumber(row[index + 1])
         add(stage, { kind = "banner", x = x, z = z, y = ground(stage, x, z, where, "banner").level })
-    end
-end
-
--- Clouds: x z height size, any number of them.
-function Heights.cloud(stage, row, where)
-    assert(#row % 4 == 1, where .. ": clouds are x z height size")
-    for index = 2, #row, 4 do
-        local cloud = { kind = "cloud", x = tonumber(row[index]), z = tonumber(row[index + 1]), y = tonumber(row[index + 2]), size = tonumber(row[index + 3]) }
-        ground(stage, cloud.x, cloud.z, where, "cloud")
-        cloud.x1, cloud.y1 = math.floor(cloud.x + cloud.size), cloud.y + 2
-        add(stage, cloud)
     end
 end
 

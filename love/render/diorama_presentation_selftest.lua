@@ -4,6 +4,7 @@
 local ColourScheme = require("love.render.colour_scheme")
 local ContactShadow = require("love.render.contact_shadow")
 local Palette = require("love.render.palette")
+local Diorama = require("love.render.diorama")
 local Projection = require("love.render.projection")
 local TiltShift = require("love.render.tilt_shift")
 
@@ -126,7 +127,27 @@ local function assert_colour_scheme()
         "a scheme without an unseen palette is refused")
 end
 
+-- A step into the next room slides the frame to it; a stair to another map or a room further off cuts.
+local function assert_slide()
+    local function room(x, z, map) return { indoors = true, map = map or 2, x0 = x * 10, x1 = x * 10 + 10, z0 = z * 8, z1 = z * 8 + 8 } end
+    local first, east, far = room(0, 0), room(1, 0), room(3, 0)
+    local focus, leaving = Diorama.sliding_focus(first, nil, 10)
+    assert(focus.x == 5 and not leaving, "the first room shows at once")
+    focus, leaving = Diorama.sliding_focus(east, nil, 11)
+    assert(focus.x == 5 and leaving == first, "the slide starts at the room just left")
+    focus, leaving = Diorama.sliding_focus(east, nil, 11.2)
+    assert(focus.x > 5 and focus.x < 15 and leaving == first, "the slide is on its way")
+    focus, leaving = Diorama.sliding_focus(east, nil, 11.5)
+    assert(focus.x == 15 and not leaving, "the slide ends at the new room")
+    focus, leaving = Diorama.sliding_focus(far, nil, 12)
+    assert(focus.x == 35 and not leaving, "a room that is no neighbour shows at once")
+    focus, leaving = Diorama.sliding_focus(room(2, 0, 3), nil, 13)
+    assert(focus.x == 25 and not leaving, "another map's room shows at once")
+    Diorama.release()
+end
+
 function Selftest.run()
+    assert_slide()
     assert_projection()
     assert_tilt_shift()
     assert_contact_shadow()

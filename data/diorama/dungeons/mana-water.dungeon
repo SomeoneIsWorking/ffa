@@ -1,0 +1,21 @@
+# The Shrine of Mana, the halls of water ($01 (0,1), (0,2), (0,6), (5,1)).
+dungeon mana-water
+look wall=marble floor=tiles hour=day
+colour wall=ivory trim=slate earth=masonry cloth=lake glow=lake
+
+room 02 7,4
+room 02 7,5
+room 02 4,6
+room 02 7,6
+room 02 2,7
+room 02 3,7
+room 02 4,7
+room 02 5,7
+room 02 6,7
+room 02 7,7
+room 03 3,3
+room 03 5,3
+room 03 3,4
+room 03 4,4
+room 03 5,4
+room 03 4,5
