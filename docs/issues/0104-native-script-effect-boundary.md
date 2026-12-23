@@ -1,11 +1,11 @@
 ---
 id: 104
 title: Native session had no bounded FFA script effects
-status: open
+status: resolved
 symptom: The native session owned progression and inventory but had no ported boundary for the FFA script opcodes that test flags or grant/remove rewards
 tags: native-game,progression,inventory,events,ffa
 created: 2026-08-29
-updated: 2026-09-30
+updated: 2026-12-23
 state-items: S007,S010,S016
 ---
 
@@ -37,3 +37,9 @@ separate owners rather than expansion of this effect object or the session entry
 `love/game/script_events.lua` and the room-story owners exist; positional triggers, UI/transition event operations and individual story-flag meanings are still open (see also issue 144).
 
 The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `scripts/verify.py` (which runs `tools/check_structure.py`) is the gate over this entry, and `tools/re_frontier.py` is the gate over `docs/re-frontier.md`. This note previously cited two shared-harness tools by a repository-relative path; neither exists in this repository, so the citation named a gate that was never run here.
+
+## Resolution (2026-12-23)
+
+The room-story runner performs all of the script operations FFA's rooms use, with the tile triggers, message windows, fades, room loads and NPC
+moves this entry left open (plan 0193). `tools/play_room_scripts.lua` plays every script of every built room to its end, and
+`love/app/ending_selftest.lua` plays the ending.
