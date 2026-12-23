@@ -6,7 +6,7 @@
 # - The castle's door loads Ish (map $0F), a town inside battlemented walls, so the castle is a town's gatehouse.
 # - The planks in the bay (x 67, row 3, $7b) are where the Chocobot goes into the water and comes out of it: a pier.
 # - The desert plant at x 77 row 5 covers the way down to a cave (a story puts $4b there).
-# - The white ground beyond the river is the snowfield. Nothing climbs to it or from it anywhere, so it takes the desert's height.
+# - The white ground beyond the river is the snowfield. Only the gangway at x 106 (00-northeast.stage) climbs to it, so it takes the desert's height.
 # What had to be decided
 # - The mountain behind the hut (19 and 17 where the hillside meets it) rises to 25 in the west, in steps to the north. Each step stays
 #   under the line of sight, about 1.6 up for each cell south, so nobody walking the desert behind it is hidden.
@@ -19,7 +19,7 @@
 # - South (x 90-98, z 27): desert 11, going on.
 stage north map=00 rooms=6,0:9,2 origin=60,-10 colours=hillside
 colour castle $55 $54 $09 $0a $58 $79 $1f
-colour snow $25 $23
+colour snow $25 $23 $3d $3e
 colour rock $42 $43
 colour house-face $35 $7b $29
 

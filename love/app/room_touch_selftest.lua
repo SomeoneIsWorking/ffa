@@ -24,6 +24,27 @@ local function walk(app, direction, ticks)
     app.input:keyreleased(KEYS[direction])
 end
 
+-- The way to Topple crosses room (9,8), where someone cries for help as the player enters and the music changes as they leave.
+local QUEST_STORIES = 2
+
+-- One half-cell step of a longer walk, read through whatever story it starts; how many stories that was.
+local function step_through(app, direction)
+    local stories, walked = 0, 0
+    app.input:keypressed(KEYS[direction])
+    while walked < Reach.LATTICE_TICKS do
+        app:update(App.FIXED_STEP_SECONDS)
+        walked = walked + 1
+        if app.room_story_session and app.room_story_session:is_active() then
+            app.input:keyreleased(KEYS[direction])
+            Activation.finish_story(app)
+            app.input:keypressed(KEYS[direction])
+            stories = stories + 1
+        end
+    end
+    app.input:keyreleased(KEYS[direction])
+    return stories
+end
+
 -- Nodes whose probes reach the door metatile: x 64..80 straddle or cover column 4, y 24..32 put the
 -- lower 8px row in metatile row 1. The walk keeps off them so only the last step crosses the edge.
 local function on_door(app, position)
@@ -88,11 +109,9 @@ function Selftest.walk_into_topple(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     Activation.finish_story(app)
     local directions = assert(Selftest.path_to(app, BELOW_DOOR, on_door), "no authored path from the spawn reaches the tile below 00(8,7)'s door")
-    for _, direction in ipairs(directions) do
-        walk(app, direction, Reach.LATTICE_TICKS)
-        assert(not (app.room_story_session and app.room_story_session:is_active()),
-            "the walk to the door started a story")
-    end
+    local stories = 0
+    for _, direction in ipairs(directions) do stories = stories + step_through(app, direction) end
+    assert(stories == QUEST_STORIES, string.format("the walk to the door ran %d stories, not room (9,8)'s %d", stories, QUEST_STORIES))
     local below = app.world:source_pixel_position(app.simulation.position)
     assert(below.x == BELOW_DOOR.x and below.y == BELOW_DOOR.y, "the walk did not reach the tile below the door")
 
