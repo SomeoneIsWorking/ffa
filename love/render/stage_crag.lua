@@ -66,7 +66,26 @@ local function beside_way(builder, x, z)
     return false
 end
 
+-- Loose stones along a brink, so that rough rock never ends in a ruled line.
+local function brink(builder, x, z, level)
+    local stage = builder.stage
+    for side, way in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
+        local beyond = stage:half(x + way[1], z + way[2], way[1] * -0.5, way[2] * -0.5)
+        if beyond and level - beyond.level > 0.5 and beyond.kind ~= "water" then
+            for stone = 0, 2 do
+                local salt = 440 + side * 12 + stone * 3
+                if chance(x, z, salt) > 0.2 then
+                    local along, radius = (stone + 0.2 + 0.6 * chance(x, z, salt + 1)) / 3, 0.13 + 0.12 * chance(x, z, salt + 2)
+                    local out = 0.5 + 0.44 * (way[1] + way[2])
+                    peak(builder, x + (way[1] == 0 and along or out), level, z + (way[2] == 0 and along or out), radius, radius * 0.9, salt)
+                end
+            end
+        end
+    end
+end
+
 local function crags(builder, x, z, level)
+    brink(builder, x, z, level)
     -- A great peak to every few cells, lesser ones crowding round it.
     local great = chance(x, z, 391) > 0.74 and not beside_way(builder, x, z)
     local radius, high = great and 1.05 or 0.5 + 0.14 * chance(x, z, 392), great and 1.9 + 1.2 * chance(x, z, 394) or 0.5 + 0.7 * chance(x, z, 394)
@@ -79,6 +98,7 @@ local function crags(builder, x, z, level)
 end
 
 local function rubble(builder, x, z, level)
+    brink(builder, x, z, level)
     for block = 0, 1 do
         if chance(x, z, 411 + block) > 0.3 then
             peak(builder, x + 0.2 + 0.6 * chance(x, z, 413 + block), level, z + 0.25 + 0.45 * block, 0.24 + 0.2 * chance(x, z, 415 + block), 0.2 + 0.4 * chance(x, z, 417 + block), 419 + block)

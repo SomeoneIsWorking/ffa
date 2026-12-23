@@ -7,8 +7,10 @@ local StageRecords = require("love.world.stage_records")
 local StageChasm = require("love.render.stage_chasm")
 local StageCastle = require("love.render.stage_castle")
 local StageCave = require("love.render.stage_cave")
+local StageCrag = require("love.render.stage_crag")
 local StageForest = require("love.render.stage_forest")
 local StageFootbridge = require("love.render.stage_footbridge")
+local StageLogBridge = require("love.render.stage_log_bridge")
 local StageFringe = require("love.render.stage_fringe")
 local StageFrost = require("love.render.stage_frost")
 local StageFurniture = require("love.render.stage_furniture")
@@ -49,6 +51,8 @@ StageGeometry.MASKED = { [PICTURES.vine] = StageVine.MASK }
 StageGeometry.LIGHTENED = { PICTURES.rock, PICTURES.tree, PICTURES.bush }
 -- One picture pixel of dark outline along rock's edge above a drop, lifted off the top it lies on.
 local OUTLINE, OUTLINE_LIFT = 1 / 16, 1 / 256
+-- The row of a picture a brink is lined with.
+local BRINK_ROW = 10.5 / 16
 
 -- Each cell's top is this many squares across, so a shadow can cross it.
 local SQUARES = 4
@@ -285,6 +289,13 @@ function Builder:face(area, x0, z0, x1, z1, top, bottom, face)
     end
 end
 
+-- The picture a brink is lined with: turf ends in dark leaf, rough rock in its own broken dark, dressed stone in one dark line.
+function Builder:brink(area)
+    if area.top == PICTURES.grass then return PICTURES.tree end
+    if area.top == PICTURES.rock or StageCrag.GROWTHS[area.growth] then return PICTURES.rock_shade end
+    return self.atlas.contour_slot
+end
+
 -- A side that drops away unseen, east or west, still shows where the ground ends.
 function Builder:side_rims(x, z, cell)
     local stage, full = self.stage, { 1, 1, 1 }
@@ -293,8 +304,8 @@ function Builder:side_rims(x, z, cell)
         local own, beside = stage:half(x, z, side * 0.5, 0), stage:half(x + side, z, side * -0.5, 0)
         if beside and own.level - beside.level > 0.5 then
             local edge = side < 0 and x or x + 1
-            local y, id = own.level + OUTLINE_LIFT, own.top == PICTURES.grass and PICTURES.rock_shade or self.atlas.contour_slot
-            local function corner(at_x, at_z) self:vertex(id, at_x, y, at_z, (at_z - z) * 0.98 + 0.01, 0.03, full) end
+            local y, id = own.level + OUTLINE_LIFT, self:brink(own)
+            local function corner(at_x, at_z) self:vertex(id, at_x, y, at_z, (at_z - z) * 0.98 + 0.01, BRINK_ROW, full) end
             local inner = edge - side * OUTLINE
             corner(edge, z); corner(inner, z); corner(inner, z + 1); corner(edge, z); corner(inner, z + 1); corner(edge, z + 1)
         end
@@ -305,8 +316,8 @@ end
 function Builder:back_rim(x, z, cell)
     local function line(area, beyond, x0, z0, x1, z1)
         if not beyond or area.kind == "water" or area.level - beyond.level <= 0.5 then return end
-        local y, id, full = area.level + OUTLINE_LIFT, area.top == PICTURES.grass and PICTURES.rock_shade or self.atlas.contour_slot, { 1, 1, 1 }
-        local function corner(at_x, at_z) self:vertex(id, at_x, y, at_z, (at_x - x) * 0.98 + 0.01, 0.03, full) end
+        local y, id, full = area.level + OUTLINE_LIFT, self:brink(area), { 1, 1, 1 }
+        local function corner(at_x, at_z) self:vertex(id, at_x, y, at_z, (at_x - x) * 0.98 + 0.01, BRINK_ROW, full) end
         corner(x0, z0); corner(x1, z1); corner(x1, z1 + OUTLINE); corner(x0, z0); corner(x1, z1 + OUTLINE); corner(x0, z0 + OUTLINE)
     end
     if self.huts[Stage.key(x, z)] then return end
@@ -320,8 +331,8 @@ end
 
 function Builder:outline(area, x0, z0, x1, z1)
     if not self.atlas.light_slots[area.top] then return end
-    local y, full = area.level + OUTLINE_LIFT, { 1, 1, 1 }
-    local function corner(x, z) self:vertex(self.atlas.contour_slot, x, y, z, 0.5, 0.5, full) end
+    local y, id, full = area.level + OUTLINE_LIFT, self:brink(area), { 1, 1, 1 }
+    local function corner(x, z) self:vertex(id, x, y, z, (x - x0) * 0.98 + 0.01, BRINK_ROW, full) end
     corner(x0, z0); corner(x1, z1); corner(x1, z1 - OUTLINE)
     corner(x0, z0); corner(x1, z1 - OUTLINE); corner(x0, z0 - OUTLINE)
 end
@@ -524,7 +535,7 @@ function StageGeometry.chunks(field)
     end
     stand(stage.things, FURNITURE, nil, "x")
     stand(stage.walls, StageRoom, "walls", "x")
-    stand(stage.bridges, { bridge = StageModels.bridge, gangway = StageGangway.gangway }, nil, "x")
+    stand(stage.bridges, { bridge = StageLogBridge.bridge, gangway = StageGangway.gangway }, nil, "x")
     stand(stage.moats, StageMoat, nil, "x")
     stand(stage.vaults, StageShore, "vault", "x")
     stand(stage.village, StageVillage, nil, "x")

@@ -85,6 +85,7 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
   turf, roots in a clump of young leaves at the foot, and tapers to a tip where it hangs free on a wall.
 - Corrected by the user: the bridge from west to east had seams and ugly posts, and its first repair, smooth boards with turned posts, moved
   too far from FFA; FFA's own tile laid on it repeated and was flat. It is a bridge of its own after FFA's: uneven round logs, each different, in
-  FFA's pixels, a pixel of gap between them, strung on two thin dark ropes that run on in one line near the tops of the logs and come down to small square stakes in the banks (round pegs with disc tops looked wrong), no rail (`love/render/stage_highland.lua`). A thing given a body still has to resemble FFA's drawing of it, pixels and all.
+  FFA's pixels, a pixel of gap between them, strung on two thin dark ropes that run on in one line near the tops of the logs and come down to small square stakes in the banks (round pegs with disc tops looked wrong), no rail (`love/render/stage_log_bridge.lua`); the north-south bridges are the same logs lying across the way, three to a cell as FFA draws them, without the rail and posts they had. A thing given a body still has to resemble FFA's drawing of it, pixels and all.
+- Rock tops in a ruled black frame read as dark squares ("don't bring me joy"). Rough rock now ends in its own broken dark pixels under loose stones, turf in dark leaf; only dressed stone keeps the line (`Builder:brink`, `love/render/stage_crag.lua`).
 - Rock had been laid over the lower part of four stairs, so the way looked blocked; a stage that
   does so no longer loads (`love/world/stage_records.lua`), and no peak leans over stairs or a path beside it.
