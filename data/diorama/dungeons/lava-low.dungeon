@@ -1,9 +1,40 @@
-# The burning caves, the lowest floor.
+# The burning caves, the lowest floor: cinders and split walls, and the fire quiet under them.
 dungeon lava-low
 look wall=rock floor=earth hour=dark
-colour wall=clay earth=tilled floor=tilled glow=spark
+colour wall=clay earth=board floor=board glow=spark bone=ivory glass=lake
 
 room 0b 1,6
+fissure 7
+crack 4
+stalactites 5 0 2
+embers 7 2
+scatter 1 5
+crack 1 3 2
 room 0b 2,6
-room 0b 1,7
+stalactites 2 0 4
+fissure 1
+embers 3 2 2
+bones 7 6
+crack 2 5
+# The last chamber: burning signs over the pit's cinders.
+room 0b 1,7 hour=dusk
+torch 1
+fissure 2
+runes 3
+runes 6
+fissure 7
+torch 8
+embers 3 3
+embers 5 4 2
+coins 4 3
+bones 6 5
+crack 2 5 2
+# A pool that has never cooled the room.
 room 0b 2,7
+trickle 3
+claws 6
+fissure 8
+embers 1 3
+moss 3 2
+embers 7 5
+puddle 7 2

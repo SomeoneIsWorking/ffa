@@ -1,6 +1,14 @@
-# A cave no mouth or stair leads to.
+# A cave no mouth or stair leads to: a ring of heaped stones that somebody closed.
 dungeon lost-cave
 look wall=rock floor=earth hour=dark
-colour wall=stone earth=stone floor=stone
+colour wall=cavern earth=stone floor=stone glow=glaze trim=masonry
 
 room 0a 6,1
+runes 2 0 2
+runes 6 0 2
+column 1
+column 8
+crack 4 3 2
+shards 1 5
+stain 5 4
+shards 8 1

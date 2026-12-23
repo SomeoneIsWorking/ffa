@@ -1,7 +1,21 @@
-# The hole in the shore ($0F (6,6)).
+# The hole in the shore ($0F (6,6)): a wreck's timbers and the pool that brought them.
 dungeon shore-hole
 look wall=rock floor=earth hour=dusk
-colour wall=slate earth=strand floor=strand glass=lake
+colour wall=steel earth=village floor=village glass=lake leaf=bogleaf bone=nacre cloth=clay wood=log
 
 room 0a 5,0
+barnacles 3 0 2
+trickle 5
+barnacles 6 0 3
+puddle 5 2
+shells 4 5
+drift 6 6 3
+tuft 7 1
 room 0a 6,0
+props 2 0 3
+barnacles 6 0 3
+planks 2 2
+planks 7 1
+shells 2 5
+drift 1 6 2
+shells 7 4

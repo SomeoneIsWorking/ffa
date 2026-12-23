@@ -1,14 +1,80 @@
 # Medusa's cave ($00 (2,12)): Amanda, and stone that was not always stone.
 dungeon medusas-cave
 look wall=rock floor=earth hour=dusk
-colour wall=glaze earth=stone floor=stone leaf=bogleaf glow=glaze
+colour wall=glaze earth=stone floor=stone leaf=bogleaf glow=glaze trim=ivory bone=ivory glass=lake wood=timber
 
+# The first of them stands inside the door.
 room 08 3,3
+torch 2
+victim 7
+crack 3
+moss 1
+crack 5 4 2
+scatter 5 2
+stain 6 4
 room 08 3,4
+stalactites 2 0 2
+crack 7
+moss 1 5
+scatter 3 3
+tuft 2 2
 room 08 4,4
+victim 2
+moss 3
+stalactites 6 0 3
+crack 2 4 2
+moss 1 6
+puddle 4 2
+# Amanda waits here, by the stair, with a fire going.
 room 08 5,4
+torch 2
+torch 3
+crack 6
+tools 1
+stain 3 3
+leaves 1 2 2
+tuft 1 5
+bones 5 5
 room 08 6,4
+claws 7
+victim 3
+stalactites 6 0
+stain 3 2
+crack 4 4 2
+scatter 2 6
+# Her larder, or a collector's: jars, and a row of the caught.
 room 08 3,5
+victim 3
+victim 6
+web 8
+shelf 2
+stain 3 3
+crack 4 5 2
+bones 6 3
 room 08 4,5
+stalactites 6 0 2
+claws 2
+skull 3
+stain 4 4
+bones 5 2
+moss 1 4
 room 08 5,5
-room 08 6,5
+roots 1 0 2
+moss 6 0 3
+column 3
+tuft 3 5
+moss 7 5
+crack 4 3 2
+puddle 5 2
+# The hall at the end: nothing left on its floor but what looked up.
+room 08 6,5 hour=dark
+victim 1
+runes 2 0 2
+victim 6
+victim 8
+torch 7
+crack 3 4 2
+stain 6 3
+scatter 7 4
+scatter 1 2
+crack 5 6 2

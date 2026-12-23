@@ -2,6 +2,7 @@
 -- cell's north-west corner in the world and its place in the room, by which it finds what it joins on to. Those the caves
 -- share are here too; what only a cave has is love/render/kit_cave.lua.
 local Paint = require("love.render.kit_paint")
+local Rock = require("love.render.kit_rock")
 local StageFurniture = require("love.render.stage_furniture")
 
 local Things = {}
@@ -88,7 +89,15 @@ end
 
 -- Nothing under it: the northern side is seen going down into the dark, and the kerb round it is broken stone.
 function Things.chasm(self, x, z, cell_x, cell_z)
-    lie(self, "wall", 3, { 0, 0, 0 }, x, x + 1, z, z + 1, -1.7)
+    lie(self, "wall", 3, { 0, 0, 0 }, x, x + 1, z, z + 1, self:sunk(cell_x, cell_z, 0) < 0 and self:sunk(cell_x, cell_z, 0) or -1.7)
+    if self:sunk(cell_x, cell_z, 0) < 0 then return end
+    if self.rough then
+        -- Living rock going down, crumbling at the edge.
+        if self:kind(cell_x, cell_z - 1) ~= "chasm" then
+            Rock.face(self, self.rough, x, -1.7, 0, z - 0.02, function(at_x, y) return scaled(self:light(at_x, 0, z - 0.2), math.max(0.05, 0.95 + y * 0.6)) end, false, { 1, 1, 2, 2 })
+        end
+        return Rock.crumbs(self, x, z, function(dx, dz) return self:kind(cell_x + dx, cell_z + dz) == "chasm" end)
+    end
     if self:kind(cell_x, cell_z - 1) ~= "chasm" then
         for course = 0, 3 do
             local light = scaled(self:light(x + 0.5, 0, z - 0.2), 0.75 - course * 0.21)
@@ -140,7 +149,13 @@ function Things.hole(self, x, z)
     end
 end
 
-function Things.water(self, x, z)
+function Things.water(self, x, z, cell_x, cell_z)
+    local level = self:sunk(cell_x, cell_z, Things.POOL.area.level)
+    if level < Things.POOL.area.level then
+        local area = { level = level + 0.12, kind = "water" }
+        self.water_tops[#self.water_tops + 1] = { x = x, z = z, cell = { area = area }, area = area }
+        return
+    end
     self.water_tops[#self.water_tops + 1] = { x = x, z = z, cell = Things.POOL, area = Things.POOL.area }
     -- The basin's northern side.
     if self:height(x + 0.5, z - 0.5) >= 0 then plate(self, "wall", 2, scaled(self:light(x + 0.5, 0, z + 0.3), 0.8), x, -0.3, x + 1, 0, z) end

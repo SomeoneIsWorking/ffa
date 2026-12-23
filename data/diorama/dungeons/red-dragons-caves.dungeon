@@ -1,18 +1,103 @@
-# The caves over the ravine ($01 (7,0), (7,1)).
+# The caves over the ravine ($01 (7,0), (7,1)): the Red Dragon's. The rock is scorched and gouged, and his fire stands about in pools.
 dungeon red-dragons-caves
 look wall=rock floor=earth hour=dark
-colour wall=clay earth=stone floor=stone leaf=sedge glow=spark
+colour wall=clay earth=stone floor=stone leaf=sedge glow=spark bone=ivory gold=spark trim=ivory
 
 room 0d 6,0
+claws 3
+stalactites 5 0 3
+crack 1
+embers 6 5
+scatter 2 2
+stain 5 2
 room 0d 7,0
+fissure 2
+claws 6
+crack 8
+bones 2 5
+embers 7 1
+scatter 2 2
 room 0d 6,1
+skull 3
+skull 6
+fissure 1
+embers 4 1 2
+bones 5 5
+crack 4 6 2
 room 0d 7,1
+stalactites 4 0 4
+claws 2
+crack 8
+bones 7 2
+stain 4 3
+bones 1 4
 room 0d 4,2
+crack 2
+stalactites 3 0 3
+fossil 7
+scatter 6 5
+crack 2 1 2
+stain 7 4
 room 0d 5,2
-room 0d 6,2
+claws 1
+fissure 3
+claws 6
+bones 7 5
+stain 2 1
+crack 1 6 2
+# The crossing: fire in every corner.
+room 0d 6,2 hour=dusk
+fissure 3
+fissure 6
+claws 7
+crack 4 3 2
+bones 3 5
+embers 4 5
 room 0d 7,2
+skull 2
+claws 3
+fissure 7
+crack 4 4 2
+bones 1 5
+scatter 8 3
 room 0d 4,3
+crack 2
+claws 3
+torch 6
+bones 5 5
+stain 4 3
+scatter 6 2
 room 0d 5,3
+stalactites 1 0 3
+fissure 7
+crack 2 3 2
+embers 6 4
+bones 2 5
 room 0d 6,3
-room 0d 7,3
+claws 2
+skull 7
+claws 8
+stain 4 3
+bones 6 2
+crack 2 6 2
+# The Red Dragon: idols, burning walls, and what he sat on.
+room 0d 7,3 hour=dusk
+torch 2
+claws 3
+fissure 4
+fissure 5
+claws 6
+torch 7
+coins 5 1 2
+coins 7 4
+bones 2 5
+embers 5 5
+stain 4 6
 room 0d 6,4
+trickle 3
+moss 2
+crack 6
+stalactites 7 0 2
+moss 1 5
+puddle 7 6
+scatter 6 2

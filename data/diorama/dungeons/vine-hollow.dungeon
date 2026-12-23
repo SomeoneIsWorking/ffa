@@ -1,6 +1,14 @@
-# A hollow behind the vines ($0E (5,6)).
+# A hollow behind the vines ($0E (5,6)): jars kept cool on the ice.
 dungeon vine-hollow
 look wall=rock floor=earth hour=dusk
-colour wall=stone earth=tilled floor=tilled leaf=ivy
+colour wall=stone earth=tilled floor=tilled leaf=ivy glass=lake wood=board
 
 room 0b 3,6
+vines 1 0 3
+icicles 4 0 2
+gems 6
+vines 7 0 2
+leaves 2 3 2
+root 4 4 2
+moss 1 4
+shards 8 2

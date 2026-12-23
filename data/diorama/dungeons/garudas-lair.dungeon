@@ -1,12 +1,59 @@
-# The cave of the western cape ($00 (0,14)).
+# The cave of the western cape ($00 (0,14)): a roost in the wind, straw and feathers dragged in, bones let fall.
 dungeon garudas-lair
 look wall=rock floor=earth hour=dusk
-colour wall=cavern earth=stone floor=stone leaf=sedge
+colour wall=cavern earth=village floor=village leaf=sedge bone=ivory wood=timber
 
 room 0b 5,6
+claws 2
+stalactites 4 0 4
+bones 1 3
+leaves 5 5 2
+stain 6 1
 room 0b 6,6
+fossil 3
+crack 7
+leaves 2 2
+bones 6 5
+scatter 1 4
+leaves 7 1
 room 0b 7,6
+torch 6
+stalactites 1 0 3
+claws 5
+leaves 4 2
+scatter 2 3
+bones 5 6
+# The roost: nothing on foot gets this far.
 room 0b 4,7
+claws 2
+claws 4
+claws 6
+skull 8
+bones 2 2
+leaves 4 4 3
+bones 6 5
+stain 4 2
+coins 1 6
+drift 1 4 2
 room 0b 5,7
+crack 2
+claws 7
+leaves 4 4 2
+bones 6 1
+scatter 1 5
+# The nest.
 room 0b 6,7
+roots 1 0 2
+stalactites 4 0 2
+roots 7 0 2
+leaves 4 2 2
+bones 5 4
+leaves 2 3
+bones 7 5
 room 0b 7,7
+fossil 2
+crack 6
+stalactites 7 0 2
+scatter 5 2
+leaves 7 3 2
+bones 2 4

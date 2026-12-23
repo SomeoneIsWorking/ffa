@@ -1,9 +1,39 @@
-# The cave of the Mirror ($00 (14,8), $0F (6,6)).
+# The cave of the Mirror ($00 (14,8), $0F (6,6)): crystal in every wall, and light enough of its own.
 dungeon mirror-cave
-look wall=crystal floor=earth hour=dusk
-colour wall=cavern earth=cavern floor=cavern glass=lake
+look wall=crystal floor=earth hour=dark
+colour wall=cavern earth=steel floor=steel glass=lake gold=spark leaf=sage trim=masonry
 
 room 09 2,0
+gems 2
+crack 5
+gems 7
+shards 2 3
+crack 4 4 2
+shards 7 6
 room 09 3,0
-room 09 3,1
+trickle 2
+gems 5
+trickle 7
+shards 4 4
+puddle 3 2
+crack 5 2 2
+# Where the man asks after the Mirror; there is a place cut for it.
+room 09 3,1 hour=dusk
+torch 2
+gems 3
+torch 6
+gems 7
+shards 1 5
+shards 8 2
+stain 4 4
+crack 4 6 2
+# The mouth, green where day gets in.
 room 09 3,2
+roots 1 0 2
+gems 3
+gems 8
+moss 7
+tuft 3 1
+leaves 2 2
+shards 7 5
+crack 5 4 2

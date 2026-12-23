@@ -62,3 +62,9 @@ FFA composes these 521 rooms of one shell, four ways out and about fifty kinds o
 - `love/app/dungeon_selftest.lua` holds every room to that; `tools/capture_scene.py dungeon-NAME[-PAGE] --colour colour` draws a dungeon's rooms side by side.
 
 Progress: the kit and all 68 dungeons' looks are done; dressing the rooms by hand is under way.
+
+Caves dressed: bone-crypt, cliff-cave, cliff-hollow, cove-cave, crab-cave, falls-cave, fang-caves, fire-caves, garudas-lair, golems-pass, gorge-cave, ice-caves,
+lava-deep, lava-low, ledge-cave, lost-cave, lost-hollow, lost-pit, marsh-cave, mattock-cave, medusas-cave, medusas-deep, mirror-cave, palm-cave, ravine-caves,
+red-dragons-caves, root-cave, sea-cave, shore-hole, silver-mine, south-hollow, southern-passage, spring-cave, torrent-caves, torrent-hole, vine-caves, vine-hollow,
+waterfall-shaft: every dungeon that lies on maps $08-$0D. Rock is faceted now (`love/render/kit_rock.lua`): a body with ledges, a jagged lit brow.
+FFA draws a pit's sides with its wall pictures turned inward; the kit makes them go down (`KitCave.pits`), not stand up as a wall round a hole.

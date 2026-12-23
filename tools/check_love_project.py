@@ -305,6 +305,8 @@ LUA_FILES = (
     "love/render/stage_furniture.lua",
     "love/render/kit.lua",
     "love/render/kit_cave.lua",
+    "love/render/kit_cave_dressing.lua",
+    "love/render/kit_rock.lua",
     "love/render/kit_doors.lua",
     "love/render/kit_dressing.lua",
     "love/render/kit_floors.lua",

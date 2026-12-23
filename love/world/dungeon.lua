@@ -13,7 +13,9 @@ Dungeon.WALLS = { ashlar = true, brick = true, panel = true, rock = true, ice = 
 Dungeon.FLOORS = { cobble = true, flags = true, boards = true, chequer = true, earth = true, tiles = true }
 Dungeon.DRESSING = { window = true, banner = true, torch = true, shelf = true, arms = true, chains = true, painting = true, roots = true, niche = true,
     tapestry = true, crack = true, moss = true, trickle = true, gems = true, web = true, mirror = true, clock = true, ore = true, icicles = true,
-    puddle = true, stain = true, tuft = true, scatter = true, mushrooms = true, skull = true, candles = true, books = true, pipe = true }
+    puddle = true, stain = true, tuft = true, scatter = true, mushrooms = true, skull = true, candles = true, books = true, pipe = true,
+    props = true, tools = true, stalactites = true, column = true, vines = true, fissure = true, fossil = true, barnacles = true, claws = true, tomb = true, runes = true,
+    fall = true, victim = true, embers = true, shells = true, bones = true, leaves = true, root = true, drift = true, shards = true, planks = true, coins = true }
 local LOOKS = { wall = Dungeon.WALLS, floor = Dungeon.FLOORS }
 
 local function options(row, from, into, where, looks)
