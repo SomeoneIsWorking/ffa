@@ -124,6 +124,12 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      runs room (9,8)'s exit story (a music change) instead of refusing it, and the walk through the whole App reads that room's cry for help.
      `cave_route_selftest` now enters the Mattock cave at 00(9,5), as FFA does: its shrubs close 00(9,6)'s mouth to the spawn.
      Open: Kett's and the Cave of Marsh have no authored rooms, so their doors stay closed.
+   - Far south-east done 2026-12-23, `00-farsoutheast.stage`, rooms (9..15, 12..15) and (13..15, 11): the fir wood on banks grown with bracken,
+     its trees out of line and of all ages; Wendel (its gate loads $0E(1,7)) on a quay in its moat, with a drawbridge on chains, slate roofs, banners
+     and a bell (`love/render/stage_moat.lua`, `love/render/stage_forest.lua`; records `drawbridge`, `coping`, `grown`, castle option `bell=1`);
+     the crags with their scree and boulders; the beach below the stairs; the range on the world's southern edge.
+     On designed ground a step of up to a half is walked over (`love/world/terrain.lua`): the knoll before the beach stairs and the drawbridge
+     use it. Wendel and the three huts are entered; the cave and the landing hold the player, since what they lead to is not built.
 
 ### Heights across the world (2026-12-23)
 

@@ -9,7 +9,7 @@ sheets of one continuous world (`love/world/stage.lua` joins them); an `indoors=
 - `x` east, `z` south, levels up, one cell = one FFA tile. A plan is the view from straight above.
 - FFA's picture has columns and rows (0..159, 0..127 on map $00). Actors keep those coordinates. A walked area's `row` says
   where its ground lies: world `z` = picture row + `row`. For ground read by FFA's own rule, `row` = level.
-- Walked ground that touches must share level and `row`, or be joined by a climb or a bridge.
+- Walked ground that touches must share level and `row`, or be joined by a climb or a bridge. Of one `row`, it may differ by up to half a level.
 - Stairs of more than two levels need `depth=1`, or the cliff's stones cover them; the ground on top then has a `row` one less.
 - A vine, stair or fall N tiles long in the picture is a drop of exactly N.
 - The camera looks north and down: only tops, south faces and south-west and south-east diagonals are seen. High ground hides
@@ -18,10 +18,12 @@ sheets of one continuous world (`love/world/stage.lua` joins them); an `indoors=
 ## The records
 
 `stage NAME map=XX rooms=x0,y0:x1,y1[+more] origin=x,z [colours=SHEET] [indoors=1]`,
-`colour CLASS $xx…`, `area LETTER NAME level $top row|- walk|water|rock [face=$xx] [growth=sedge|rank|scree|shells]` (what grows or lies on it: marsh sedge, long grass, broken stone, shell sand), `plan z LETTERS` (`.` is not this sheet's),
+`colour CLASS $xx…`, `area LETTER NAME level $top row|- walk|water|rock [face=$xx] [growth=sedge|rank|scree|shells|bracken]` (what grows or lies on it: marsh sedge, long grass, broken stone, shell sand, the bracken of a wild wood), `plan z LETTERS` (`.` is not this sheet's),
 `wedge x z corner LETTER`, `climb vine|stairs x z top bottom [depth=N]`, `bridge x z0 z1 north south row`, `fall x0 x1 z top bottom`,
 `shade x0 x1 z`, `hut x0 x1 z area door`, `castle x0 x1 z area door [gate=open|shut] [towers=2] [wall=5] [depth=3]`
-(z is its front wall's cell; the towers, `towers` cells wide, stand one cell before it; `124-125` is a door two wide; an open gate is walked into),
+(z is its front wall's cell; the towers, `towers` cells wide, stand one cell before it; `124-125` is a door two wide; an open gate is walked into; `bell=1` puts a belfry over it and banners beside it),
+`drawbridge x0 x1 z0 z1 north south` (let down over a moat, sloping evenly between its banks), `coping x0 x1 z` (a quay's edge stones),
+`grown x z size…` (trees older or younger than the rest),
 `footbridge x0 x1 z area [jetty]` (a log bridge from west to east, `29` in the picture), `cave x z [width=N|skull]` (a mouth in that cell's south face;
 over water the river runs in; needs a `decided` for its picture cell),
 `span x0 x1 z area` (a plank bridge on struts, high over water), `ivy x z top bottom` (vine in rock nobody climbs, between two heights),
