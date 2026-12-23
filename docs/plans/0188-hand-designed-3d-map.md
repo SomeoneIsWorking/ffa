@@ -124,6 +124,12 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      runs room (9,8)'s exit story (a music change) instead of refusing it, and the walk through the whole App reads that room's cry for help.
      `cave_route_selftest` now enters the Mattock cave at 00(9,5), as FFA does: its shrubs close 00(9,6)'s mouth to the spawn.
      Open: Kett's and the Cave of Marsh have no authored rooms, so their doors stay closed.
+   - East coast done 2026-12-23, `00-eastcoast.stage`, rooms (13..15, 5..10): the river's square bends round their green, the marsh's
+     eastern half and the green strip by the sea. The river now begins: the snow's water falls twelve from a pool at the snowfield's edge
+     (two cells of the north-eastern sheet) and passes under a log bridge; row 42 (x 131, 135-138) is given up for it and the cliff's terraces.
+     The marsh's parts differ: open water, reeds round an island of firs, dead mud before the cave, lily pools (`love/render/stage_mire.lua`:
+     `growth=dead` and the plant `snag`). FFA's $3b at x 142-148 are boulders. Open: the cave (145, 65) to map $09 and the Chocobot's
+     landing (135, 52) hold the player outside; the shell beach is reached only by that landing.
 
 ### Heights across the world (2026-12-23)
 
