@@ -15,8 +15,8 @@ StageHighland.ivy = require("love.render.stage_vine").vine
 -- The bridge from west to east, after FFA's: uneven round logs with gaps between them, strung on ropes, no rail. It is laid out in
 -- FFA's pixels, but no log is like the next: all numbers here are pixels, and heights are in pixels too.
 local SLAT = { narrow = 4, wide = 6, rest = 5 }
--- The rows its two ropes run in, and how wide the gap between logs is and how far the rope sags in it.
-local ROPES, GAP, RING = { 3, 11.5 }, { wide = 1.25, sag = 0.7 }, 18
+-- The rows its two ropes run in, how high they are strung, near the logs' tops, so that they run on in one line; and the gap between logs.
+local ROPES, STRUNG, GAP, RING = { 3, 11.5 }, 1.8, 1.25, 18
 
 function StageHighland.span(builder, span)
     if span.rope then return require("love.render.stage_sky").rope_bridge(builder, span) end
@@ -30,8 +30,8 @@ function StageHighland.span(builder, span)
         local back, south = math.floor(random(at, 52) * 2), 16 - math.floor(random(at, 53) * 2)
         local light = scaled(builder:light(middle / 16, span.y + 0.1, span.z + 0.6), 0.92 + 0.2 * random(at, 55))
         -- A strip of the log's round back, from column `from` to `to` of it and from row to row, `off` pixels off the wood.
-        local function strip(number, lit, from, to, first, last, off)
-            local function rim(x) return span.y + (math.sqrt(math.max(0, r * r - (x - middle) * (x - middle))) + off) * PIXEL end
+        local function strip(number, lit, from, to, first, last, off, least)
+            local function rim(x) return span.y + (math.max(least or 0, math.sqrt(math.max(0, r * r - (x - middle) * (x - middle)))) + off) * PIXEL end
             for column = from, to - 0.01 do
                 local x, along = a + column, math.min(a + to, a + column + 1)
                 painted(builder, PICTURES.wall, number, lit, { { x * PIXEL, rim(x), span.z + last * PIXEL }, { along * PIXEL, rim(along), span.z + last * PIXEL },
@@ -58,21 +58,21 @@ function StageHighland.span(builder, span)
             end
             painted(builder, PICTURES.wall, face[1], scaled(light, 0.95), points)
         end
-        -- Two thin dark ropes go over its back and hang across the gap to the next, a glint on their twist.
+        -- Two thin dark ropes go over its back and on across the gap to the next, a glint on their twist.
         for _, row in ipairs(ROPES) do
-            strip(3, light, 0, wide, row, row + 1.1, 0.3)
-            strip(2, light, 1 + index % 2, 2 + index % 2, row + 0.1, row + 0.6, 0.4)
-            if b + GAP.wide + SLAT.narrow <= x1 then
-                local y = span.y - GAP.sag * PIXEL
+            strip(3, light, 0, wide, row, row + 1.2, 0.3, STRUNG)
+            strip(2, light, 1 + index % 2, 2 + index % 2, row + 0.1, row + 0.6, 0.4, STRUNG)
+            if b + GAP + SLAT.narrow <= x1 then
+                local y = span.y + (STRUNG + 0.3) * PIXEL
                 local function across(number, from, to, first, last, up)
                     painted(builder, PICTURES.wall, number, light, { { from * PIXEL, y + up * PIXEL, span.z + last * PIXEL }, { to * PIXEL, y + up * PIXEL, span.z + last * PIXEL },
                         { to * PIXEL, y + up * PIXEL, span.z + first * PIXEL }, { from * PIXEL, y + up * PIXEL, span.z + first * PIXEL } })
                 end
-                across(3, b - 1, b + GAP.wide + 1, row + 0.3, row + 1.6, 0)
-                across(2, b + 0.2, b + 1, row + 0.4, row + 0.9, 0.1)
+                across(3, b - 0.2, b + GAP + 0.2, row, row + 1.2, 0)
+                across(2, b + 0.2, b + 1, row + 0.1, row + 0.6, 0.1)
             end
         end
-        at = b + GAP.wide
+        at = b + GAP
     end
 end
 
