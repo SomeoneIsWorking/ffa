@@ -63,7 +63,7 @@ FFA composes these 521 rooms of one shell, four ways out and about fifty kinds o
 
 Map $0E is done: `town_reach_selftest` walks its new places from FFA's landings to their ways out.
 
-Progress: the kit and all 68 dungeons' looks are done; dressing the rooms by hand is under way.
+Progress: the kit and all 68 dungeons' looks are done; every room is dressed by hand.
 
 Caves dressed: bone-crypt, cliff-cave, cliff-hollow, cove-cave, crab-cave, falls-cave, fang-caves, fire-caves, garudas-lair, golems-pass, gorge-cave, ice-caves,
 lava-deep, lava-low, ledge-cave, lost-cave, lost-hollow, lost-pit, marsh-cave, mattock-cave, medusas-cave, medusas-deep, mirror-cave, palm-cave, ravine-caves,
