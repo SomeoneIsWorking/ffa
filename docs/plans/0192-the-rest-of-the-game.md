@@ -92,7 +92,7 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
 - The vines are custom 3D ones, at the user's wish, after drawn ends were disliked twice and FFA's tile cut free of its rock showed seams and stray pixels:
   two round stems twine out of the turf, over the edge and down to the foot, folded leaves standing off them; a free vine thins to a tip (`love/render/stage_vine.lua`).
   FFA's own vine, also liked, is the other choice (options menu, setting `ffa_vines`): its tile pixel for pixel, every pixel a small block, the stem round and
-  the leaves lifting off the rock (`love/render/stage_ffa_vine.lua`).
+  the leaves lifting off the rock (`love/render/stage_ffa_vine.lua`). Its inner steps are closed by faces turned to the camera: lit tops read as seams.
 - Rock tops in a ruled black frame read as dark squares ("don't bring me joy"). Rough rock now ends in its own broken dark pixels under loose stones, turf in dark leaf; only dressed stone keeps the line (`Builder:brink`, `love/render/stage_crag.lua`).
 - Rock had been laid over the lower part of four stairs, so the way looked blocked; a stage that
   does so no longer loads (`love/world/stage_records.lua`), and no peak leans over stairs or a path beside it.

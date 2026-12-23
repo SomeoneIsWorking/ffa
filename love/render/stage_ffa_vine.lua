@@ -1,5 +1,5 @@
 -- The vine for those who like FFA's own best (setting `ffa_vines`): its tile, pixel for pixel, with a body. Its winding stem is round, its leaves arch and
--- lift off the rock towards their tips; every pixel is a small block, so what stands out shows its lit top and its dark sides.
+-- lift off the rock towards their tips; every pixel is a small block, so what stands out shows its top and its dark sides.
 local Projection = require("love.render.projection")
 local StageModels = require("love.render.stage_models")
 
@@ -18,8 +18,10 @@ local STOPS = { [9] = true, [16] = true }
 local OUT, LIFT, LEAF = 2.6, 0.32, 0.7
 -- How tall a pixel is to look square from the camera.
 local TALL = PIXEL * Projection.UPRIGHT
--- How the light falls on a block's top, west and east.
-local TOP, WEST, EAST = 1.12, 0.95, 0.7
+-- How far down and aside a face behind a step must reach for each unit it stands behind, however the camera leans, and how far past its sides.
+local REACHES, ASIDE, LAP = 2.5, 0.5, PIXEL / 24
+-- How the light falls on the vine's top, so that it looks as its front does, and on a block's west and east.
+local TOP, WEST, EAST = 0.79, 0.95, 0.7
 -- A leaf arches: it is lit where it rises and darker where it turns down, by the pixels from its upper edge.
 local ARCH = { 1.1, 1.12, 1.08, 1, 0.92, 0.84, 0.78 }
 
@@ -66,20 +68,32 @@ function StageFfaVine.vine(builder, climb)
             if out then
                 local number, back = ink(row, column), BACK[(row - 1) % SIZE + 1][column]
                 local x0, x1, z = (west + column - 1) * PIXEL, (west + column) * PIXEL, (edge + out) * PIXEL
-                local light = scaled(builder:light((x0 + x1) / 2, (high + low) / 2, z), ARCHED[(row - 1) % SIZE + 1][column])
+                -- Light is taken at one distance from the rock, or single pixels would stand out.
+                local light = scaled(builder:light((west + 8) * PIXEL, (high + low) / 2, (edge + SIZE / 4) * PIXEL), ARCHED[(row - 1) % SIZE + 1][column])
                 painted(builder, PICTURES.vine, number, light, { { x0, low, z }, { x1, low, z }, { x1, high, z }, { x0, high, z } })
                 -- Its top and its sides, as far back as the next block or its own.
                 local function behind(beside) return (edge + math.max(back, beside or 0)) * PIXEL end
                 local above, left, right = behind(front(row - 1, column)), behind(front(row, column - 1)), behind(front(row, column + 1))
-                if above < z then
+                if row == 1 then
                     painted(builder, PICTURES.vine, number, scaled(light, TOP), { { x0, high, z }, { x1, high, z }, { x1, high, above }, { x0, high, above } })
+                elseif above < z then
+                    -- A face that looks up is lit and reads as a seam, so the step is closed by one that looks as the pixel does,
+                    -- standing behind it and reaching down out of sight.
+                    local down = high - (z - above) * REACHES
+                    painted(builder, PICTURES.vine, number, light, { { x0 - LAP, down, above }, { x1 + LAP, down, above }, { x1 + LAP, high, above }, { x0 - LAP, high, above } })
                 end
-                if left < z then
-                    painted(builder, PICTURES.vine, number, scaled(light, WEST), { { x0, low, left }, { x0, low, z }, { x0, high, z }, { x0, high, left } })
+                -- Its sides show where the vine ends; a step within it is closed as above.
+                local function side(beside, x, inward, shade, points)
+                    if beside >= z then return end
+                    if not front(row, column - inward) then
+                        painted(builder, PICTURES.vine, number, scaled(light, shade), points)
+                        return
+                    end
+                    local a, b = x, x + inward * (z - beside) * ASIDE
+                    painted(builder, PICTURES.vine, number, light, { { math.min(a, b), low, beside }, { math.max(a, b), low, beside }, { math.max(a, b), high, beside }, { math.min(a, b), high, beside } })
                 end
-                if right < z then
-                    painted(builder, PICTURES.vine, number, scaled(light, EAST), { { x1, low, z }, { x1, low, right }, { x1, high, right }, { x1, high, z } })
-                end
+                side(left, x0, 1, WEST, { { x0, low, left }, { x0, low, z }, { x0, high, z }, { x0, high, left } })
+                side(right, x1, -1, EAST, { { x1, low, z }, { x1, low, right }, { x1, high, right }, { x1, high, z } })
             end
         end
     end
