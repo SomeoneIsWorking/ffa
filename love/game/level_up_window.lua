@@ -12,7 +12,7 @@ Window.IDLE, Window.OPENING, Window.PRINTING, Window.OPEN, Window.CLOSING, Windo
 -- call_02_4a14 (bank02 $4a14) decrements it once per menu tick and, on the tick whose decrement
 -- reaches zero, falls through instead of returning into openLevelUpStatusScreen (bank02 $4ee1),
 -- which closes this window and then opens the $12 level-up status screen.
-Window.FANFARE_DIALOG = 0x21
+Window.FANFARE_DIALOG, Window.STATUS_PAGE = 0x21, 0x12
 -- wLevelUpFanfareDelay is loaded with $96 at bank02 $49f7/$49f9 and decremented at bank02 $4a74,
 -- so the fanfare window is held for exactly $96 menu ticks and the close starts on the last one.
 Window.FANFARE_HOLD_TICKS = 0x96

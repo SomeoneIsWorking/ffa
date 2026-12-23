@@ -36,8 +36,10 @@ NPC action rows that refuse by name (`call_03_4ef0`, `npcDeathAction` and the un
 | 15 | Will-charged special attacks, Lights items, ice | optional, later | `love/game/active_attack.lua` | attacks run; carrying floors take the player and NPCs along (`love/game/object_slide.lua`, `npc_slide.lua`), and a step once begun runs to the 8px grid (00:06AD); Lights items lift a script's darkness (`love/game/player_status.lua`) |
 | 16 | Screen effects: letterbox, dark, fade to white (`$B6`-`$B9`, `$BE`) | the falls, the ending | 00:0D8C, 00:1178, 00:10A7 | runs |
 | 17 | The ending: script_019f into 053f-0541, `$FF`, `$C8` | the last room | 00:3A9B | runs to The End in 21,868 ticks (`love/app/ending_selftest.lua`); the last picture and the black room between scenes are shown flat (`love/app/picture_room.lua`) |
-| 18 | The save's gaps: follower, form, metatiles | first save | issue 0178, 02:73E4 | open |
+| 18 | The save's gaps: follower, form, metatiles | first save | issue 0178, 02:73E4 | runs: `love/app/save_resume.lua` runs back what loadSRAMCreateInitScript 02:7A7F writes, with the names and the song; saves from before still load |
 | 19 | Scenes in places the 3D rooms have no floor: a player on rock or over a lake, a thing behind a north door (row $FF), a tower falling in its wall; the message control `$1F` | script_00ef, 0249 | 01:44A5, 00:35DD | runs |
+| 20 | A level-up held the game for good unless a button fell in a window of two ticks; the guest waits (02:682A, 02:51DA) | the first level-up | `love/game/menu_dispatch_latency.lua` | runs; `tools/check_level_up_lifecycle_oracle.py` still agrees on 159 of 159 events |
+| 21 | The place's song after a level-up's fanfare or an ailment's music | the first level-up | 00:11A8-11B6, 02:4EF7, 02:79D2 | runs (`love/app/jingle_selftest.lua`) |
 
 ## Opcodes that stop a script
 

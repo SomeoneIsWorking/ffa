@@ -150,6 +150,27 @@ function Session:music_request(music_id)
     if not is_byte(music_id) then
         return failure("music request must be an unsigned byte")
     end
+    self.song, self.jingle = music_id, nil
+    return self:_play(music_id)
+end
+
+-- setTemporaryMusic 00:11A8 and startLevelUp 00:3E79 write hCurrentMusic alone: wMusic stays the place's own song.
+function Session:play_jingle(music_id)
+    if not is_byte(music_id) then
+        return failure("music request must be an unsigned byte")
+    end
+    self.jingle = music_id
+    return self:_play(music_id)
+end
+
+-- clearTemporaryMusic 00:11B1 and openLevelUpStatusScreen 02:4EF7: back to the song the jingle broke into.
+function Session:resume_song()
+    if not self.jingle then return { ok = true, changed = false } end
+    self.jingle = nil
+    return self:_play(self.song or 0)
+end
+
+function Session:_play(music_id)
     self:_record(Session.MUSIC, music_id)
     self.music_requests = self.music_requests + 1
     if self.music_target == nil then

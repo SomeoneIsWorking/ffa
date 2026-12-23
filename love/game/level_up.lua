@@ -67,6 +67,10 @@ function LevelUp:is_active()
     return self.active
 end
 
+function LevelUp:is_past_fanfare()
+    return not self.active or self.window.active_dialog == LevelUpWindow.STATUS_PAGE
+end
+
 function LevelUp:ready()
     return self.progression.level < LevelUp.MAX_LEVEL
         and self.progression.experience >= self.thresholds[self.progression.level + 1]

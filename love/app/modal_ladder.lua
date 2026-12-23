@@ -3,6 +3,7 @@
 -- window and the status window. Gameplay runs only on a tick none of them holds.
 local Follower = require("love.app.follower")
 local Input = require("love.input")
+local LevelUp = require("love.game.level_up")
 local MapOverview = require("love.app.map_overview")
 local PlayerCombat = require("love.game.player_combat")
 local PlayerStatusFlow = require("love.app.player_status_flow")
@@ -55,6 +56,11 @@ function ModalLadder.advance_level_up(app, frame)
     assert(result.ok, result.error)
     if result.changed or result.started or result.completed or result.stats_applied then
         app.last_level_up = result
+    end
+    -- openLevelUpStatusScreen 02:4EF7: the song comes back with the page after the fanfare.
+    if not result.started and app.level_up:is_past_fanfare() and app.audio_session
+        and app.audio_session.jingle == LevelUp.FANFARE_MUSIC_REQUEST then
+        assert(app.audio_session:resume_song())
     end
     return result.blocks_gameplay == true
 end

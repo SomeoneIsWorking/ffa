@@ -1,5 +1,6 @@
 -- The player's status ailments in the live session: the per-tick status consequence, the infliction roll
 -- a damaging hit queues, and the status window that applies the ailment when it closes.
+local LevelUp = require("love.game.level_up")
 local PlayerStatus = require("love.game.player_status")
 
 local PlayerStatusFlow = {}
@@ -14,6 +15,15 @@ function PlayerStatusFlow.tick(app)
         assert(app.player_vitals:restore_health(result.healing).ok)
     end
     app.last_status_tick = result
+    PlayerStatusFlow.settle_music(app)
+end
+
+-- endStatusEffectMusicIfGood 02:79D2, once the last ailment is over or healed.
+function PlayerStatusFlow.settle_music(app)
+    local audio = app.audio_session
+    if audio and audio.jingle and audio.jingle ~= LevelUp.FANFARE_MUSIC_REQUEST and app.player_status.flags % 16 == 0 then
+        assert(audio:resume_song())
+    end
 end
 
 function PlayerStatusFlow.queue_after_hit(app, hit)
@@ -42,7 +52,7 @@ function PlayerStatusFlow.advance_window(app, held_buttons)
     if result.completed then
         local applied = app.player_status:inflict(result.status_mask)
         assert(applied.ok, applied.error)
-        assert(app.audio_session:music_request(result.music_id))
+        assert(app.audio_session:play_jingle(result.music_id))
     end
     return was_active or result.blocks_gameplay
 end

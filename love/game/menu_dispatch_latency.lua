@@ -253,7 +253,7 @@ local ARM_TICKS = {
     route_end = 1,
 }
 
--- Ticks a prompt reports itself ready for, which is the length of the menu function it waits on: a
+-- Ticks a prompt goes on reporting itself ready for once the press came, which is the length of the menu function it waits on: a
 -- status-screen prompt sits on $03 (call_02_4a79, $4a79) until that function takes A, and the
 -- confirmation sits on $07 (call_02_4c64, $4c64) until it does, which is why those two are the long
 -- ones and the rest are the two ticks $03 needs before it hands over to the latch.
@@ -285,7 +285,7 @@ end
 -- wMenuStateCurrentFunction and neither of them changes until the ladder's effect does. That is what
 -- makes the guest press again on ticks 272, 274, 276 and 335, 337, 339.
 function Dispatch:is_ready()
-    return self.arm_remaining <= 0 and self.ready_remaining > 0 and not self.done
+    return self.arm_remaining <= 0 and (not self.accepted or self.ready_remaining > 0) and not self.done
 end
 
 function Dispatch:is_accepted()
@@ -308,11 +308,11 @@ function Dispatch:tick(pressed)
     if not self.accepted and pressed and self:is_ready() then
         self.accepted, took, self.ladder_tick = true, true, 0
     end
-    -- Every tick the dispatcher spends on the armed function is one it consumes, whether or not the
-    -- tick carried a press, because that is how long the guest's own readiness test keeps reading
+    -- Every tick the dispatcher spends on the armed function from the press on is one it consumes, because that is how long the guest's own readiness test keeps reading
     -- true. That is what makes the guest press again on ticks 272, 274, 276 and 335, 337, 339 and
     -- what closes the window on tick 277 rather than one tick later.
-    if self.ready_remaining > 0 then self.ready_remaining = self.ready_remaining - 1 end
+    -- Without a press call_02_680e ($682a) and windowWaitForAnyButton ($51da) return and wait for as long as it takes.
+    if self.accepted and self.ready_remaining > 0 then self.ready_remaining = self.ready_remaining - 1 end
     -- The press tick itself is the ladder's index zero: it runs the armed function's own press
     -- latch and publishes nothing, so index one is the tick after it.
     if not self.accepted or took then return nil, false end
