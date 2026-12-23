@@ -7,7 +7,7 @@
 # - Two flights count 5: x 108 climbs from the lake's bank (-1) to the upland (4), x 124-125 from there to the castle's
 #   plateau (9). The upland runs from the gorge round the snowfield's foot and down to the castle's yard.
 # - The vine at x 94 counts 2, from the hillside's far ledge (2) to a small ledge (0) with a cave before it.
-# - The snowfield is 11 and falls to the upland in one broken cliff. No flight in this sheet joins it.
+# - The snowfield is 11 and falls to the upland in one broken cliff. No flight in this sheet joins it; the gangway in 00-northeast.stage does.
 # What had to be decided
 # - The upland's picture row is 3, not 4: only so its southern cliff ends where the hut's field begins. Both flights of
 #   five then run out one cell from their cliff.

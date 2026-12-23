@@ -19,7 +19,7 @@ local function stake(builder, x, z, foot, top)
 end
 
 function StageFootbridge.footbridge(builder, bridge)
-    local west, east = bridge.x0 - (bridge.jetty and 0 or OVER), bridge.x1 + 1 + OVER
+    local west, east = bridge.x0 - (bridge.jetty == "west" and 0 or OVER), bridge.x1 + 1 + (bridge.jetty == "east" and 0 or OVER)
     local ground, north, south = bridge.area.level, bridge.z + 0.08, bridge.z + 0.92
     local deck = ground + bridge.deck - BULGE
     local logs = math.floor((east - west) * LOGS + 0.5)
@@ -41,10 +41,9 @@ function StageFootbridge.footbridge(builder, bridge)
         painted(builder, PICTURES.footbridge, 3, light, { { x + 0.02, deck - 0.2, z1 - 0.02 }, { x + wide - 0.02, deck - 0.2, z1 - 0.02 },
             { x + wide - 0.02, deck - 0.1, z1 }, { x + 0.02, deck - 0.1, z1 } })
     end
-    local foot = bridge.jetty and ground - 0.5 or ground - 0.1
     for _, z in ipairs({ north, south }) do
-        stake(builder, west + 0.08, z, foot, ground + 0.62)
-        stake(builder, east - 0.08, z, ground - 0.1, ground + 0.62)
+        stake(builder, west + 0.08, z, ground - (bridge.jetty == "west" and 0.5 or 0.1), ground + 0.62)
+        stake(builder, east - 0.08, z, ground - (bridge.jetty == "east" and 0.5 or 0.1), ground + 0.62)
     end
 end
 

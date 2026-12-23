@@ -19,6 +19,8 @@ local BRIDGE_ARCH = 0.3
 local STEP_REACH = 0.3
 -- What is higher over a trail than this is rock.
 local TRAIL_STEP = 1.5
+-- The part of a gangway's picture rows that is its stair, and how far its deck hangs through.
+local GANGWAY_STAIR, GANGWAY_SLACK = 4 / 6, 0.2
 local CORNERS, key = StageRecords.CORNERS, StageRecords.key
 Stage.CORNERS, Stage.key = CORNERS, key
 -- The records that lay the ground out; the rest stand on it, whichever sheet drew it.
@@ -54,7 +56,8 @@ end
 -- The place that `sources` ({ path, text }) draw together.
 function Stage.compose(sources)
     local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {},
-        plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, footbridges = {}, caves = {}, vapours = {}, castles = {}, village = {}, things = {},
+        plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, footbridges = {}, caves = {}, vaults = {}, skulls = {}, vapours = {}, pools = {}, castles = {},
+        village = {}, things = {},
         raised = {}, blocked = {}, decided = {},
         x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
     local by_name = {}
@@ -154,7 +157,9 @@ function Stage:_walk()
         end
     end
     for _, bridge in ipairs(self.bridges) do
-        self.walk[key(bridge.x, bridge.row)] = { area = bridge.south, level = bridge.south.level, bridge = bridge }
+        for row = bridge.row, bridge.row + bridge.rows - 1 do
+            self.walk[key(bridge.x, row)] = { area = bridge.south, level = bridge.south.level, bridge = bridge }
+        end
     end
     for _, trail in ipairs(self.trails) do
         local at = key(trail.x, trail.row)
@@ -184,6 +189,19 @@ function Stage:trail_height(trail, z)
     if not beside or math.abs(beside.level - level) > TRAIL_STEP then return level end
     if beside.kind == "walk" then return level + (beside.level - level) * math.max(0, 1 - 2 * away) end
     return level + (beside.level - level) * math.max(0, STEP_REACH - away) / (2 * STEP_REACH)
+end
+
+-- Where a part of a bridge's length, from 0 at its north bank to 1, lies in the world: z, height, and whether it is
+-- the stair of a gangway, which goes down the northern cliff before the deck crosses level, a little slack.
+function Stage.bridge_point(bridge, along)
+    if not bridge.landing then return bridge.z0 + (bridge.z1 - bridge.z0) * along, Stage.bridge_height(bridge, along), false end
+    local north, south = bridge.north.level, bridge.south.level
+    if along < GANGWAY_STAIR then
+        local down = along / GANGWAY_STAIR
+        return bridge.z0 + (bridge.landing - bridge.z0) * down, north + (south - north) * down, true
+    end
+    local across = (along - GANGWAY_STAIR) / (1 - GANGWAY_STAIR)
+    return bridge.landing + (bridge.z1 - bridge.landing) * across, south - GANGWAY_SLACK * math.sin(math.pi * across), false
 end
 
 function Stage:has_room(room_x, room_z)
@@ -225,8 +243,8 @@ function Stage:lift(position)
     if not walked then return nil end
     local bridge = walked.bridge
     if bridge then
-        local along = position.z - bridge.row
-        return { x = position.x, y = Stage.bridge_height(bridge, along), z = bridge.z0 + (bridge.z1 - bridge.z0) * along }
+        local z, y, climbing = Stage.bridge_point(bridge, (position.z - bridge.row) / bridge.rows)
+        return { x = position.x, y = y, z = z, climbing = climbing or nil }
     end
     local trail = walked.trail
     if trail then

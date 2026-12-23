@@ -13,7 +13,8 @@ StageRecords.CORNERS = CORNERS
 local AREA_KINDS = { walk = true, water = true, rock = true }
 -- What stands on a cell of its own, and FFA's picture ($xx metatile of map $00) that shows it there.
 StageRecords.PLANTS = { tree = 0x37, fellable = 0x7F, bush = 0x36, aloe = 0x46, thistle = 0x48, palm = 0x47, thorn = 0x35, drift = 0x3D, mound = 0x3E,
-    boulder = 0x3B, post = 0x4E, palisade = 0x4F, entrance = 0x7C }
+    marshleaf = 0x45, shell = 0x1B, boulder = 0x3B,
+    post = 0x4E, palisade = 0x4F, entrance = 0x7C }
 -- Those FFA has no picture of.
 StageRecords.INVENTED_PLANTS = { "snowpine" }
 -- A plan cell another sheet holds, or nobody does yet.
@@ -56,15 +57,21 @@ end
 
 -- One level of ground. Sheets that meet on the same ground declare it alike: one name is one area.
 function Parser.area(stage, row, where)
-    local face = row[8] and assert(row[8]:match("^face=(%S+)$"), where .. ": malformed area option " .. row[8])
-    assert(#row == (face and 8 or 7) and #row[2] == 1 and row[2] ~= ELSEWHERE and not stage.areas[row[2]] and AREA_KINDS[row[7]],
+    local options = {}
+    for index = 8, #row do
+        local name, value = row[index]:match("^(%l+)=(%S+)$")
+        assert(name == "face" or name == "growth", where .. ": malformed area option " .. row[index])
+        options[name] = value
+    end
+    local face = options.face
+    assert(#row >= 7 and #row[2] == 1 and row[2] ~= ELSEWHERE and not stage.areas[row[2]] and AREA_KINDS[row[7]],
         where .. ": area needs a new letter, name, level, picture, row and kind")
     local area = { name = row[3], level = assert(tonumber(row[4])), top = picture(row[5], where),
-        row = tonumber(row[6]), kind = row[7], face = face and picture(face, where) }
+        row = tonumber(row[6]), kind = row[7], face = face and picture(face, where), growth = options.growth }
     assert((area.kind == "walk") == (area.row ~= nil), where .. ": exactly the walked areas have a picture row")
     local named = stage.named[area.name]
     if named then
-        for _, field in ipairs({ "level", "top", "row", "kind", "face" }) do
+        for _, field in ipairs({ "level", "top", "row", "kind", "face", "growth" }) do
             assert(named[field] == area[field], where .. ": another sheet's " .. area.name .. " has another " .. field)
         end
     end
@@ -120,7 +127,7 @@ end
 function Parser.bridge(stage, row, where)
     local x, z0, z1 = tonumber(row[2]), tonumber(row[3]), tonumber(row[4]) + 1
     local bridge = { x = x, z0 = z0, z1 = z1, north = assert(stage.areas[row[5]], where), south = assert(stage.areas[row[6]], where),
-        row = tonumber(row[7]) }
+        row = tonumber(row[7]), rows = 1, kind = "bridge" }
     assert(stage:area_at(x, z0 - 1) == bridge.north and stage:area_at(x, z1) == bridge.south, where .. ": the bridge ends on other ground")
     assert(z0 - bridge.north.row == bridge.row and z1 - bridge.south.row == bridge.row + 1,
         where .. ": the bridge's banks are not beside its picture row")
@@ -141,31 +148,60 @@ function Parser.trail(stage, row, where)
     end
 end
 
--- A log bridge over water from bank to bank along one row, both banks the same ground; a jetty has only its east bank.
+-- A gangway from a cliff's top to a lower bank: a timber stair down to `landing`, then planks on ropes over the water.
+-- FFA draws it as planks all the way, `rows` picture rows long.
+function Parser.gangway(stage, row, where)
+    local x, z0, z1 = tonumber(row[2]), tonumber(row[3]), tonumber(row[4]) + 1
+    local bridge = { kind = "gangway", x = x, z0 = z0, z1 = z1, north = assert(stage.areas[row[5]], where), south = assert(stage.areas[row[6]], where),
+        row = tonumber(row[7]), rows = tonumber(row[8]:match("^rows=(%d+)$")), landing = tonumber(row[9]:match("^landing=(%S+)$")) }
+    assert(stage:area_at(x, z0 - 1) == bridge.north and stage:area_at(x, z1) == bridge.south, where .. ": the gangway ends on other ground")
+    assert(z0 - bridge.north.row == bridge.row and z1 - bridge.south.row == bridge.row + bridge.rows,
+        where .. ": the gangway's banks are not beside its picture rows")
+    stage.bridges[#stage.bridges + 1] = bridge
+end
+
+-- A log bridge over water from bank to bank along one row, both banks on one level; a jetty has one bank
+-- and ends over the water.
 -- Its far end may lie on the next sheet's ground.
 function Parser.footbridge(stage, row, where)
     local x0, x1, z, area = tonumber(row[2]), tonumber(row[3]), tonumber(row[4]), assert(stage.areas[row[5]], where)
-    local bridge = { x0 = x0, x1 = x1, z = z, area = area, jetty = row[6] == "jetty", deck = FOOTBRIDGE_DECK }
-    assert(row[6] == nil or bridge.jetty, where .. ": unknown footbridge " .. tostring(row[6]))
-    for x = x0 - (bridge.jetty and 0 or 1), x1 + 1 do
+    local bridge = { x0 = x0, x1 = x1, z = z, area = area, deck = FOOTBRIDGE_DECK }
+    assert(row[6] == nil or row[6] == "jetty", where .. ": unknown footbridge " .. tostring(row[6]))
+    -- The end of a jetty that lies over the water.
+    bridge.jetty = row[6] and (stage:area_at(x0 - 1, z) == area and "east" or "west")
+    for x = x0 - (bridge.jetty == "west" and 0 or 1), x1 + (bridge.jetty == "east" and 0 or 1) do
         local under = stage:area_at(x, z)
         local bank = x < x0 or x > x1
-        assert(not under or bank and under == area or not bank and under.kind == "water", where .. ": the footbridge does not cross water at " .. x)
+        local fits = not under or not bank and under.kind == "water"
+            or bank and under.kind == "walk" and under.level == area.level and under.row == area.row
+        assert(fits, where .. ": the footbridge does not cross water at " .. x)
         if not bank then stage.raised[key(x, z)] = bridge.deck end
     end
     stage.footbridges[#stage.footbridges + 1] = bridge
 end
 
--- A cave mouth in the south face of (x, z), or of `width=N` cells from x on. FFA enters it by touching its picture.
+-- A cave mouth in the south face of (x, z), or of `width=N` cells from x on, or with a `skull` over it. FFA enters it by touching its picture.
 function Parser.cave(stage, row, where)
-    local cave = { x = tonumber(row[2]), z = tonumber(row[3]), width = row[4] and assert(tonumber(row[4]:match("^width=(%d)$")), where) or 1 }
+    local cave = { x = tonumber(row[2]), z = tonumber(row[3]), skull = row[4] == "skull", width = 1 }
+    if row[4] and not cave.skull then cave.width = assert(tonumber(row[4]:match("^width=(%d)$")), where .. ": malformed cave") end
     local rock, before = stage:area_at(cave.x, cave.z), stage:area_at(cave.x, cave.z + 1)
     assert(rock and before and rock.level - before.level >= 1.5, where .. ": the cave has no cliff to open in")
+    assert(not cave.skull or rock.level - before.level >= 4, where .. ": the cliff is too low for a skull")
     for x = cave.x, cave.x + cave.width - 1 do
         assert(stage:area_at(x, cave.z) == rock and stage:area_at(x, cave.z + 1) == before, where .. ": the cave's cliff is not one face")
     end
     cave.top, cave.bottom, cave.flooded = rock.level, before.level, before.kind == "water"
     stage.caves[#stage.caves + 1] = cave
+    if cave.skull then stage.skulls[#stage.skulls + 1] = cave end
+end
+
+-- A shut door in the south face of (x, z), in a frame of dressed stone. FFA enters it by touching its picture.
+function Parser.vault(stage, row, where)
+    local vault = { x = tonumber(row[2]), z = tonumber(row[3]) }
+    local rock, before = stage:area_at(vault.x, vault.z), stage:area_at(vault.x, vault.z + 1)
+    assert(rock and before and rock.level - before.level >= 2, where .. ": the vault has no cliff for its door")
+    vault.y = before.level
+    stage.vaults[#stage.vaults + 1] = vault
 end
 
 -- A level bridge from west to east, high over water: first and last cell across, z, and the ground at both ends.
@@ -259,6 +295,16 @@ function Parser.stone(stage, row, where)
         local area = assert(stage:area_at(math.floor(x), math.floor(z)), where .. ": stone is off the plan")
         assert(area.kind ~= "walk", where .. ": stone lies where the player walks")
         stage.stones[#stage.stones + 1] = { x = x, z = z, y = area.level, size = tonumber(row[index + 2]) }
+    end
+end
+
+-- Standing water in a marsh, which the player wades through: x z of its middle, and how far it reaches across and down.
+function Parser.pool(stage, row, where)
+    assert(#row % 4 == 1, where .. ": pools are x z width length")
+    for index = 2, #row, 4 do
+        local pool = { kind = "pool", x = tonumber(row[index]), z = tonumber(row[index + 1]), width = tonumber(row[index + 2]), length = tonumber(row[index + 3]) }
+        pool.y = assert(stage:area_at(math.floor(pool.x), math.floor(pool.z)), where .. ": pool is off the plan").level
+        stage.pools[#stage.pools + 1] = pool
     end
 end
 

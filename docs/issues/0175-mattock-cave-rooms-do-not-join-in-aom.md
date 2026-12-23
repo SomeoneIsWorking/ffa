@@ -30,8 +30,8 @@ were lost. With the rooms placed by their real extent (`tools/aom_world_import.p
 Issue 0184 settled the arrival: feet on the south wall row's edge stand on the row north of it. The
 re-drafts are promoted (`room_draft.py --map 0d batch 0,5 0,6 0,7`, 0 violations each, then
 `promote`); 0D(0,5) is unchanged, 0D(0,6) and 0D(0,7) open their seams at columns 4..5.
-`love/app/cave_route_selftest.lua` walks in at 00(9,6), north from script_039c's arrival through
-0D(0,6) to 0D(0,5)'s rock-closed doorway, and after the Mattock clears rock (4,6) south through the
-whole cave onto script_039e back to 00(9,6).
+`love/app/cave_route_selftest.lua` walks in at 00(9,5), and after the Mattock clears rock (4,6) south
+through the whole cave onto script_039e to 00(9,6), then back in by script_039c and north through 0D(0,6)
+to 0D(0,5)'s doorway, closed by the redrawn rock. FFA's shrubs keep the spawn from 00(9,6)'s mouth.
 
 00(9,5)'s cave mouth, which has no AoM box and no ground the spawn reaches, is issue 0185.
