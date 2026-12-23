@@ -102,7 +102,7 @@ local function assert_sprite_vertex_colours(palette)
     tile[1], tile[2], tile[3] = 1, 2, 3
     local pose = { tiles = { tile, blank }, attr = 0 }
     local function colours(colors)
-        local resolved, vertices = {}, SpriteGeometry.build(pose, "actor", colors)
+        local resolved, vertices = {}, SpriteGeometry.build(pose, colors)
         for index = 1, #vertices, 6 do
             local vertex = vertices[index]
             resolved[#resolved + 1] = { vertex[4], vertex[5], vertex[6], vertex[7] }

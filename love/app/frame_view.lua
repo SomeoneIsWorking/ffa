@@ -33,7 +33,7 @@ local function draw_session(app, width, height)
         Diorama.draw(app.world, app.simulation, width, height, app.props, app.actors,
             app.projectile_runtime.projectiles, app.chests, app.room_art_runtime:current(),
             app.room_story_visual_effects, { scheme = app:colour_scheme(), settings = app.settings,
-                tree = app.world_maps.tree, view = app.whole_view,
+                tree = app.world_maps.tree, boss = app.boss_fight and app.boss_fight.runtime, view = app.whole_view,
                 outdoor_art = app.world_maps:entry(WorldMaps.START_MAP).room_art_runtime.base })
     end
     -- A capture of a whole place is the place alone.

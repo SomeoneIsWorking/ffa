@@ -9,7 +9,7 @@ local Selftest = {}
 
 -- Each still has no owner; docs/plans/0193-what-does-not-play-yet.md says why.
 local REFUSED = { close_map = true, give_follower = true, name_entry = true, open_map = true,
-    spawn_boss = true, wait_map_close = true }
+    wait_map_close = true }
 
 local function assert_refusals()
     for name in pairs(Opcodes.host_names) do

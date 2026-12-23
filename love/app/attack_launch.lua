@@ -1,6 +1,7 @@
 -- Launches the player's attack frames into the attack runtime: the weapon swing on an attack press and
 -- an offensive spell's or a no-effect item's own frame after the effect owner spends it.
 local ActiveAttack = require("love.game.active_attack")
+local BossFight = require("love.app.boss_fight")
 local Simulation = require("love.game.simulation")
 
 local AttackLaunch = {}
@@ -21,7 +22,7 @@ function AttackLaunch.weapon(app, frame)
     local facing, index = stream_index(app, frame)
     local program = app.attack_programs[index + 1]
     if not app.attack_runtime:begin(app.attack_frame, program, facing, app.simulation.position,
-        app.targets) then
+        BossFight.objects(app, true)) then
         app.attack:finish_dispatch(false)
     end
 end
@@ -36,7 +37,7 @@ function AttackLaunch.effect(app, effect, frame)
     effect.animation_type, effect.follow_up_frames, effect.stream_index = frame_type,
         app.item_attack_frames.frames, index
     return app.attack_runtime:begin(frame_definition, frame_definition.programs[index + 1], facing,
-        app.simulation.position, app.targets, effect)
+        app.simulation.position, BossFight.objects(app, true), effect)
 end
 
 return AttackLaunch

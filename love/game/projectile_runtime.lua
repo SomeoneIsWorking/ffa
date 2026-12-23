@@ -12,25 +12,17 @@ local function failure(message)
     return { ok = false, error = message }
 end
 
-local function projectile_pose(definition)
-    if definition.pose then
-        return definition.pose
+local DIRECTION_INDEX = { [1] = 0, [2] = 1, [4] = 2, [8] = 3 }
+
+-- One in a set direction keeps frame 0 of its facing; a free one turns through its eight pictures, one a
+-- step (09:4168).
+local function projectile_pose(projectile)
+    local poses = projectile.definition.poses
+    if projectile.definition.collision_flags == NpcProjectile.FREE_DIRECTION then
+        local step = projectile.pattern_step % 8
+        return poses[step % 2][math.floor(step / 2)] or nil
     end
-    local tiles = {}
-    local tile_count = definition.graphics.tile_count
-    if tile_count <= 0 or tile_count > 8 or tile_count % 2 ~= 0 then
-        return nil, "projectile graphics tile count is outside the bounded billboard shape"
-    end
-    for destination = 0, tile_count - 1 do
-        local source_tile = definition.tile_order.entries:byte(destination + 1)
-        local tile, tile_error = ProjectileAssets.decode_tile(definition, source_tile)
-        if not tile then
-            return nil, tile_error
-        end
-        tiles[#tiles + 1] = tile.pixels
-    end
-    definition.pose = { tiles = tiles }
-    return definition.pose
+    return poses[0][DIRECTION_INDEX[projectile.direction]] or nil
 end
 
 function ProjectileRuntime.new()
@@ -74,11 +66,7 @@ function ProjectileRuntime:spawn(request, target_position)
     if not projectile then
         return failure(projectile_error)
     end
-    local pose, pose_error = projectile_pose(definition)
-    if not pose then
-        return failure(pose_error)
-    end
-    projectile.pose = pose
+    projectile.pose = projectile_pose(projectile)
     self.projectiles[#self.projectiles + 1] = projectile
     return { ok = true, spawned = true, projectile = projectile }
 end
@@ -151,6 +139,7 @@ function ProjectileRuntime:tick(player_position, player_facing, targets, untouch
             end
             hits[#hits + 1] = result
         end
+        projectile.pose = projectile_pose(projectile)
         if not projectile.active then
             table.remove(self.projectiles, index)
         else
@@ -158,6 +147,20 @@ function ProjectileRuntime:tick(player_position, player_facing, targets, untouch
         end
     end
     return { ok = true, results = results, hits = hits }
+end
+
+-- A player's weapon or spell at `position` destroys the first projectile it reaches, inside the 16-pixel
+-- body pass and its own range (09:443C).
+function ProjectileRuntime:strike(position, range_pixels)
+    for index, projectile in ipairs(self.projectiles) do
+        local dx = math.abs(projectile.position.x - position.x) * 16
+        local dz = math.abs(projectile.position.z - position.z) * 16
+        if dx < 16 and dz < 16 and dx <= range_pixels and dz <= range_pixels then
+            table.remove(self.projectiles, index)
+            return true
+        end
+    end
+    return false
 end
 
 function ProjectileRuntime:clear()

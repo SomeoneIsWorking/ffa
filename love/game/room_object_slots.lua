@@ -37,6 +37,17 @@ function Slots:allocate_npc()
     return { ok = true, object_id = object_id, runtime_slot = runtime_slot }
 end
 
+-- createObject 00:0A74 for an object with no NPC record: a boss's part. Nil when the table is full.
+function Slots:allocate_object()
+    local object_id = self:_free_records()
+    if object_id then self.object_in_use[object_id] = true end
+    return object_id
+end
+
+function Slots:release_object(object_id)
+    self.object_in_use[object_id] = nil
+end
+
 function Slots:release_npc(object_id)
     if type(object_id) ~= "number" or object_id ~= math.floor(object_id)
         or object_id < Slots.FIRST_OBJECT_ID or object_id >= Slots.OBJECT_LIMIT then

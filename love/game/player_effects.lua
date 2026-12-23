@@ -148,6 +148,7 @@ function PlayerEffects:_use_no_effect_item(item_id, animation_types)
         remaining, removed = consumed.remaining, consumed.removed
     end
     return { ok = true, item_id = item_id, no_effect = true, animation_type = animation_type,
+        attack_elements = self.item_definitions[item_id].element_mask or 0,
         remaining = remaining, removed = removed }
 end
 

@@ -26,6 +26,7 @@ function SessionLifecycle.clear(app)
     app.player_hurt = PlayerHurt.new()
     app.chest_scripts, app.touched_object_id, app.reset_requested = {}, nil, false
     app.next_room = nil -- wNextRoomOverride
+    app.boss_fight = nil
     app.player_object, app.shield_contact, app.last_shield_contact = nil, nil, nil
     app.projectile_runtime:clear()
     if app.shop_window then app.shop_window:close() end
@@ -57,7 +58,11 @@ function SessionLifecycle.start_new_game(app)
         function(flags, source, anchor, animation)
             return app.attack_collision:probe(flags, source, anchor, animation)
         end,
-        function(request_id) return app.audio_session:sound_effect(request_id) end)
+        function(request_id) return app.audio_session:sound_effect(request_id) end,
+        { heal_player = function(amount) assert(app.player_vitals:restore_health(amount).ok) end,
+            strike_projectile = function(position, range)
+                return app.projectile_runtime:strike(position, range)
+            end })
     app.projectile_runtime:configure(app.projectile_definitions, app.world, app.random_state,
         app.player_combat, app.prop_collision)
     app.player_menu:set_inventory(app.inventory)

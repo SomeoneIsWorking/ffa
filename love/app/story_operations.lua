@@ -4,6 +4,7 @@
 --
 -- `execute` answers `retry` for a guest handler that returned without fetching (the same opcode runs
 -- again next frame) and `complete = false` for one that counts frames; `tick` then drives it.
+local BossFight = require("love.app.boss_fight")
 local ChestScripts = require("love.app.scripted_chest")
 local JumpHandler = require("love.game.npc_object_jump_handler")
 local PlayerForm = require("love.game.player_form")
@@ -220,6 +221,12 @@ function HANDLERS:fade_to_white()
     local started = self.visual_effects:start_fade_to_white()
     if started.ok then self.active = self.visual_effects end
     return started
+end
+
+function HANDLERS:spawn_boss(command)
+    -- Offstage there is no ground to fight on; the script goes on as if the boss were not met.
+    if not self.app.room_session.active_room then return DONE end
+    return BossFight.spawn(self.app, command.operand)
 end
 
 -- FullReset: the session ends once this tick is over (love/app.lua), and the title screen opens.

@@ -14,15 +14,15 @@ end
 
 -- `colors` is part of the cache key: the Dark register changes the actor's pixels without changing
 -- its pose, and the decoded shade tables are interned, so identity is the transition.
-function SpriteGpu:draw(actor, pose, anchor, projection, kind, colors)
+function SpriteGpu:draw(actor, pose, anchor, projection, colors)
     if not pose then return end
     local entry = self.entries[actor]
-    if not entry or entry.pose ~= pose or entry.kind ~= kind or entry.colors ~= colors then
-        local vertices = SpriteGeometry.build(pose, kind, colors)
+    if not entry or entry.pose ~= pose or entry.colors ~= colors then
+        local vertices = SpriteGeometry.build(pose, colors)
         local mesh = #vertices > 0
             and love.graphics.newMesh(WorldMeshGpu.vertex_format(), vertices, "triangles", "static") or nil
         if entry and entry.mesh then entry.mesh:release() end
-        entry = { pose = pose, kind = kind, colors = colors, mesh = mesh }
+        entry = { pose = pose, colors = colors, mesh = mesh }
         self.entries[actor] = entry
     end
     entry.seen = self.frame

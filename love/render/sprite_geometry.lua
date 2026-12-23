@@ -3,10 +3,11 @@ local Projection = require("love.render.projection")
 local StatusPalette = require("love.render.status_palette")
 
 local SpriteGeometry = {}
-local OAM_X_FLIP = 0x20
+local OAM_X_FLIP, OAM_Y_FLIP = 0x20, 0x40
+local WIDTH, HEIGHT = 16, 16
 
-local function has_x_flip(attributes)
-    return math.floor((attributes or 0) / OAM_X_FLIP) % 2 == 1
+local function has_flag(attributes, flag)
+    return math.floor((attributes or 0) / flag) % 2 == 1
 end
 
 -- A source pixel is 1/16 of a world unit on screen. The billboard stands upright through its feet and is
@@ -26,27 +27,21 @@ end
 
 -- `colors` is the OBJ surface's shade-resolved colour table (love/render/status_palette.lua). Nil
 -- resolves to the Game Boy ramp's base.
-function SpriteGeometry.build(pose, kind, colors)
-    assert(kind == "actor" or kind == "projectile", "unknown sprite geometry kind")
-    local tile_count = #pose.tiles
-    local width = kind == "projectile" and math.min(2, tile_count) * 8 or 16
-    local height = kind == "projectile" and math.ceil(tile_count / 2) * 8 or 16
-    local flip_x = kind == "actor" and has_x_flip(pose.attr)
-    -- An actor is its two 8x16 OAM columns, left then right (love/assets/tile_2bpp.lua obj16_pair).
-    assert(kind ~= "actor" or (tile_count == 2 and #pose.tiles[1] == 128 and #pose.tiles[2] == 128),
-        "an actor pose is two 8x16 columns")
+function SpriteGeometry.build(pose, colors)
+    -- A sprite is its two 8x16 OAM columns, left then right (love/assets/tile_2bpp.lua obj16_pair); a flip
+    -- turns each column over in its own place, and FFA's rows already name them in flipped order.
+    assert(#pose.tiles == 2 and #pose.tiles[1] == 128 and #pose.tiles[2] == 128, "a sprite is two 8x16 columns")
+    local flip_x, flip_y = has_flag(pose.attr, OAM_X_FLIP), has_flag(pose.attr, OAM_Y_FLIP)
     local vertices = {}
-    for tile_index, pixels in ipairs(pose.tiles) do
-        local tile_x = ((tile_index - 1) % 2) * 8
-        local tile_y = math.floor((tile_index - 1) / 2) * 8
+    for column, pixels in ipairs(pose.tiles) do
         for pixel_index, color_index in ipairs(pixels) do
             if color_index ~= 0 then
                 local color, color_error = StatusPalette.resolve(colors, color_index)
                 assert(color, color_error)
-                local source_x = (pixel_index - 1) % 8
-                local x = flip_x and 7 - source_x or source_x
-                local y = math.floor((pixel_index - 1) / 8)
-                append_pixel(vertices, tile_x + x, tile_y + y, width, height, color)
+                local x, y = (pixel_index - 1) % 8, math.floor((pixel_index - 1) / 8)
+                if flip_x then x = 7 - x end
+                if flip_y then y = HEIGHT - 1 - y end
+                append_pixel(vertices, (column - 1) * 8 + x, y, WIDTH, HEIGHT, color)
             end
         end
     end

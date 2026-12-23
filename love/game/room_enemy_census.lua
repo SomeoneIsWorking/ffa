@@ -1,6 +1,5 @@
 -- wNumberOfLivingEnemies ($C5AF) and checkAllEnemiesDefeated 03:4BE0 over wNpcRuntimeData's records.
--- The guest also counts one for a live boss (wBossFirstObjectID != $FF); the port has no boss owner,
--- so that term is absent rather than assumed zero by a stand-in.
+-- A live boss (wBossFirstObjectID != $FF) counts one more.
 local Slots = require("love.game.room_object_slots")
 
 local Census = {}
@@ -15,11 +14,11 @@ function Census.new()
     return setmetatable({ living = 0 }, Census)
 end
 
-function Census.count(records)
+function Census.count(records, boss_alive)
     if type(records) ~= "table" or #records > Slots.RUNTIME_LIMIT then
         return nil, "enemy census requires at most eight NPC runtime records"
     end
-    local count = 0
+    local count = boss_alive and 1 or 0
     for _, record in ipairs(records) do
         local flags = type(record) == "table" and record.collision_flags
         if type(flags) ~= "number" or flags ~= math.floor(flags) or flags < 0 or flags > 0xFF then
@@ -32,8 +31,8 @@ end
 
 -- An unchanged count answers "not defeated"; a new count is stored and answers "defeated" only at
 -- zero. The checkForFollower branch at 03:4C26 is unreachable (cp $01 leaves NZ for a zero count).
-function Census:check(records)
-    local count, count_error = Census.count(records)
+function Census:check(records, boss_alive)
+    local count, count_error = Census.count(records, boss_alive)
     if not count then return failure(count_error) end
     if count == self.living then return { ok = true, all_defeated = false, count = count } end
     self.living = count

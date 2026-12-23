@@ -1,3 +1,4 @@
+local Metasprite = require("love.assets.metasprite")
 local Tile2bpp = require("love.assets.tile_2bpp")
 
 local Projectile = {}
@@ -159,6 +160,37 @@ function Projectile.decode_definition(rom, projectile_type)
     }
 end
 
+local function tile_order_byte(rom)
+    local base = Projectile.TILE_ORDER_BANK * 0x4000 - 0x4000
+    return function(address) return rom:byte(base + address + 1) end
+end
+
+-- projectileLoadTiles 09:41E9: the row's tiles, added to `tiles` under their VRAM numbers.
+function Projectile.load_tiles(rom, tiles, projectile_type)
+    local definition, definition_error = Projectile.decode_definition(rom, projectile_type)
+    if not definition then return failure(definition_error) end
+    local graphics = (definition.graphics.bank - Projectile.GRAPHICS_POINTER_BASE_BANK) * 0x4000
+        + definition.graphics.cpu_address - 0x4000
+    return Metasprite.load_tiles(rom, tiles, definition.graphics_tile_index, definition.graphics.tile_count,
+        graphics, definition.tile_order.cpu_address, tile_order_byte(rom))
+end
+
+-- The two frames of four directions a projectile shows. One in a set direction keeps frame 0 of its
+-- facing; a free one turns through all eight, one a step (09:4168).
+local function decode_poses(rom, definition)
+    local tiles, tile_error = Projectile.load_tiles(rom, {}, definition.projectile_type)
+    if not tiles then return failure(tile_error) end
+    local poses = {}
+    for frame = 0, 1 do
+        poses[frame] = {}
+        for direction_index = 0, 3 do
+            poses[frame][direction_index] = Metasprite.pose(tiles, definition.metatile_pointer.cpu_address,
+                frame, direction_index, tile_order_byte(rom)) or false
+        end
+    end
+    return poses
+end
+
 function Projectile.decode_definitions(rom)
     local definitions = {}
     for projectile_type = 0, Projectile.RECORD_COUNT - 1 do
@@ -166,6 +198,9 @@ function Projectile.decode_definitions(rom)
         if not definition then
             return failure(string.format("projectile type $%02x: %s", projectile_type, error_message))
         end
+        local poses, pose_error = decode_poses(rom, definition)
+        if not poses then return failure(pose_error) end
+        definition.poses = poses
         definitions[projectile_type] = definition
     end
     return { definitions = definitions }

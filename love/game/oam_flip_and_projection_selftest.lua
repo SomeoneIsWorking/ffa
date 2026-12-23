@@ -96,13 +96,18 @@ local function quad_column(vertex_x)
     return math.floor(exact + 0.5)
 end
 
+-- Bit 6 turns the columns over top to bottom, on its own; the X-flip checks leave it as the pose has it.
+local function y_flip_only(pose)
+    return pose.attr and math.floor(pose.attr / 0x40) % 2 * 0x40 or 0
+end
+
 -- The guest's X flip mirrors each 8x8 tile about that tile's own centre and leaves the decoded tile
 -- order alone, so quad for quad a flipped billboard leads with the same source pixel, mirrored inside
 -- its own tile band and one pixel wide. A mirror about the billboard centre would instead move the
 -- quad into the neighbouring band, and a reversed tile order would swap the two bands' contents.
 local function check_tiled_mirror(pose)
-    local carried = SpriteGeometry.build(pose, "actor")
-    local cleared = SpriteGeometry.build({ tiles = pose.tiles }, "actor")
+    local carried = SpriteGeometry.build(pose)
+    local cleared = SpriteGeometry.build({ tiles = pose.tiles, attr = y_flip_only(pose) })
     require_(#carried == #cleared,
         "the OAM attributes byte changed the billboard's opaque pixel count")
     for quad = 1, #carried, 6 do
@@ -126,7 +131,7 @@ end
 -- Whether an unflipped billboard's opaque pixels already sit on their own tile's mirror line. A pose
 -- that is self-mirrored would look the same flipped, so its flip would prove nothing.
 local function is_self_mirrored(pose)
-    local mesh = SpriteGeometry.build({ tiles = pose.tiles }, "actor")
+    local mesh = SpriteGeometry.build({ tiles = pose.tiles })
     local columns = {}
     for quad = 1, #mesh, 6 do
         local column = quad_column(mesh[quad][1])
@@ -183,8 +188,8 @@ local function check_oam_x_flip(rom)
             -- A form table carries no metasprite row, so it has no OAM byte to act on; either way
             -- the attributes byte alone decides, and clearing it must reproduce the pose exactly.
             unflipped = unflipped + 1
-            local carried = SpriteGeometry.build(pose, "actor")
-            local cleared = SpriteGeometry.build({ tiles = pose.tiles }, "actor")
+            local carried = SpriteGeometry.build(pose)
+            local cleared = SpriteGeometry.build({ tiles = pose.tiles, attr = y_flip_only(pose) })
             require_(#carried == #cleared,
                 "the OAM attributes byte changed the billboard's opaque pixel count")
             for index = 1, #cleared do
@@ -214,7 +219,7 @@ local function check_oam_x_flip(rom)
     require_(check_tiled_mirror(east) > 0, "the east-facing billboard is empty")
     require_(not is_self_mirrored(east),
         "the Rabbites' east-facing tiles are symmetric, so their mirror proves nothing")
-    local mesh = SpriteGeometry.build(east, "actor")
+    local mesh = SpriteGeometry.build(east)
     local left, right = math.huge, -math.huge
     for _, vertex in ipairs(mesh) do
         local x = projection:screen({ x = anchor.x + vertex[1], y = anchor.y + vertex[2],

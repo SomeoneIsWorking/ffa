@@ -455,6 +455,8 @@ assert(require("love.app.stage_design_selftest").run(real_fs, real_rom))
 assert(require("love.app.quest_area_selftest").run(real_fs, real_rom))
 assert(require("love.app.player_contact_selftest").run(real_fs, real_rom))
 assert(require("love.app.story_operations_selftest").run(real_fs, real_rom))
+assert(require("love.game.boss_runtime_selftest").run(real_rom))
+assert(require("love.app.boss_fight_selftest").run(real_fs, real_rom))
 assert(require("love.app.room_load_selftest").run(real_fs, real_rom))
 assert(require("love.app.room_touch_selftest").run(real_fs, real_rom))
 assert(require("love.app.attack_launch_selftest").run(real_fs, real_rom))
@@ -576,7 +578,7 @@ local unshielded_projectile = PlayerShieldBlock.projectile(
 assert(unshielded_projectile.ok and not unshielded_projectile.shielded)
 local projectile_spawn = projectile_runtime:spawn({ position = { x = 1, y = 0, z = 1 },
     direction = 1, owner_object_id = 7, projectile_type = 0 }, { x = 1.5, y = 0, z = 1 })
-assert(projectile_spawn.ok and projectile_spawn.spawned and #projectile_spawn.projectile.pose.tiles == 8)
+assert(projectile_spawn.ok and projectile_spawn.spawned and #projectile_spawn.projectile.pose.tiles == 2)
 local projectile_tick = projectile_runtime:tick({ x = 1.5, y = 0, z = 1 }, 0, {})
 assert(projectile_tick.ok and #projectile_tick.hits == 1 and projectile_tick.hits[1].damage == 11
     and #projectile_runtime.projectiles == 0)

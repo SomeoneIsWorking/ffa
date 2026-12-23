@@ -2,6 +2,8 @@
 -- equipped item or spell, the attack dispatch, NPCs and projectiles, the door check, the move and its
 -- object touch, the shield contact pass, area activation and the touch triggers.
 local AttackLaunch = require("love.app.attack_launch")
+local BossFight = require("love.app.boss_fight")
+local BossTick = require("love.app.boss_tick")
 local Input = require("love.input")
 local ObjectTouch = require("love.app.object_touch")
 local PlayerContact = require("love.app.player_contact")
@@ -50,13 +52,15 @@ local function tick_attack(app, frame, effect_requested)
     end
     -- bank01 $4eae-$4ede: gated on state $02, then $4eca runs the pass unconditionally,
     -- so an empty slot table still completes -- issue 0142's whole content.
-    app.attack_runtime:tick(app.targets)
+    app.attack_runtime:tick(BossFight.objects(app, true))
     app.attack:advance_attack_state(function()
         return app.attack_runtime.last_pass or { survivors = 0 }
     end)
 end
 
 local function tick_actors(app)
+    -- updateNPCsAndBoss 00:27CE runs the boss first.
+    BossTick.run(app)
     local npc_update = app.npc_runtime:tick(app.simulation.position, app.player_vitals.current_hp)
     assert(npc_update.ok, "NPC runtime failed")
     local settled = app.room_session:settle_actors(npc_update.chest_selections, app.npc_runtime,
@@ -67,7 +71,7 @@ local function tick_actors(app)
         assert(spawned.ok, spawned.error)
     end
     local player_facing = Simulation.FACING_INDEX[app.simulation.facing]
-    local projectile_update = app.projectile_runtime:tick(app.simulation.position, player_facing, app.targets,
+    local projectile_update = app.projectile_runtime:tick(app.simulation.position, player_facing, BossFight.objects(app),
         not PlayerContact.vulnerable(app))
     assert(projectile_update.ok, projectile_update.error)
     for _, hit in ipairs(projectile_update.hits) do

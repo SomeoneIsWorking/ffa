@@ -62,7 +62,8 @@ end
 
 function RoomFlow.check_all_enemies_defeated(app)
     if not app.room_session then return end
-    local checked = app.room_session:check_all_enemies_defeated(RoomFlow.script_running(app))
+    local checked = app.room_session:check_all_enemies_defeated(RoomFlow.script_running(app),
+        app.boss_fight ~= nil)
     assert(checked.ok, checked.error)
     if checked.story then
         local started = RoomFlow.start_story(app, app.room_session.current, checked.story)

@@ -21,20 +21,20 @@ NPC action rows that refuse by name (`call_03_4ef0`, `npcDeathAction` and the un
 |---|---|---|---|---|
 | 1 | Touching an enemy hurts: damage, knockback, blinking, no second hit meanwhile | opening arena | `playerCollisionHandling` 01:4F7B, `playerHit` 01:50AC, `playerDamagedEffect` 01:4B38 | runs |
 | 2 | Death: at 0 HP script_0007, then a reset | opening arena | `checkForPlayerDeath` 00:3E46 | runs |
-| 3 | Bosses, 21 of them, with their projectiles and their defeat scripts (`$FE`) | Jackal, script_00e6 | bank 04 4090-4738, `bossDataTable` 04:4739 | open |
+| 3 | Bosses, 21 of them, with their projectiles and their defeat scripts (`$FE`) | Jackal, script_00e6 | bank 04 4090-4738, `bossDataTable` 04:4739 | runs; `tools/check_boss_oracle.py` agrees with the guest on all 21 |
 | 4 | The opening itself: New Game runs script_0003, with name entry (`$C6`) | the first minute | `titleScreenIntroScrollEnd` 02:7CD8 | open |
-| 5 | Player poses and speed in scripts (`$84`-`$8B`, `$A3`-`$A6`), set position (`$x9`), `$DE`, `$DC`/`$DD` text lock | script_0531, 0536 | 00:0153-01F3, 00:123E, 00:15FB | open |
-| 6 | Scripted room scrolls (`$E8`-`$EB`) and `$EF` next-room override | the fall, script_0535/0536 | 00:0F5A, 00:0E7F | open |
+| 5 | Player poses and speed in scripts (`$84`-`$8B`, `$A3`-`$A6`), set position (`$x9`), `$DE`, `$DC`/`$DD` text lock | script_0531, 0536 | 00:0153-01F3, 00:123E, 00:15FB | runs |
+| 6 | Scripted room scrolls (`$E8`-`$EB`) and `$EF` next-room override | the fall, script_0535/0536 | 00:0F5A, 00:0E7F | runs |
 | 7 | A companion: `$9C`, follower object, its attacks and its Ask script | the girl, then Bogard | `giveFollower` 00:0F0A, `checkForFollower` 00:28C2 | open |
-| 8 | Chests with scripts: `$C9`-`$CB`, `$AF` | first caves | 00:390E, 00:2CE7 | open |
+| 8 | Chests with scripts: `$C9`-`$CB`, `$AF` | first caves | 00:390E, 00:2CE7 | runs |
 | 9 | Spike damage | first caves | issue 0172 | runs |
 | 10 | Weapon frames other than the sword's, chain pull, attack-tile scripts | Chain Flail, Mattock | `weaponAnimations` 01:5DCD, 01:5214, 01:5203 | open |
 | 11 | `$EC` into a room that still has live NPCs | various | `love/app/room_session.lua` | open |
-| 12 | `$ED`/`$EE` run the exit or all-killed script | script_01a0 | 00:0E77, 00:0E7B | open |
+| 12 | `$ED`/`$EE` run the exit or all-killed script | script_01a0 | 00:0E77, 00:0E7B | runs |
 | 13 | Chocobo, Chocobot, Chocoboat, minecart | Chocobo's egg | 01:5136-5195, 00:01A3-01DB | open |
 | 14 | The map screen (`$A9`, `$AC`-`$AE`) | any overworld room | 00:0D5F-1204 | open |
 | 15 | Will-charged special attacks, Lights items, ice | optional, later | `love/game/active_attack.lua` | open |
-| 16 | Screen effects: letterbox, dark, fade to white (`$B6`-`$B9`, `$BE`) | the falls, the ending | 00:0D8C, 00:1178, 00:10A7 | open |
+| 16 | Screen effects: letterbox, dark, fade to white (`$B6`-`$B9`, `$BE`) | the falls, the ending | 00:0D8C, 00:1178, 00:10A7 | runs |
 | 17 | The ending: script_019f into 053f-0541, `$FF`, `$C8` | the last room | 00:3B9E | open |
 | 18 | The save's gaps: follower, form, metatiles | first save | issue 0178, 02:73E4 | open |
 

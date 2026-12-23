@@ -277,11 +277,11 @@ end
 
 -- runRoomScriptIfAllEnemiesDefeated 03:4C30, once per frame. runRoomScriptOnAllEnemiesDefeated
 -- 00:24A7 marks the area cleared, then runScriptByIndex 00:31AD drops the script while one runs.
-function RoomSession:check_all_enemies_defeated(script_running)
+function RoomSession:check_all_enemies_defeated(script_running, boss_alive)
     if not self.current then return { ok = true, all_defeated = false } end
     local records, records_error = self.current.lifecycle:runtime_records()
     if not records then return failure(records_error) end
-    local checked = self.census:check(records)
+    local checked = self.census:check(records, boss_alive)
     if not checked.ok or not checked.all_defeated then return checked end
     self.history:mark_cleared()
     local story = self.current.all_enemies_defeated_story

@@ -86,6 +86,18 @@ local function place(map, cell_x, cell_row, width)
     return width and wide(cell_x, cell_row, width, map) or visit(map, cell_x, cell_row)
 end
 
+-- One of the 21 bosses, `ticks` after it was put into the New Game room.
+local function boss(boss_id, ticks)
+    return function(rom)
+        local app = new_game(rom)
+        local spawned = require("love.app.boss_fight").spawn(app, boss_id)
+        assert(spawned.ok, spawned.error)
+        app.player_hurt = require("love.app.room_story_activation_selftest").unharmed(app).player_hurt
+        for _ = 1, ticks do app:update(app.FIXED_STEP_SECONDS) end
+        return app
+    end
+end
+
 RenderCapture.SCENES = {
     ["hill-whole"] = wide(74, 38, 34),
     ["hill-hut"] = hillside(68, 36),
@@ -114,11 +126,13 @@ RenderCapture.SCENES = {
 
 -- Scenes made up on the command line: `cell-X-ROW` stands the player at a picture cell of the overworld, and
 -- `view-X-ROW-WIDTH` shows WIDTH cells of the hand-designed world around it. `place-MAP-X-ROW` and
--- `place-MAP-X-ROW-WIDTH` do the same on another guest map.
+-- `place-MAP-X-ROW-WIDTH` do the same on another guest map; `boss-ID-TICKS` is a boss that long into its fight.
 function RenderCapture.scene(name)
     if RenderCapture.SCENES[name] then return RenderCapture.SCENES[name] end
     local map, at_x, at_row, across = name:match("^place%-(%x%x)%-(%d+)%-(%d+)%-?(%d*)$")
     if map then return place(tonumber(map, 16), tonumber(at_x), tonumber(at_row), tonumber(across)) end
+    local boss_id, ticks = name:match("^boss%-(%d+)%-(%d+)$")
+    if boss_id then return boss(tonumber(boss_id), tonumber(ticks)) end
     local x, row = name:match("^cell%-(%d+)%-(%d+)$")
     if x then return hillside(tonumber(x), tonumber(row)) end
     local width

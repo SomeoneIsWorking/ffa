@@ -91,9 +91,8 @@ returning from (8,5) sets flag 7 so its setup spawns nothing; (9,8)'s `$00F7` ru
 10); the drop rule holds at the room session; (13,10) and (15,2) refuse `$C9` by name.
 
 Unreachable for lack of terrain: (9,8), (13,10) and (15,2) have no authored terrain, so their defeated
-scripts are proven hosted in (7,5)'s context, not in their own areas. Not ported: the boss term of
-`03:4BE0` (no boss owner), the follower move of `03:4C38`, `01:4B2B` and `01:4B31`, opcode `$AB`, and
-`$C9` SetChestOpenScript1, which the two reward chests still stop at.
+scripts are proven hosted in (7,5)'s context, not in their own areas. Since then the boss term of `03:4BE0` and `01:4B2B` run (`love/app/boss_fight.lua`), and `$AB` and
+`$C9` too (plan 0193). The follower move of `03:4C38` waits for followers.
 
 ## Decided
 

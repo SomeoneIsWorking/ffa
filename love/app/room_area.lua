@@ -1,6 +1,7 @@
 -- Installs the room session's current area into the live session: its actors as the targets, its
 -- lifecycle and chests, a chest session over them, and the NPC runtime. Walking into an area and a
 -- script's room load ($F3/$F4) both end here, so the two paths cannot disagree about what an area owns.
+local BossFight = require("love.app.boss_fight")
 local ChestSession = require("love.app.chest_session")
 
 local RoomArea = {}
@@ -9,6 +10,7 @@ function RoomArea.install(app, current)
     local chest_session, chest_error = ChestSession.new(current.lifecycle,
         app.world, app.simulation, app.message_controller, app.room_session.runner)
     if not chest_session then return { ok = false, error = chest_error } end
+    BossFight.enter_room(app, current.room)
     app.actors, app.targets = current.actors, current.actors
     app.room_npc_lifecycle = current.lifecycle
     app.chests = current.lifecycle.chests

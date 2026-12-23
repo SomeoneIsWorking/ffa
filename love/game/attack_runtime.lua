@@ -24,6 +24,8 @@ local AttackRuntime = {}
 AttackRuntime.__index = AttackRuntime
 
 AttackRuntime.SLOT_COUNT = 7
+-- 03:4724 and 04:44AE: the Blood Sword gives a quarter of the damage back as HP.
+AttackRuntime.BLOOD_SWORD_ID, AttackRuntime.IMMUNE_SFX = 9, 0x15
 
 -- bank00 initSpecialAttackTimer $2ec9 arms timer $01e0 from timerNew, bank01 useSpecialAttack
 -- $5a8f-$5a92 starts it, and bank01 gameStateSpecialAttack $4ddf is what checks it. The budget is
@@ -69,19 +71,23 @@ function AttackRuntime.new()
         homing_target = nil,
         attack_animation_frame = 0,
         frame_source = nil,
+        hooks = {},
     }, AttackRuntime)
 end
 
+-- `hooks`: heal_player(amount) and strike_projectile(position, range_pixels), which answers whether a
+-- projectile was there to be struck out of the air.
 -- `sound_effect_request` is the playback boundary, injected: the damage reaction's play_sfx id is
 -- handed to it at the moment the hit is applied, so it is dispatched once and never re-read from
 -- a field that still holds last tick's value.
 function AttackRuntime:configure(player_combat, random_state, source_projector, collision_query,
-    sound_effect_request)
+    sound_effect_request, hooks)
     self.player_combat = player_combat
     self.random_state = random_state
     self.source_projector = source_projector
     self.collision_query = collision_query
     self.sound_effect_request = sound_effect_request
+    self.hooks = hooks or {}
 end
 
 -- The player's attack occupies the slot its frame header names (bank01 playerAttackObjectInit
@@ -426,6 +432,8 @@ function AttackRuntime:_scan(slot, targets)
     }
     local hit = Combat.first_player_attack_hit(attack, targets or {})
     if not hit.hit then
+        -- projectileCollisionHandling's .test_hit 09:443C.
+        if self.hooks.strike_projectile then self.hooks.strike_projectile(attack.position, attack.range_pixels) end
         return true
     end
     self.last_hit_target = hit.target_id
@@ -458,9 +466,15 @@ function AttackRuntime:_publish_follow_up(targets)
     end
 end
 
+-- .immune 03:47EB: no damage, and the sound of it.
+function AttackRuntime:_turn_away()
+    self.last_hit_damage = 0
+    if type(self.sound_effect_request) == "function" then self.sound_effect_request(AttackRuntime.IMMUNE_SFX) end
+end
+
 function AttackRuntime:_apply_hit(targets, hit)
     if hit.shielded or not self.player_combat or not self.random_state then
-        self.last_hit_damage = 0
+        self:_turn_away()
         return
     end
     local target
@@ -471,17 +485,14 @@ function AttackRuntime:_apply_hit(targets, hit)
         end
     end
     assert(target, "attack collision resolved an absent target")
-    local stats = target.stats or {}
+    local stats, spell = target.stats or {}, self.spell_attack
     local damage
-    if self.spell_attack and self.spell_attack.no_effect then
-        error(string.format("the damage of item $%02X's attack frame on an NPC is not ported",
-            self.spell_attack.item_id))
-    elseif self.spell_attack then
-        local magic_input = { attack_power = self.spell_attack.magic_power,
-            magic_defense = stats.magical_defense or 0, attack_elements = self.spell_attack.attack_elements,
+    if spell and not spell.no_effect then
+        local magic_input = { attack_power = spell.magic_power,
+            magic_defense = stats.magical_defense or 0, attack_elements = spell.attack_elements,
             weapon_bonus_elements = self.player_combat.weapon_bonus_elements,
             weakness_mask = stats.weakness_mask or 0, immunity_mask = stats.immunity_mask or 0,
-            charge = self.spell_attack.will_used or 0, random_byte = 0,
+            charge = spell.will_used or 0, random_byte = 0,
             main_game_state = self.player_combat.main_game_state or 0 }
         damage = MagicDamage.resolve(magic_input)
         if damage.ok and not damage.elementally_immune and damage.base_damage > 0 then
@@ -489,17 +500,34 @@ function AttackRuntime:_apply_hit(targets, hit)
             damage = MagicDamage.resolve(magic_input)
         end
     else
+        -- An item that swings like a weapon (the Mattock, $48) strikes with the weapon's own power and its
+        -- own elements (getPlayerAttackElements 00:3DC0).
         local random_byte = self.random_state:next_byte()
         damage = WeaponDamage.resolve({ attack_power = self.player_combat.attack_power,
-            physical_defense = stats.physical_defense or 0, attack_elements = self.player_combat.attack_elements,
+            physical_defense = stats.physical_defense or 0,
+            attack_elements = spell and spell.attack_elements or self.player_combat.attack_elements,
             weapon_bonus_elements = self.player_combat.weapon_bonus_elements,
             weakness_mask = stats.weakness_mask or 0, immunity_mask = stats.immunity_mask or 0,
             charge = self.player_combat.will_charge, random_byte = random_byte })
     end
     assert(damage.ok, damage.error)
     self.last_hit_damage = damage.queued_damage
-    if damage.elementally_immune or damage.base_damage == 0 then
-        self.last_hit_damage = 0
+    local turned_away = damage.elementally_immune or damage.base_damage == 0
+    if not turned_away and not (spell and not spell.no_effect)
+        and self.player_combat.weapon_id == AttackRuntime.BLOOD_SWORD_ID and self.hooks.heal_player then
+        self.hooks.heal_player(math.floor(damage.queued_damage / 4))
+    end
+    if target.boss then
+        if turned_away then
+            self.last_hit_damage = 0
+            target.boss:refuse_hit()
+        else
+            target.boss:hit(damage.queued_damage)
+        end
+        return
+    end
+    if turned_away then
+        self:_turn_away()
         return
     end
     assert(Target.queue_damage(target, damage.queued_damage))

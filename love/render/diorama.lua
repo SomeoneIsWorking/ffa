@@ -1,6 +1,7 @@
 -- Composes one diorama frame: the table backdrop, the static scene, contact shadows and sprites, all
 -- resolved through the active colour scheme, optionally through the tilt-shift lens.
 local Diorama = {}
+local BossFigure = require("love.render.boss_figure")
 local ContactShadow = require("love.render.contact_shadow")
 local PlayerRender = require("love.render.player")
 local Projection = require("love.render.projection")
@@ -45,16 +46,23 @@ function Diorama.sprite_anchor(world, position, stage)
     return { x = projected.x, y = projected.y, z = projected.z }
 end
 
-local function draw_sprites(world, list, projection, kind, colors, anchors, stage)
+local function draw_sprites(world, list, projection, colors, anchors, stage)
     for _, item in ipairs(list or {}) do
-        if item.active ~= false then
+        if item.active ~= false and not item.out_of_view then
             local anchor = Diorama.sprite_anchor(world, item.position, stage)
             if anchor then
                 if anchors and not anchor.climbing then anchors[#anchors + 1] = anchor end
-                sprite_gpu:draw(item, item.pose, anchor, projection, kind, colors)
+                sprite_gpu:draw(item, item.pose, anchor, projection, colors)
             end
         end
     end
+end
+
+local function draw_boss(world, runtime, projection, colors, anchors, stage)
+    local sprites, feet = BossFigure.layout(runtime,
+        function(position) return Diorama.sprite_anchor(world, position, stage) end)
+    for _, sprite in ipairs(sprites) do sprite_gpu:draw(sprite.item, sprite.pose, sprite.anchor, projection, colors) end
+    for _, anchor in ipairs(feet) do anchors[#anchors + 1] = anchor end
 end
 
 -- A hand-designed room no larger than FFA's screen is shown whole and still, its far wall just under the status bar.
@@ -67,7 +75,7 @@ function Diorama.focus(stage, anchor)
 end
 
 -- `presentation` holds the overworld's art (`outdoor_art`), the active colour scheme, the settings (tilt_shift, contact_shadows,
--- diorama_base) and the voxel tree standing where AoM has trees.
+-- diorama_base), the voxel tree standing where AoM has trees and the boss being fought.
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
     presentation)
     local scheme, settings = presentation.scheme, presentation.settings
@@ -98,13 +106,18 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         local anchors = {}
         if not player_anchor.climbing then anchors[1] = player_anchor end
         local standing = {}
-        draw_sprites(world, actors, projection, "actor", npc_colors, standing, stage)
-        draw_sprites(world, chests, projection, "actor", npc_colors, standing, stage)
-        draw_sprites(world, projectiles, projection, "projectile", projectile_colors, nil, stage)
+        draw_sprites(world, actors, projection, npc_colors, standing, stage)
+        draw_sprites(world, chests, projection, npc_colors, standing, stage)
+        if presentation.boss then
+            -- A struck boss flickers through the Dark status's own object palette, $bf (00:04BE).
+            draw_boss(world, presentation.boss, projection, StatusPalette.object_colors(registers,
+                presentation.boss:flickers(), scheme:sprite_ramp("npc")), standing, stage)
+        end
+        draw_sprites(world, projectiles, projection, projectile_colors, nil, stage)
         for _, anchor in ipairs(standing) do anchors[#anchors + 1] = anchor end
         local pose = PlayerRender.pose(player.poses, player)
         if pose and not PlayerRender.hidden(player) then
-            sprite_gpu:draw(player, pose, player_anchor, projection, "actor", player_colors)
+            sprite_gpu:draw(player, pose, player_anchor, projection, player_colors)
         elseif not pose then
             local px, py = projection:screen(player_anchor)
             PlayerRender.draw_fallback(player, px, py, projection.scale)
