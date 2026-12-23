@@ -69,7 +69,7 @@ area i isle     -1     $24  -1 walk
 area l lower    -3     $00  -3 walk
 area ~ river    -1.25  $17  -  water
 area v lowriver -3.25  $17  -  water
-area q pond     -1.5   $17  -  water
+area q pond     -1.25  $17  -  water
 # Ground that is seen and never walked: the lake's shore, the woods below the desert, the yards behind
 # the huts, and rock.
 area r west     10     $41  -  rock

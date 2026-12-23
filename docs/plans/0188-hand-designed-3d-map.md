@@ -79,6 +79,12 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
 8. The rest of the overworld, sheet by sheet, each drawn by hand by one designer and reviewed as a player would:
    - first the four round the hillside: north (desert, rooms 6-9, 0-2), east (9-12, 3-7), south (4-8, 8-10), west (3-5, 2-7);
    - then outward to the coasts. The AoM-drafted rooms go as they are covered.
+   - South done 2026-12-23, `00-south.stage`, rooms (3..8, 8..10): the great lake with its islands and rivers, Menos behind its
+     palisade, the sands with their pool and palms, and the vine's shelf. FFA's black band is a chasm: its room's script and the
+     people of Menos tell of a valley full of poison gas, so vapour lies on its dark floor (`love/render/stage_chasm.lua`, record
+     `vapour`; palms in `love/render/stage_grove.lua`). The chasm goes on north into the west sheet at x 39-40. The hillside's
+     `pond` is now -1.25, level with the rivers it joins. The vapour does not yet clear with script flag 05.0. No east-west
+     bridge lies in these rooms; the nearest is at row 92.
 
 ### Heights across the world (2026-12-23)
 
