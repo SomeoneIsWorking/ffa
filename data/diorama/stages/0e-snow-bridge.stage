@@ -1,0 +1,93 @@
+# The snow bridge: map $0E, rooms (4..5, 4), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# A natural bridge between two caves of the ice mountain: 0b(2,0) at x 42 and 0a(2,0) at x 57.
+#
+# How FFA's picture was read
+# - $0d is bare snow, a shelf two to three cells wide. $11 under it is its lit edge, and $0c, before it and behind it, is a chasm with no floor to be seen.
+# - The single $12 at x 46 and 52, and the pairs at x 41, 43, 56 and 58 below, are pillars of rock standing in the dark.
+# What was decided
+# - The chasm runs from north to south under the shelf, nine deep. The two notches in the shelf's edge are places where it has broken off.
+# - Invented: the far wall with its summits, the near rim, which lies lower than the shelf, and the pines.
+stage snow-bridge map=0e rooms=4,4:5,4 origin=28,20 colours=hillside apart=1
+
+colour snow $25 $23 $3d $3e $35 $0f
+colour rock $11 $12 $21 $42
+
+#    letter name           level picture row ground
+area S bridge-shelf        0     $25  0  walk face=$42
+area N bridge-step         0.8   $25  -  rock face=$42
+area M bridge-shoulder     2.2   $25  -  rock face=$42
+area K bridge-mass         4     $25  -  rock face=$42
+area k bridge-rim         -1.6   $25  -  rock face=$42
+area j bridge-low-rim     -3     $25  -  rock face=$42
+area ~ bridge-chasm       -9     $41  -  rock
+
+#        x 28        38        48        58        68        
+#          |         |         |         |         |
+plan 20  KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
+plan 21  KKKKKKKKKMMKKKKKKKKKKKKMMMKKKKKKKKKKKKMMKKKKK
+plan 22  MKKKKKKKMMMMMMMKKKKKKKKMMMMKMKKKKKKKKMMMMKKKK
+plan 23  MMKKMMMMM~~MMMMMKKKMMMMM~MMMMMKKKMMMMM~~MMMMM
+plan 24  ~MMMMMMMM~~~MMMMMKMMMMM~~~MMMMMKMMMMM~~~~MMMM
+plan 25  ~MMMM~MM~~~~~~~~MMM~~M~~~~~~~~MMMM~~~~~~~~~~M
+plan 26  ~~MM~~~~~M~~~~~~MM~~~~~~~~~~~~~MM~~M~~~~~~~~~
+plan 27  ~~~~~~~~MM~~M~~~~~~~~~~~~~~~~~~M~~MM~MM~~~~~~
+plan 28  ~~~~MM~MMMMMM~~~~~~~~~~~~~~~~~MMMMMMMMM~~~~~~
+plan 29  ~~~~MMMMKMMKM~MM~~~~~~~~~~~~~~MMMKKMMKMMMM~~~
+plan 30  ~~~MMMMKKMKKMMMM~~~~~~~~~~~~KKKKKKKKKKMMMM~~~
+plan 31  ~~~MMMKKKKKKKKKK~~~~~~~~~~~~KKKKKKKKKKMKM~~~~
+plan 32  ~~MMMKKKKKKKKKKK~~~~~~~~~~~MKKKKKKKKKKKKM~~~~
+plan 33  ~~MMMKKKKKKKKKKKM~~~~~~~~~~MKKKKKKKKKKKKMMM~~
+plan 34  ~~MMMKKKKKKKKKKKMSSSSSSSSSSNMSKKKKKKKKKKMMM~~
+plan 35  ~~~MKKKKKKKKKMSSSSSSSSSSSSSSSSMKKKKKKKKMMM~~~
+plan 36  ~~~MMMKKKKKKMSSS~~~~SSSS~~~~SSSkKKKKKKKMMM~~~
+plan 37  ~~~MMMKKKKKKjj~~~~~~~~~~~~~~~~~jKKKKKKMMMM~~~
+plan 38  ~~~MMMKKMKKKj~~~~~~~~~~~~~~~~~jjMMMKKMMMM~~~~
+plan 39  ~~~~~kkkkjjj~j~~~~~~~~~~~~~~~~~~jjjjkkkk~~~~~
+plan 40  ~~~~~kkkkjjjjj~~~~~~~~~~~~~~~~~jj~jjk~kk~~~~~
+plan 41  ~~~~~~~~kj~~j~~~~~~~~~~~~~~~~~~~~~jj~~k~~~~~~
+plan 42  ~~~~~~~~k~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 43  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 44  ~~j~~~~~~~~~~~~~j~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 45  ~jjj~~~~~~~~~~~jjj~~~~~~~jj~jjj~~~~~~~jjjjjj~
+plan 46  jjkkjjjj~~~jjjjkkj~~j~~~jjjjjkj~~~~~~jjkjjjj~
+plan 47  jkkkkjjjj~jjkjkkkkjjjj~jjkkkkkkjjjjjjjkkkkkkj
+plan 48  kkkkkkkkjjjkkkkkkkkkkjjjkkkkkkkkjkkjjkkkkkkkk
+plan 49  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+plan 50  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+plan 51  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+plan 52  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+
+wedge 36 21 se M  39 21 sw M  54 21 sw M  65 21 se M  68 21 sw M  29 22 sw M  35 22 se M  43 22 sw M
+wedge 50 22 se M  55 22 sw M  57 22 sw M  64 22 se M  69 22 sw M  30 23 sw M  31 23 se M  39 23 sw ~
+wedge 44 23 sw M  46 23 se M  51 23 se ~  53 23 sw ~  58 23 sw M  60 23 se M  65 23 se ~  68 23 sw ~
+wedge 36 24 se ~  40 24 sw ~  45 24 sw M  50 24 se ~  54 24 sw ~  59 24 sw M  64 24 se ~  69 24 sw ~
+wedge 29 25 sw ~  32 25 se ~  34 25 sw ~  35 25 se ~  46 25 se ~  49 25 sw ~  58 25 sw ~  61 25 se ~
+wedge 30 26 sw ~  31 26 se ~  37 26 ne ~  44 26 sw ~  45 26 se ~  60 26 se ~  63 26 ne ~  36 27 nw ~
+wedge 40 27 ne ~  62 27 nw ~  65 27 nw ~  66 27 ne ~  32 28 nw ~  33 28 ne ~  35 28 nw ~  58 28 nw ~
+wedge 36 29 ne M  39 29 ne M  42 29 nw ~  43 29 ne ~  61 29 nw M  62 29 ne M  65 29 ne M  69 29 ne ~
+wedge 31 30 nw ~  35 30 nw M  38 30 nw M  56 30 nw ~  69 30 se ~  34 31 nw M  67 31 ne M  30 32 nw ~
+wedge 33 32 nw M  55 32 nw ~  44 33 ne ~  56 33 sw M  70 33 ne ~  30 34 sw ~  44 34 se S  55 34 sw S
+wedge 56 34 se S  67 34 se M  70 34 se ~  32 35 sw M  40 35 se M  41 35 se S  58 35 sw S  66 36 se M
+wedge 41 37 se ~  65 37 se M  69 37 se ~  31 38 sw ~  39 38 se j  40 38 se ~  58 38 sw ~  60 38 sw j
+wedge 68 38 se ~  41 39 ne ~  33 40 sw ~  41 40 se ~  59 40 sw ~  60 40 se ~  64 40 se ~  67 40 se ~
+wedge 37 41 se ~  40 41 sw ~  62 41 sw ~  63 41 se ~  66 41 sw ~  36 42 sw ~  30 44 ne ~  44 44 ne ~
+wedge 29 45 nw ~  31 45 ne ~  43 45 nw ~  45 45 ne ~  53 45 nw ~  54 45 ne ~  56 45 nw ~  58 45 ne ~
+wedge 66 45 nw ~  71 45 ne ~  30 46 nw j  31 46 ne j  35 46 ne ~  39 46 nw ~  43 46 nw j  44 46 ne j
+wedge 48 46 ne ~  52 46 nw ~  57 46 ne j  65 46 nw ~  67 46 ne j  29 47 nw j  32 47 ne j  36 47 ne ~
+wedge 38 47 nw ~  40 47 ne j  42 47 nw j  45 47 ne j  49 47 ne ~  51 47 nw ~  53 47 nw j  58 47 ne j
+wedge 66 47 nw j  71 47 ne j  35 48 ne j  39 48 nw j  48 48 ne j  52 48 nw j  59 48 ne j  61 48 nw j
+wedge 62 48 ne j  65 48 nw j
+
+cave 42 34
+decided 42 34 the cave's mouth, entered by touching it
+cave 57 33
+decided 57 33 the cave's mouth, entered by touching it
+
+# Pillars of rock in the dark, behind the shelf and before it.
+snowstack 46.5 30.8 1.2 9.6  52.5 30.2 1.3 10.6  49.3 27.8 1 8.2
+snowstack 41.6 40.6 0.9 7.4  44 41.6 1.1 8  46.6 40.2 1.2 8.3  52.6 40.6 1.2 8  56.3 41.2 1 8.2  58.4 40.6 0.9 7.2  49.6 42.8 1.1 6.8
+# The summits over the caves and along the far wall.
+snowpeak 37.4 31.4 3 5.4  34.4 34.4 2.2 3.8  40.6 30.4 1.7 3  33.6 30.4 2 4.4  62.4 30.4 3 5.8  65.8 33.6 2.2 4  59 29.4 1.6 2.6  67 29.6 2 4.6
+snowpeak 44.6 21.8 2.4 4.6  50.4 21.2 2.6 5.4  55.4 22 2 3.8  40.4 23.4 1.5 2.6
+snowpine 41 32  43 32  58 32  59 34  36 37  37 38  64 37  63 38  32 38  68 37
+snowpine 34 48  38 49  42 50  47 49  53 49  58 50  63 49  67 48  44 48  55 48  36 51  50 51  61 51  69 50

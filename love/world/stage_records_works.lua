@@ -161,7 +161,7 @@ return function(Parser, key, picture)
     end
 
     -- Pinnacles of rock, bare or snowed on: x z of the middle, their reach at the foot, and height.
-    for _, kind in ipairs({ "peak", "snowpeak" }) do
+    for _, kind in ipairs({ "peak", "snowpeak", "stack", "snowstack" }) do
         Parser[kind] = function(stage, row, where)
             assert(#row > 1 and #row % 4 == 1, where .. ": " .. kind .. "s are x z width height")
             for index = 2, #row, 4 do
