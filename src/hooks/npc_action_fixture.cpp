@@ -137,8 +137,8 @@ bool NpcActionFixture::make_case(std::uint8_t action, NpcCollisionOutcome collis
     }
     const bool supported = action == 0x04 || action == 0x05 || action == 0x0E || action == 0x0F ||
                            (action >= 0x20 && action <= 0x3F) || (action >= 0x44 && action <= 0x5F) ||
-                           (action >= 0x64 && action <= 0x7F) || (action >= 0x90 && action <= 0x9F) || (action >= 0xB0 && action <= 0xBF) ||
-                           (action >= 0xC4 && action <= 0xDF);
+                           (action >= 0x64 && action <= 0x7F) || (action >= 0x90 && action <= 0x9F) ||
+                           (action >= 0xB0 && action <= 0xBF) || (action >= 0xC4 && action <= 0xDF);
     if (!supported) {
         error = std::format("${:02x} is not a supported NPC oracle action", action);
         return false;
