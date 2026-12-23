@@ -25,6 +25,7 @@ function ModalLadder.advance_player_menu(app, frame)
         return false
     end
     local action = app.player_menu:handle(frame.newly_pressed_buttons)
+    if action and action.kind == "options" then app:toggle_options() end
     if action and action.kind == "execute" then
         local result = app.save_controller:execute(action.operation, action.slot)
         if result.ok then

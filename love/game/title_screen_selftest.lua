@@ -164,9 +164,9 @@ function Selftest.run()
         "an empty slot must show the store's reason")
     assert(app.title_screen:handle(Input.B).kind == "cancel")
     -- Cancelling puts the cursor back on New Game, and the cursor wraps at both ends, so UP from the
-    -- first entry lands on Continue and DOWN returns to New Game.
+    -- first entry lands on Options and DOWN returns to New Game.
     assert(app.title_screen:handle(Input.UP).kind == "changed")
-    assert(app.title_screen:view().options[2].selected, "UP from New Game must land on Continue")
+    assert(app.title_screen:view().options[3].selected, "UP from New Game must land on Options")
     assert(app.title_screen:handle(Input.DOWN).kind == "changed")
     assert(app.title_screen:view().options[1].selected, "DOWN must wrap back onto New Game")
 

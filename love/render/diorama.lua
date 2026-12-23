@@ -29,7 +29,7 @@ local function scene_for(world, props, art, with_base, tree)
     return cached_scene
 end
 
-local function stage_scene_for(stage, art, outdoor)
+local function stage_scene_for(stage, art, outdoor, ffa_vines)
     local cached = stage_scenes[stage]
     if not cached or cached.metatiles ~= art.metatiles then
         if cached then cached.scene:release() end
@@ -37,6 +37,7 @@ local function stage_scene_for(stage, art, outdoor)
         stage_scenes[stage] = cached
     end
     cached.scene:dress(art)
+    cached.scene:grow(ffa_vines)
     if shown[1] ~= stage then
         for index = #shown, 1, -1 do if shown[index] == stage then table.remove(shown, index) end end
         table.insert(shown, 1, stage)
@@ -104,7 +105,7 @@ function Diorama.sliding_focus(stage, anchor, now)
 end
 
 -- `presentation` holds the overworld's art (`outdoor_art`), the active colour scheme, the settings (tilt_shift, contact_shadows,
--- diorama_base), the voxel tree standing where AoM has trees, and the camera's `lean` (love/render/projection.lua).
+-- diorama_base, ffa_vines), the voxel tree standing where AoM has trees, and the camera's `lean` (love/render/projection.lua).
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
     presentation)
     local scheme, settings = presentation.scheme, presentation.settings
@@ -120,7 +121,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local npc_colors = StatusPalette.base_colors(scheme:sprite_ramp("npc"))
     local projectile_colors = StatusPalette.base_colors(scheme:sprite_ramp("projectile"))
     local base_ramp = scheme:base_ramp()
-    local scene = stage and stage_scene_for(stage, art, presentation.outdoor_art)
+    local scene = stage and stage_scene_for(stage, art, presentation.outdoor_art, settings:get("ffa_vines"))
         or scene_for(world, props, art, settings:get("diorama_base"), presentation.tree)
     local focus, leaving = Diorama.sliding_focus(stage, player_anchor, love.timer and love.timer.getTime() or 0)
     leaving = not presentation.view and leaving and stage_scenes[leaving] or nil

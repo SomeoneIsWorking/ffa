@@ -58,6 +58,8 @@ end
 
 function FrameView.draw(app)
     local width, height = love.graphics.getDimensions()
+    -- What the last frame drew last, a menu's text, would tint this one.
+    love.graphics.setColor(1, 1, 1, 1)
     if app.error_message then
         love.graphics.clear(0.035, 0.047, 0.075, 1)
         love.graphics.setColor(1, 0.45, 0.4, 1)
@@ -73,9 +75,10 @@ function FrameView.draw(app)
     -- cannot exist without a decision, so the gameplay view is unreachable from here.
     if not app.simulation then
         draw_title(app, width, height)
-        return
+    else
+        draw_session(app, width, height)
     end
-    draw_session(app, width, height)
+    NativeMenuRender.draw(app.options_menu:view(app.settings), width, height)
 end
 
 return FrameView

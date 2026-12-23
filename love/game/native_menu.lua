@@ -8,6 +8,7 @@ NativeMenu.PAGE_COUNT = 4
 NativeMenu.SYSTEM_OPTIONS = {
     { operation = "save", slot = 1 }, { operation = "save", slot = 2 },
     { operation = "load", slot = 1 }, { operation = "load", slot = 2 },
+    { operation = "options", label = "Options" },
 }
 
 function NativeMenu.new(inventory, equipment_changed)
@@ -67,7 +68,7 @@ function NativeMenu:entries()
         local result = {}
         for index, option in ipairs(NativeMenu.SYSTEM_OPTIONS) do
             result[index] = { operation = option.operation, slot = option.slot,
-                label = string.format("%s slot %d", option.operation == "save" and "Save" or "Load", option.slot) }
+                label = option.label or string.format("%s slot %d", option.operation == "save" and "Save" or "Load", option.slot) }
         end
         return result
     end
@@ -136,6 +137,10 @@ function NativeMenu:_select(entries)
         return { kind = "changed", selected = false }
     end
     local entry = entries[self.cursor]
+    if entry.operation == "options" then
+        self:close()
+        return { kind = entry.operation }
+    end
     if self.page == NativeMenu.SYSTEM then
         local command = { operation = entry.operation, slot = entry.slot }
         if not self.pending_command or self.pending_command.operation ~= command.operation

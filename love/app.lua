@@ -26,6 +26,7 @@ local FrameView = require("love.app.frame_view")
 local CameraLean = require("love.app.camera_lean")
 local Diorama = require("love.render.diorama")
 local ColourScheme = require("love.render.colour_scheme")
+local OptionsMenu = require("love.app.options_menu")
 local Settings = require("love.app.settings")
 local FfaFont = require("love.render.ffa_font")
 local StatusHud = require("love.render.status_hud")
@@ -113,6 +114,7 @@ function App.new(filesystem, arguments)
         error_message = nil,
         rom_ready = false,
         settings = Settings.load(),
+        options_menu = OptionsMenu.new(),
         colours = nil,
     }, App)
     local rom_store
@@ -141,7 +143,8 @@ end
 -- the session never sees the button that started it.
 function App:advance_title_screen()
     if not self.title_screen:is_active() then return end
-    self.title_screen:handle(self.input:consume_frame().newly_pressed_buttons)
+    local result = self.title_screen:handle(self.input:consume_frame().newly_pressed_buttons)
+    if result.kind == "options" then self:toggle_options() end
 end
 
 -- Decodes the presentation assets and opens the startup menu. It installs no player owner and no
@@ -208,14 +211,23 @@ function App:colour_scheme()
 end
 
 function App:keypressed(key)
-    if self.settings:handle_key(key) ~= nil then return end
     if not self.rom_ready then
         local setup_result = self.rom_setup:keypressed(key)
         if setup_result.handled ~= false then
             return
         end
     end
+    if key == "escape" then
+        self:toggle_options()
+        return
+    end
     self.input:keypressed(key)
+end
+
+-- Presses made before it opened or closed belong to neither side.
+function App:toggle_options()
+    self.options_menu:toggle()
+    self.input:consume_frame()
 end
 
 function App:textinput(text)
@@ -248,6 +260,11 @@ function App:update(delta_seconds)
         self.control:poll_input(self.input)
     end
     if not self.rom_ready then
+        self:publish_control()
+        return
+    end
+    if self.options_menu:is_open() then
+        self.options_menu:handle(self.input:consume_frame().newly_pressed_buttons, self.settings)
         self:publish_control()
         return
     end

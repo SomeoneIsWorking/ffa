@@ -84,13 +84,15 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
 - Corrected by the user: the bridge from west to east had seams and ugly posts, and its first repair, smooth boards with turned posts, moved
   too far from FFA; FFA's own tile laid on it repeated and was flat. It is a bridge of its own after FFA's: uneven round logs, each different, in
   FFA's pixels, a pixel of gap between them, strung on two thin dark ropes that run on in one line near the tops of the logs and come down to small square stakes in the banks (round pegs with disc tops looked wrong), no rail (`love/render/stage_log_bridge.lua`); the north-south bridges are the same logs lying across the way, three to a cell as FFA draws them, without the rail, posts and arch they had (seen from the camera the arch crowded the northern logs and parted the southern ones). A thing given a body still has to resemble FFA's drawing of it, pixels and all.
-- The camera leans a few degrees round the hero as a controller's gyro or the mouse turns, and settles back (F3 switches it off; `love/app/camera_lean.lua`);
+- The camera leans a few degrees round the hero as a controller's gyro or the mouse turns, and settles back (the options menu switches it off; `love/app/camera_lean.lua`);
   at the user's wish, so the diorama looks solid. East and west sides of cliffs, which the still camera never saw, are built for it (`Builder:side_faces`).
 - Beside the chasm's bridge a block of rock stood before the path; FFA's dark rock there is the ledge's southern edge falling away.
   The same went for some 175 more cells, mostly of the overworld: 170 cells of rock south of a path are a step or two lower now, and where a real cliff
   stands before the way (33 cells) the hero's outline shows through it (`SpriteGpu:draw_behind`).
 - The vines are custom 3D ones, at the user's wish, after drawn ends were disliked twice and FFA's tile cut free of its rock showed seams and stray pixels:
   two round stems twine out of the turf, over the edge and down to the foot, folded leaves standing off them; a free vine thins to a tip (`love/render/stage_vine.lua`).
+  FFA's own vine, also liked, is the other choice (options menu, setting `ffa_vines`): its tile pixel for pixel, every pixel a small block, the stem round and
+  the leaves lifting off the rock (`love/render/stage_ffa_vine.lua`).
 - Rock tops in a ruled black frame read as dark squares ("don't bring me joy"). Rough rock now ends in its own broken dark pixels under loose stones, turf in dark leaf; only dressed stone keeps the line (`Builder:brink`, `love/render/stage_crag.lua`).
 - Rock had been laid over the lower part of four stairs, so the way looked blocked; a stage that
   does so no longer loads (`love/world/stage_records.lua`), and no peak leans over stairs or a path beside it.

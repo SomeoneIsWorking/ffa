@@ -108,6 +108,11 @@ RenderCapture.SCENES = {
     ["bogards-house"] = bogards_house(45),
     ["bogards-shutter"] = bogards_house(180),
     spawn = new_game,
+    options = function(rom)
+        local app = hillside(72, 41)(rom)
+        app.options_menu:toggle()
+        return app
+    end,
     topple = topple,
     ["topple-inn"] = topple_inn,
     cave = cave,
@@ -145,6 +150,7 @@ function RenderCapture.from_arguments(arguments)
         rom_path = assert(argument_value(arguments, "--capture-rom"), "--capture-scene needs --capture-rom PATH"),
         output = assert(argument_value(arguments, "--capture-output"), "--capture-scene needs --capture-output PATH"),
         colour_mode = argument_value(arguments, "--capture-colour") or Settings.DEFAULTS.colour_mode,
+        ffa_vines = argument_value(arguments, "--capture-vines") == "ffa",
         frames = 0,
         lean = lean and { math.rad(tonumber(lean:match("^[^,]+"))), math.rad(tonumber(lean:match("[^,]+$"))) } or nil,
     }, RenderCapture)
@@ -152,14 +158,14 @@ function RenderCapture.from_arguments(arguments)
 end
 
 -- The App standing in the scene. The ROM is read and validated, never installed into the player's
--- storage, and the settings are the defaults with the asked colour mode, never the player's file.
+-- storage, and the settings are the defaults with the asked colour mode and vines, never the player's file.
 function RenderCapture:stage()
     local validation = RomSource.read_path(self.rom_path)
     assert(validation.ok, validation.error)
     local app = RenderCapture.scene(self.scene)(validation.bytes)
     self.app = app
     if self.lean then app.camera_lean = CameraLean.fixed(self.lean[1], self.lean[2]) end
-    app.settings = Settings.load(Settings.memory_store("colour_mode " .. self.colour_mode .. "\n"))
+    app.settings = Settings.load(Settings.memory_store("colour_mode " .. self.colour_mode .. "\nffa_vines " .. tostring(self.ffa_vines) .. "\n"))
     return app
 end
 
