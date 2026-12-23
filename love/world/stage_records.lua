@@ -16,7 +16,7 @@ StageRecords.PLANTS = { tree = 0x37, fellable = 0x7F, bush = 0x36, aloe = 0x46, 
     marshleaf = 0x45, shell = 0x1B, boulder = 0x3B,
     post = 0x4E, palisade = 0x4F, entrance = 0x7C }
 -- Those FFA has no picture of.
-StageRecords.INVENTED_PLANTS = { "snowpine" }
+StageRecords.INVENTED_PLANTS = { "snowpine", "snag" }
 -- A plan cell another sheet holds, or nobody does yet.
 local ELSEWHERE = "."
 

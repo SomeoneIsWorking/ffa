@@ -18,7 +18,7 @@ sheets of one continuous world (`love/world/stage.lua` joins them); an `indoors=
 ## The records
 
 `stage NAME map=XX rooms=x0,y0:x1,y1[+more] origin=x,z [colours=SHEET] [indoors=1]`,
-`colour CLASS $xx…`, `area LETTER NAME level $top row|- walk|water|rock [face=$xx] [growth=sedge|rank|scree|shells|bracken]` (what grows or lies on it: marsh sedge, long grass, broken stone, shell sand, the bracken of a wild wood), `plan z LETTERS` (`.` is not this sheet's),
+`colour CLASS $xx…`, `area LETTER NAME level $top row|- walk|water|rock [face=$xx] [growth=sedge|rank|scree|shells|dead|bracken]` (what grows or lies on it: marsh sedge, long grass, broken stone, shell sand, dead mud, the bracken of a wild wood), `plan z LETTERS` (`.` is not this sheet's),
 `wedge x z corner LETTER…` (any number to a line), `climb vine|stairs x z top bottom [depth=N]`, `bridge x z0 z1 north south row`, `trail x0 x1 row z0 z1 NORTH SOUTH` (one picture row of a mountain path stretched over the cells z0..z1, for two grounds whose rows lie apart;
 the plan draws its steps as unwalked ground), `fall x0 x1 z top bottom`,
 `shade x0 x1 z`, `hut x0 x1 z area door`, `castle x0 x1 z area door [gate=open|shut] [towers=2] [wall=5] [depth=3] [style=palace]`
@@ -29,7 +29,7 @@ the plan draws its steps as unwalked ground), `fall x0 x1 z top bottom`,
 over water the river runs in; needs a `decided` for its picture cell),
 `span x0 x1 z area` (a plank bridge on struts, high over water), `ivy x z top bottom` (vine in rock nobody climbs, between two heights),
 `flowers x z…` (walked through), `gangway x z0 z1 north south row rows=N landing=Z` (a timber stair down a cliff to `landing`, then a hung deck; `z0`-`z1` are
-the cells between its two grounds, `row` and `rows` its picture rows), `vault x z` (a shut door in that cell's south face; needs a `decided`), on the sands `ripples|shells|bones|pit x z…` (walked through) and `driftwood|obelisk x z…` (not), plants `tree|fellable|bush|aloe|thistle|palm|thorn|drift|mound|snowpine|marshleaf|shell|boulder|post|palisade|entrance x z…` in world cells (`StageRecords.PLANTS`), `stone x z size…`,
+the cells between its two grounds, `row` and `rows` its picture rows), `vault x z` (a shut door in that cell's south face; needs a `decided`), on the sands `ripples|shells|bones|pit x z…` (walked through) and `driftwood|obelisk x z…` (not), plants `tree|fellable|bush|aloe|thistle|palm|thorn|drift|mound|snowpine|snag|marshleaf|shell|boulder|post|palisade|entrance x z…` in world cells (`StageRecords.PLANTS`), `stone x z size…`,
 `pool x z width length…` (a marsh's shallow water, waded through; the sizes are its reach from the middle), `vapour x z size over…` on a chasm's floor (ground below -4 lies in the dark), villages `house|well|sapling`, `decided x row reason` where the
 walk leaves FFA on purpose.
 Letters belong to one file. Area names belong to the world: the same name in two sheets is the same ground and must be declared alike.

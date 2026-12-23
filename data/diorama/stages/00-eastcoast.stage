@@ -1,0 +1,279 @@
+# The eastern coast south of the shell beach: the river's square bends, the great marsh's eastern half, and the green strip by the sea:
+# map $00, rooms x 13-15, y 5-10, designed by hand (docs/plans/0188). How to read a stage file: README.md.
+#
+# How FFA's picture was read
+# - All of it is low land at -1, picture row = z + 1. The river comes round a green with a crag on it and runs to the sea at x 150, and west to the marsh.
+# - The planks at (135, 52) are the same picture as the landing at (157, 21): the Chocobot's, a jetty here. Those at x 129-130, row 60, are a bridge.
+# - The green inside the bends is reached along the coast, past the line of boulders in the south; the shell beach only by the Chocobot.
+# - $3b at x 142-148 are boulders, the same as on the northern island, not shrubs.
+# - The cave at (145, 65) loads map $09. $45 is the marsh's big-leaved plant.
+# What was decided
+# - Row 42 is given up at x 131 and x 135-138. The snowfield's cliff, twelve high, stands right behind it, so terraces climb there; x 132-134 stay
+#   open, the only way round the ammonites. The river has a beginning: the snow's water falls from a pool at its edge (the northeast sheet's cells x 137-138, z 40) and runs under a log bridge into FFA's bend.
+# - Each part of the marsh has its own face: open water in the north, thick reeds before the island of firs in the middle, dead
+#   mud before the cave (`love/render/stage_mire.lua`, `growth=dead`), and small lily pools behind the southern ridge.
+# - Rock south of a walk or of the river starts low and rises away from it, or it would hide the player or cut the river in two.
+# - The firs, ivy, flowers, snags, stones and the skerries in the sea are invented. The world ends at x 159; ten columns more are there to be seen.
+# Borders, for the next designer
+# - North and west: as 00-northeast.stage, 00-east.stage and 00-southeast.stage say.
+# - South, z 86 (row 87): rock 1 at x 130, 0 at x 131-137, 1 at x 138, 2 at x 139-140, 0 at x 141-142; plain -1 at x 143-148; rock 2 at x 149-150, 1 at
+#   x 151, 0 at x 152-156 (156 cut at the north-east for the sea); sea (-1.25) from x 157. This is the northern edge of the two ridges that
+#   00-farsoutheast.stage carries on from z 87 at 3, 2 and 1.
+# - Open: that sheet's 3 at x 131-137, z 87, hides a player who stands on row 86 of the marsh behind it. 1 at z 87 and 2 at z 88 would not.
+stage eastcoast map=00 rooms=13,5:15,10 origin=130,39 colours=hillside
+
+colour strand $49
+colour sedge $24
+colour marshleaf $45
+colour nacre $1b
+colour rock $42 $3b
+colour hut-face $29 $2a $4e
+colour snow $35
+
+#    letter name      level  picture row  ground
+area p plain    -1     $00  -1 walk
+area X beach    -1     $49  -1 walk growth=shells
+area m southeast-marsh -1 $24 -1 walk growth=sedge
+area r eastcoast-reeds -1 $24 -1 walk growth=rank
+area d eastcoast-mire -1 $24 -1 walk growth=dead
+area ~ river    -1.25  $17  -  water
+area L lake     10.75  $17  -  water
+area 0 south-rock-0 0  $41  -  rock
+area 1 south-rock-1 1  $41  -  rock
+area 2 south-rock-2 2  $41  -  rock
+area 3 south-rock-3 3  $41  -  rock
+area 4 south-rock-4 4  $41  -  rock
+area h northeast-crag 7 $41 -  rock
+area c southeast-green-0 0 $00 - rock
+area a south-green-1 1 $00  -  rock
+area G south-green-2 2 $00  -  rock
+area f southeast-green-3 3 $00 - rock
+area u upland-edge 4   $00  -  rock
+area g northeast-shelf 5.5 $00 - rock
+area w castle-shoulder 7.5 $00 - rock
+area S north-skerry 0  $41  -  rock
+
+#         x 130       140       150       160
+#           |         |         |         |
+plan 39  .........h4aaappaaa44aaaXX~~~~~~~~~~~~~~
+plan 40  .........h4GGGppGGG44XXXXX~~~~~~~~~~~~~~
+plan 41  wgpppuG~~XppppppGG444~~~X~~~~~~S~~~~~~~~
+plan 42  wppppXX~~XpppXXXXX433~~~~~~~~~~~~~~~~~~~
+plan 43  wpppXX~~~~~~~~~~XXXff~~~~~~~~~~~~~~~~~~~
+plan 44  wpppXX~~~~~~~~~~XXXffX~~X~~~~~~~~~~~~~~~
+plan 45  wcpppX~~ccccpp~~pXX22XXXX~~~~~~~~~~~~~~~
+plan 46  wccccX~~1221pp~~pppGGcXXX~~~~~~~~SS~~~~~
+plan 47  uccccX~~2332pp~~pppGGcXXX~~~~~~~~~S~~~~~
+plan 48  u2222X~~aaaapX~~ppp11cXXX~~~~~~~~~~~~~~~
+plan 49  u22XXX~~ppppXX~~ppX11XXX~~~~~~~~~~~~~~~~
+plan 50  u2XpXX~~ppppXX~~pppXXXXX~~~~~~~~~~~~~~~~
+plan 51  u2XXX~~~ppppXX~~XpXXXXXX~~~~~~~~~~~~~~~~
+plan 52  ~~~~~~~~ppppXX~~ppp00XXX~~~~~~~~~~~~~~~~
+plan 53  ~~~~~~~~ccccpX~~00000XXXX~~~~~~~~~~~~~~~
+plan 54  ~0000000ccccpp~~00022cccXX~~~~~~~~~~~~~~
+plan 55  ~cc11111GGGGXX~~22222aaaXX~~~~~~~~~~~~~~
+plan 56  ~mmmmmmmffffpX~~aaaaaaXXX~~~~~~~~~~~~~~~
+plan 57  ~mmmmmmmmfffpX~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 58  ~mmmmmmmmfffpp~~~~~~~~~~~~~~~~S~~~~~~~~~
+plan 59  ~mmmmmmmmfffppppppppppppp~~~~~~~~~~~~~~~
+plan 60  ~mmmmmmmmfffpppppppppppppp~~~~~~~~~~~~~~
+plan 61  ~mmmmmmm0fffcccpppp00ppppp~~~~~~~~~~~~~~
+plan 62  ~mmmrrrr1444ccccccc11cpppp~~~~~~~~~~~~~~
+plan 63  ~mmmrrrr2444222cccc331pppp~~~~~~~~~~~~~~
+plan 64  mmmmmrrr24422222222331pppp~~~~~~~~~~~~~~
+plan 65  mmmmmmmm2442ddddd2333ppppp~~~~~~~~~~~~~~
+plan 66  mmmmmmmmm33ddddddd233ppppp~~~~~~~~~~S~~~
+plan 67  mmmmmmmrr33ddddddd2ffppppp~~~~~~~~~~~~~~
+plan 68  mmmmmrrrr33ddddddddffppppp~~~~~~~~~~~~~~
+plan 69  1mmmmrrr033ddddddddffppppp~~~~~~~~~~~~~~
+plan 70  1mmmcccca33cdddddd033ppppp~~~~~~~~~~~~~~
+plan 71  1mmmaaaaa33adddddd122ppppp~~~~~~~~~~~~~~
+plan 72  1mmmGGGGG22ddddddddGGppppp~~~~~SS~~~~~~~
+plan 73  mmmmmmmmmmmmmddddddGGppppp~~~~~~S~~~~~~~
+plan 74  mmmmmmmmmrrrmmmdddd220ppppp~~~~~~~~~~~~~
+plan 75  mmmmmmmmrrrrmmmdddd220ppppp~~~~~~~~~~~~~
+plan 76  mmmmmmmrrrrrmmmmddd332ppppp~~~~~~~~~~~~~
+plan 77  mmmmmmmmmrrmmmmmmm03330pppp~~~~~~~~~~~~~
+plan 78  000000mmcccccccccc04440pppp~~~~~~~~~~~~~
+plan 79  221111mm111111111124442pppp~~S~~~~~~~~~~
+plan 80  22mmmmmmm2221ppp2222222pppp~~~~~~~~~~~~~
+plan 81  2mmmmmmmmfffpppppppppppppp~~~~~~~~~~~~~~
+plan 82  2mmmmmmmmfffpppppppppppppp~~~~~~~~~~~~~~
+plan 83  mmmmmmmmmfffppppppp00ppppp~~~~~~~~~S~~~~
+plan 84  mmmmmmmmmGGpppppppp00ppppp~~~~~~~~~~~~~~
+plan 85  0mmmmmmm0GGpppppppp220pppp~~~~~~~~~~~~~~
+plan 86  1000000012200pppppp22100000~~~~~~~~~~~~~
+
+# The cliff's terraces and the plateau's flank.
+wedge 131 41 se p
+wedge 135 41 sw p
+wedge 136 41 se X
+wedge 143 40 se p
+wedge 146 41 sw p
+wedge 148 42 sw X
+wedge 150 40 se X
+wedge 150 42 se ~
+wedge 150 44 ne X
+wedge 134 46 ne X
+wedge 134 48 se X
+wedge 132 49 se X
+wedge 131 51 se X
+# The crag on the green, and the long ridge between green and strand.
+wedge 138 45 nw ~
+wedge 141 45 ne p
+wedge 139 47 nw 2
+wedge 140 47 ne 2
+wedge 138 48 sw p
+wedge 141 48 se p
+wedge 149 45 nw X
+wedge 151 46 ne X
+wedge 151 48 se X
+wedge 149 49 sw X
+wedge 150 49 se X
+wedge 149 52 nw p
+wedge 150 52 ne X
+wedge 146 53 nw p
+wedge 153 54 ne X
+wedge 151 56 se X
+wedge 146 56 sw ~
+wedge 153 55 se X
+# The northern ridge of the marsh.
+wedge 138 53 nw ~
+wedge 141 53 ne p
+wedge 131 54 nw ~
+wedge 131 55 sw m
+wedge 138 56 sw m
+wedge 141 56 se p
+wedge 141 59 se p
+wedge 138 61 nw m
+# The cave's hill.
+wedge 144 61 ne p
+wedge 149 61 nw p
+wedge 150 61 ne p
+wedge 151 62 ne p
+wedge 151 64 se p
+wedge 150 65 se p
+wedge 138 65 sw m
+wedge 141 65 se d
+wedge 140 66 se d
+wedge 147 65 sw d
+wedge 148 67 sw d
+wedge 150 66 ne p
+# The island of firs, the outcrop, the ridge along the coast.
+wedge 130 69 ne m
+wedge 130 72 se m
+wedge 138 69 nw m
+wedge 134 70 nw r
+wedge 134 72 sw m
+wedge 140 72 se d
+wedge 141 70 ne d
+wedge 141 71 se d
+wedge 148 70 nw d
+wedge 148 71 sw d
+wedge 150 72 se p
+wedge 150 73 ne p
+wedge 151 74 ne p
+wedge 148 77 nw m
+wedge 152 77 ne p
+# The southern ridges.
+wedge 135 78 ne m
+wedge 135 79 se m
+wedge 138 78 nw m
+wedge 138 79 sw m
+wedge 131 80 se m
+wedge 130 82 se m
+wedge 139 80 sw m
+wedge 142 80 se p
+wedge 146 80 sw p
+wedge 152 80 se p
+wedge 141 81 se p
+wedge 139 82 sw m
+wedge 141 83 se p
+wedge 139 83 nw m
+wedge 140 84 se p
+wedge 140 85 ne p
+wedge 149 83 nw p
+wedge 150 83 ne p
+wedge 149 85 sw p
+wedge 151 85 ne p
+wedge 149 86 nw p
+wedge 130 85 ne m
+wedge 142 86 ne p
+wedge 156 86 ne ~
+# The river's bends and the sea's edge.
+wedge 136 43 nw X
+wedge 145 43 ne X
+wedge 137 53 se c
+wedge 144 58 sw p
+wedge 130 63 se m
+wedge 151 41 nw X
+wedge 153 41 ne X
+wedge 155 41 nw X
+wedge 151 43 sw X
+wedge 152 44 sw X
+wedge 153 44 se X
+wedge 155 44 nw X
+wedge 154 49 nw X
+wedge 154 52 sw X
+wedge 155 53 sw X
+wedge 155 56 nw X
+wedge 155 59 sw p
+wedge 156 73 sw p
+wedge 156 81 nw p
+wedge 156 85 sw p
+
+fall 137 138 40 L ~
+footbridge 137 138 42 X
+footbridge 135 135 51 X jetty
+cave 145 64
+
+# The marsh's water, a different one in each compartment.
+pool 135.4 58.2 2.4 1.7  132.6 60.4 1.9 1.3  136.6 60.9 1 0.6  131.9 57.2 0.7 0.4
+pool 134.4 67.1 2.7 1.5  131.4 70.6 0.7 0.5  135.2 75.4 2.1 1.2  131.2 74.6 1 0.6  131.6 63.7 0.8 0.5  140.4 73.9 1.1 0.5
+pool 143.4 67.2 0.7 0.5  145.2 75.2 1.4 0.8
+pool 134.2 81.7 1.5 0.8  133.3 83.5 1.3 0.6  135.2 84.9 1.6 0.7  136.6 82.6 0.9 0.6  132 85 0.9 0.5  137.2 80.7 0.8 0.4
+
+# Standing plants, FFA's own places.
+marshleaf 134 56  135 56  136 56  137 56  136 57  137 57  138 57  138 58  133 59  134 59  135 59  136 59  131 60  132 60  133 60  134 60
+marshleaf 135 60  132 61  133 61  134 65  135 65  132 66  133 66  134 66  135 66  136 66  143 66  132 67  133 67  134 67  135 67  136 67
+marshleaf 143 67  145 67  133 68  134 68  145 68  146 68  143 73  144 73  134 74  135 74  136 74  144 74  145 74  146 74  133 75  134 75
+marshleaf 135 75  136 75  143 75  144 75  133 76  134 76  135 76  134 81  135 81  133 82  136 82  133 83  134 84  135 84
+shell 133 42  147 42  134 43  135 43  148 43  135 44  133 49  143 49  148 49  132 50  142 50  152 50  132 51  142 51  146 51  154 53
+shell 154 54  155 54  154 55  155 55  152 56  153 56  154 56  145 59  146 59  152 59  153 59  154 59  146 60  154 60  155 60  155 66
+shell 154 67  152 68  153 73  155 75  154 76  153 82  154 84
+boulder 146 81  143 82  145 82  145 83  142 84  146 84  148 84  147 85
+post 151 40  154 44  143 45  146 52
+
+# Invented: what grows on the ledges and in the grass.
+tree 130 42  130 44  130 46  131 41  130 48  130 50  132 46  134 47  135 41
+tree 141 39  143 39  142 40  146 39  148 39  147 40  153 39  149 46  150 47
+tree 139 48  138 55  140 55  139 56  141 55  131 55  139 57  141 57  140 59  139 60  140 61
+tree 134 71  136 71  138 71  135 72  137 72  135 70  149 68  150 69  149 72  150 73  149 43
+tree 141 82  139 81  140 82  140 84  151 47
+snag 142 61  143 61  141 71
+flowers 133 41  131 43  132 43  132 42  131 44  133 44
+flowers 139 49  140 49  139 50  138 50  141 51  142 45  142 46
+flowers 143 60  142 60  151 60  152 60  152 61  153 65  152 66  154 67  153 71  152 71  152 72  155 76  153 78  154 79  153 80  149 81  150 82
+ivy 132 40 11 2
+ivy 134 40 11 5
+ivy 135 41 4 1
+ivy 133 40 11 8
+ivy 130 40 11 8.5
+# Boulders: x z size.
+stone 131.4 41.6 0.4  136.5 41.4 0.5  136.6 41.8 0.35
+stone 139.5 40.4 0.6  140.4 40.5 0.5  149.5 40.4 0.8  150.3 39.6 0.5  149.6 42.6 0.6  150.4 44.5 0.45
+stone 131.5 48.5 0.6  133.6 48.4 0.45  131.4 50.4 0.5  139.6 47.6 0.7  140.4 46.5 0.45  140.4 48.4 0.45
+stone 133.4 54.4 0.6  135.6 55.4 0.7  136.5 54.5 0.4  134.4 55.5 0.45  132.4 55.3 0.4
+stone 147.4 54.4 0.5  149.6 55.4 0.8  148.6 56.4 0.45  150.4 54.5 0.5
+stone 139.5 63.4 0.8  140.6 62.5 0.6  142.4 63.5 0.5  143.6 64.4 0.6  146.6 64.4 0.5  148.4 64.5 0.7  149.5 63.4 0.8  150.4 64.6 0.45
+stone 139.4 67.4 0.6  140.5 69.4 0.5  139.6 71.3 0.45  149.5 66.5 0.6  150.5 69.4 0.7  149.5 70.5 0.5  149.6 76.5 0.6  150.4 78.4 0.8  149.4 79.3 0.5
+stone 147.4 80.5 0.6  150.5 80.4 0.5  142.4 79.4 0.6  145.5 79.5 0.45  132.4 79.4 0.5  130.4 81.4 0.6  149.5 85.4 0.6
+stone 130.4 70.6 0.7  130.5 71.5 0.4  151.8 42.4 0.45  153.2 43.4 0.35  157.4 48.5 0.4  158.3 64.4 0.5  157.6 78.4 0.35  159.6 85.4 0.5
+
+# Where the walked ground leaves FFA's collision on purpose: picture x and row, and why.
+decided 131 42 a terrace of the great cliff takes the back row
+decided 135 42 a terrace of the great cliff takes the back row
+decided 136 42 a terrace of the great cliff takes the back row
+decided 137 42 the pool the snow's water falls into
+decided 138 42 the pool the snow's water falls into
+decided 145 65 the cave is entered by touching its mouth
