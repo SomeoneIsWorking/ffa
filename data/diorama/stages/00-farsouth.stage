@@ -1,0 +1,321 @@
+# The southern plain, the forest maze, the palm coast and the sea: map $00, rooms x 3-8, y 11-15, designed by hand
+# (docs/plans/0188-hand-designed-3d-map.md, data/diorama/stages/README.md). Edit it as a map.
+#
+# How FFA's picture was read
+# - Everything walked is low land at -1, grass and sand on one level, picture row = z + 1. The hills are ridges standing on it.
+# - The maze in the east is a wood on low banks: FFA draws one tile of cliff ($51) under the trees and a shadow beside them.
+#   So those trees stand on `farsouth-wood`, 0 high with picture row = z. The trees at (74-81, rows 90-94) and round the
+#   hut have no cliff under them: they stand on the plain, and the hut lies in a hollow of the wood.
+# - $29 is a bridge from west to east, $2a one from north to south. $7b at (64, row 105) is a landing on the sea: a jetty.
+# - The two caves in the east ($1c over $4c) are a skull with the cave as its mouth; both lead into map 0A.
+#   The plain one at (36, row 115) leads to 0C(0,6).
+# - The river from the south sheet runs under two bridges, turns east and meets the sea at x 65; the other falls out east at z 108.
+# What was decided
+# - A bank has one cell more behind its trees than FFA has rows: the shift between the wood's picture row and the plain's.
+# - The ridges' heights (0 to 4), their green shelves and all that grows on those, and the stones in the sea are invented.
+# - Two islets and six cells of open sea lie south of FFA's last row, so that the beach does not look off the table.
+#
+# Borders, for the next sheets (picture row on low land = z + 1)
+# - North, z 87: rock 1 and 0 at x 30-33, 2 at x 39-40, river at x 44 and 83, rock 1 and 2 at x 48-61, the wood's bank 0 at
+#   x 62-71 and 73-81, rock 1 to 3 at x 84-89; the rest at -1.
+# - West, x 30: rock 1 at z 87-90, sand, rock 1 to 2 at z 93-104, sand, rock 0 to 2 at z 109-112, sand, sea from z 115.
+# - East, x 89: rock 2 and 3 at z 87-90, a green ridge 1 at z 91-96, meadow, river at z 108, rock 1 at z 109-110, meadow with trees,
+#   rock 1 and 2 at z 119-122, sea from z 123. The ridges go on east.
+# - South: sea to z 132, the edge of the world.
+stage farsouth map=00 rooms=3,11:8,15 origin=30,87 colours=hillside
+
+colour hut-face $29 $7b
+colour palm $47
+colour tree $7f
+
+#    letter name       level  picture row  ground
+area p plain       -1    $00  -1 walk
+area s south-sand  -1    $05  -1 walk
+area ~ river       -1.25 $17  -  water
+area w farsouth-wood 0   $00  0  walk
+area k farsouth-green-0 0 $00 -  rock
+area q farsouth-yard -1  $00  -  rock
+area 0 farsouth-rock-0 0 $41  -  rock
+area 1 farsouth-rock-1 1 $41  -  rock
+area 2 farsouth-rock-2 2 $41  -  rock
+area 3 farsouth-rock-3 3 $41  -  rock
+area 4 farsouth-rock-4 4 $41  -  rock
+area b farsouth-green-1 1 $00 -  rock
+area d farsouth-green-2 2 $00 -  rock
+area e farsouth-green-3 3 $00 -  rock
+
+#         x 30        40        50        60        70        80
+#           |         |         |         |         |         |
+plan 87   1110sssss22ppp~ppp12222111112222kkkkkkkkkkpkkkkkkkkkp~133322
+plan 88   11sssssss22ppp~pppp2dd2qqq0kkkkkwwwwwwwwwwpkwwwwwwwwp~133322
+plan 89   1ssssssssssppp~pppp2221ppppwwwwwwwwwpppppppppppkwwwkp~pppp12
+plan 90   1ssssssssssspp~~~pp221ppppppppppkwwwppkkkkppppppppppp~ppppp2
+plan 91   sssssssss11ppppp~pp111pppppppkkppwwwppwwwwppppppppppp~~~~ppb
+plan 92   sssssssss11ppppp~~~~~~~~~~pppwwppwwwppwwwwpppppppppppppp~ppb
+plan 93   110sssss122111pp112222ppp~pppwwppppppppppppppppppppppppp~ppb
+plan 94   2211s0001333bbbbb3ee32ppp~kkpwwppkkkppkkkkkpppkkkkkkpppp~pp1
+plan 95   2211s0001333bbbbb33332ppp~wwpwwppwwwppwwwwwpppwwwwwwpppp~pp1
+plan 96   21ssssss1221sss111222pppp~wwpwwppwwwppwwwwwqqqwwwwwwpppp~pp1
+plan 97   2sssssss011sss~~~~12dpppp~ppppppppppppwwwwkppppwwwwwpppp~ppp
+plan 98   dsssssss000sss~~~~~ddpppp~ppppppppppppkwwkpppppkwwwkpppp~ppp
+plan 99   dsssssssssssssss~~~ddpppp~~~~~~~~~~~pppppppppppppppppppp~ppp
+plan 100  2ssssssssssssssssss2d0ppppppppppppp~pppppppppppppppppppp~ppp
+plan 101  21sssssss111ssss11122211pppppppppp~~~~~~~~ppppp0000pp00p~ppp
+plan 102  22ssss001222bbbbbb23e3bbbbbbkkkkkk~~~~~~~~~p00bbbbbbbbb1~ppp
+plan 103  22ssss001222bbbbbb2333bbbbbbkkkkkk~~~~~~~~~p01112ddddd22~ppp
+plan 104  1sssssss122200qqq02332ssssssssssss~~~~~~~~~pp0013eeeee32~ppp
+plan 105  sss00ssss111sspppp122sssssssssssss~~~~~~~~~ppppp1ddd3332~ppp
+plan 106  ss01110sssssspppppp11ssssssssssss~~~~~~~~~~ppppp11113332~ppp
+plan 107  ss00000sssssssppppp00ssss~~~~~~~~~~~~~~~~~~ppppp0111pppp~ppp
+plan 108  ssssssssssssspppppp11sss~~~~~~~~~~~~~~~~~~~~ppppp11ppppp~~~~
+plan 109  00ssss00s00pppp00pp11sss~~~~~~~~~~~~~~~~~~~~ppppp010pppppp01
+plan 110  110001111111kkkkkkk11sss~~~~~~~~~~~~~~~~~~~~pppp0111p0kk0p11
+plan 111  22bbb23333331bbbbbb22sss~~~~~~~~~~~~~~~~~~~~pppp01pppppppppp
+plan 112  22bbb34444331bbbbbb11sss~~~~~~~~~~~~~~~~~~~~pppp01pppppppppp
+plan 113  ss1bbb4444331sssssssssss~~~~~~~~~~~~~~~~~~~~pppp01pppppppppp
+plan 114  sss11122ddddsssssssssssss~~~~~~~~~~~~~~~~~~pppppp0pppppppppp
+plan 115  ~~sssss2ddddssssssssssssssssssss~~~~~~~~~~~ppppppppppppppppp
+plan 116  ~~~~ssss1111sssssssssssssssssssssssss~~~~~~ppppppppppppppppp
+plan 117  ~~~~ssssssssssssssssssssssssssssssssss~~~~~ppp0000pppppppppp
+plan 118  ~~~~ssssssssssssssssssssssssssssssssss~~~~~pp0bbbbpppppppppp
+plan 119  ~~~~ssssssssssssssssssssssssssssssssss~~~~~pp0112dddd2111p11
+plan 120  ~~~~ssssssssssssssssssssssssssssssssss~~~~~ppppp122222111p12
+plan 121  ~~~~~ssssssssssssssssssssssssssssssss~~~~~~pppppp22221ppppp2
+plan 122  ~~~~~~sssssssssssssssssssssssssssss~~~~~~~~~ppppp1111pppppp1
+plan 123  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~pppppppppppp~~
+plan 124  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~pppppppppp~~~
+plan 125  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 126  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 127  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 128  ~~~~~~~~~~~~~~~~0kk0~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 129  ~~~~~~~~~~~~~~~00kkk0~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 130  ~~~~~~~~~~~~~~~~0000~~~~~~~~~~~~~~~~~~~~~~0k0~~~~~~~~~~~~~~~
+plan 131  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~00~~~~~~~~~~~~~~~~
+plan 132  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+# The rounded banks of the river, the pool and the sea.
+wedge 44 90 sw p
+wedge 46 90 ne p
+wedge 83 91 sw p
+wedge 86 91 ne p
+wedge 46 92 sw p
+wedge 55 92 ne p
+wedge 44 97 nw s
+wedge 44 98 sw s
+wedge 46 99 sw s
+wedge 48 99 se s
+wedge 55 99 sw p
+wedge 65 99 ne p
+wedge 64 101 nw p
+wedge 71 101 ne p
+wedge 72 102 ne p
+wedge 63 106 nw s
+wedge 55 107 nw s
+wedge 54 108 nw s
+wedge 73 108 ne p
+wedge 86 108 sw p
+wedge 54 113 sw s
+wedge 73 113 se p
+wedge 55 114 sw s
+wedge 31 115 ne s
+wedge 62 115 sw s
+wedge 33 116 ne s
+wedge 67 116 sw s
+wedge 34 121 ne s
+wedge 67 121 nw s
+wedge 35 122 ne s
+wedge 65 122 nw s
+wedge 73 122 ne p
+wedge 75 123 ne p
+wedge 88 123 nw p
+wedge 76 124 ne p
+wedge 87 124 nw p
+
+# FFA's own plants, where FFA draws them.
+tree 62 88  63 88  64 88  65 88  66 88  67 88  68 88  69 88  70 88  71 88  74 88  75 88
+tree 76 88  77 88  78 88  79 88  80 88  81 88  57 89  58 89  59 89  60 89  61 89  62 89
+tree 63 89  64 89  65 89  74 89  75 89  76 89  78 89  79 89  80 89  63 90  64 90  65 90
+tree 75 90  76 90  63 91  64 91  65 91  68 91  69 91  70 91  71 91  75 91  76 91  59 92
+tree 60 92  63 92  64 92  65 92  68 92  69 92  70 92  71 92  75 92  76 92  77 92  59 93
+tree 60 93  74 93  75 93  76 93  77 93  78 93  79 93  80 93  81 93  59 94  60 94  73 94
+tree 74 94  75 94  56 95  57 95  59 95  60 95  63 95  64 95  65 95  68 95  69 95  70 95
+tree 71 95  72 95  73 95  74 95  75 95  76 95  77 95  78 95  79 95  80 95  81 95  56 96
+tree 57 96  59 96  60 96  63 96  64 96  65 96  68 96  69 96  70 96  71 96  72 96  76 96
+tree 77 96  78 96  79 96  80 96  81 96  68 97  69 97  70 97  71 97  77 97  78 97  79 97
+tree 80 97  81 97  69 98  70 98  78 98  79 98  80 98  89 101  89 102  89 103  89 104  89 105
+tree 80 111  81 111  83 111  84 111  85 111  86 111  88 111  89 111  80 112  81 112  83 112  84 112
+tree 85 112  86 112  89 112  80 113  81 113  89 113  80 114  81 114  83 114  84 114  85 114  89 114
+tree 83 115  84 115  85 115  89 115  83 116  84 116  85 116  89 116  80 117  81 117  82 117  83 117
+tree 84 117  85 117  89 117  80 118  81 118  82 118  83 118  84 118  85 118  86 118  88 118  89 118
+fellable 72 98  73 98  71 99  72 99  71 100  82 114  82 115  82 116
+bush 43 87
+palm 35 89  36 89  34 90  35 90  36 90  34 91  35 91  42 96  43 96  44 96  46 100  47 100
+palm 48 100  52 104  53 104  54 104  55 104  56 104  57 104  58 104  59 104  60 104  61 104  42 105
+palm 43 105  51 105  52 105  63 105  51 106  54 106  55 106  56 106  57 106  58 106  59 106  60 106
+palm 61 106  62 106  44 107  46 107  51 107  53 107  54 107  51 108  53 108  51 109  53 109  51 110
+palm 53 110  51 111  53 111  30 113  31 113  30 114  31 114  32 114  44 114  45 114  47 114  48 114
+palm 52 114  53 114  32 115  33 115  34 115  35 115  44 116  45 116  47 116  48 116  52 116  53 116
+palm 54 116  56 116  62 116  63 116  39 117  40 117  41 117  38 118  39 118  40 118  41 118  42 118
+palm 43 118  44 118  45 118  47 118  49 118  50 118  59 118  60 118  38 119  39 119  40 119  41 119
+palm 42 119  43 119  44 119  45 119  47 119  49 119  50 119  58 119  59 119  60 119  39 120  40 120
+palm 63 120  49 121  50 121  53 121  56 121  62 121
+
+# The corners of the wood's low cliffs.
+wedge 62 90 sw p
+wedge 73 88 sw p
+wedge 77 89 sw p
+wedge 81 89 se p
+wedge 68 98 sw p
+wedge 71 98 se p
+wedge 72 97 se p
+wedge 77 98 sw p
+wedge 81 98 se p
+# Angled rock.
+wedge 33 87 se s
+wedge 31 88 se s
+wedge 30 90 se s
+wedge 39 88 sw s
+wedge 40 88 se s
+wedge 48 87 sw p
+wedge 52 89 se p
+wedge 49 91 sw p
+wedge 51 91 se p
+wedge 39 91 nw s
+wedge 40 91 ne s
+wedge 32 93 ne s
+wedge 33 94 ne s
+wedge 33 95 se s
+wedge 31 96 se s
+wedge 38 93 nw s
+wedge 43 93 ne p
+wedge 46 93 nw p
+wedge 51 93 ne p
+wedge 35 94 nw s
+wedge 35 95 sw s
+wedge 51 95 se p
+wedge 38 96 sw s
+wedge 41 96 se s
+wedge 45 96 sw s
+wedge 38 98 sw s
+wedge 40 98 se s
+wedge 48 97 sw ~
+wedge 51 100 ne p
+wedge 31 101 ne s
+wedge 31 103 se s
+wedge 30 104 se s
+wedge 39 101 nw s
+wedge 41 101 ne s
+wedge 46 101 nw s
+wedge 53 101 ne p
+wedge 36 102 nw s
+wedge 36 103 sw s
+wedge 63 102 ne p
+wedge 63 103 se s
+wedge 38 104 sw s
+wedge 51 104 se s
+wedge 39 105 sw s
+wedge 41 105 se s
+wedge 48 105 sw p
+wedge 49 106 sw p
+wedge 50 106 se s
+wedge 49 107 nw p
+wedge 33 105 nw s
+wedge 34 105 ne s
+wedge 32 106 nw s
+wedge 36 106 ne s
+wedge 32 107 sw s
+wedge 36 107 se s
+wedge 31 109 ne s
+wedge 36 109 nw s
+wedge 37 109 ne s
+wedge 39 109 nw s
+wedge 40 109 ne p
+wedge 45 109 nw p
+wedge 46 109 ne p
+wedge 50 109 ne s
+wedge 50 112 se s
+wedge 32 113 sw s
+wedge 42 113 se s
+wedge 33 114 sw s
+wedge 37 115 sw s
+wedge 38 116 sw s
+wedge 41 116 se s
+wedge 84 88 sw p
+wedge 88 89 sw p
+wedge 89 96 sw p
+wedge 77 101 nw p
+wedge 80 101 ne p
+wedge 83 101 nw p
+wedge 84 101 ne p
+wedge 74 102 nw p
+wedge 85 102 ne p
+wedge 74 103 sw p
+wedge 75 104 sw p
+wedge 77 104 sw p
+wedge 78 105 sw p
+wedge 78 106 nw p
+wedge 85 106 se p
+wedge 78 107 sw p
+wedge 81 107 se p
+wedge 79 108 sw p
+wedge 79 109 nw p
+wedge 81 109 ne p
+wedge 88 109 nw p
+wedge 78 110 nw p
+wedge 83 110 nw p
+wedge 86 110 ne p
+wedge 78 111 sw p
+wedge 78 112 nw p
+wedge 78 113 sw p
+wedge 79 114 sw p
+wedge 76 117 nw p
+wedge 75 118 nw p
+wedge 75 119 sw p
+wedge 78 120 sw p
+wedge 86 120 se p
+wedge 83 121 se p
+wedge 79 122 sw p
+wedge 82 122 se p
+wedge 88 120 sw p
+wedge 89 122 sw p
+
+hut 53 55 89 p 54
+hut 44 46 105 p 45
+hut 73 75 97 p 74
+bridge 61 99 99 p p 100
+
+decided 54 90 the hut's door is its front
+decided 45 106 the hut's door is its front
+decided 74 98 the hut's door is its front
+decided 86 89 the cave is entered by touching its mouth
+decided 83 107 the cave is entered by touching its mouth
+decided 36 115 the cave is entered by touching its mouth
+footbridge 46 46 91 p
+footbridge 55 55 93 p
+footbridge 64 64 104 s jetty
+cave 86 88 skull
+cave 83 106 skull
+cave 36 114
+wedge 46 128 nw ~
+wedge 49 128 ne ~
+wedge 45 129 sw ~
+wedge 46 130 sw ~
+wedge 49 130 se ~
+wedge 72 130 nw ~
+wedge 74 130 ne ~
+wedge 72 131 sw ~
+wedge 73 131 se ~
+
+# Invented: firs and shrubs on the green shelves toward the meadow, palms and desert plants toward the sand.
+tree 50 88  51 88  44 94  46 94  48 94  49 94  50 98  49 99  43 102  46 102  50 102  54 102  56 102  44 110  47 111
+tree 79 104  81 104  83 104  77 102  80 105  84 110  89 91  89 93
+bush 58 88  60 88  45 95  57 103  60 102  62 102  46 111  81 105  85 110  80 119  82 119  79 118  77 118
+bush 80 103  82 103  44 103
+palm 42 95  53 103  55 103  59 103  61 103  45 112  43 112  48 112  33 112  34 113  39 115  41 114  30 98  47 128  48 129  46 103
+aloe 32 111  34 111  38 114  40 115  30 99  42 103  47 129  50 97
+stone 31.5 87.5 0.5  39.6 95.5 0.5  37.3 94.6 0.5  47.5 95.5 0.6  49.4 96.6 0.45  30.5 95.6 0.6  30.6 102.5 0.5  34.5 106.4 0.5
+stone 39.6 102.6 0.6  40.4 103.4 0.4  49.4 105.4 0.5  37.6 112.5 0.7  38.6 113.4 0.5  30.7 111.6 0.5  49.5 108.6 0.5  50.4 111.5 0.45
+stone 53.5 87.5 0.5  59.6 87.4 0.6  87.4 88.4 0.5  85.5 87.5 0.6  75.5 103.4 0.5  79.5 107.5 0.5  79.6 112.5 0.5  80.4 120.5 0.6  82.4 120.4 0.4
+stone 85.4 119.6 0.45  84.6 104.6 0.5
+# Stones off the beaches.
+stone 71.4 104.6 0.6  71.9 105.2 0.4  55.7 110.4 0.55  35.4 124.6 0.6  34.7 125 0.4  33.2 119.5 0.5  64.5 124.7 0.6  74.6 125.4 0.55  71.6 119.6 0.5

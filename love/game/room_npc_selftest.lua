@@ -107,6 +107,16 @@ function Selftest.run()
         function() return { ok = true, allowed = true } end,
         function(request) created = created + 1; assert(request.npc_type == 0x10); return { ok = true } end)
     assert(result.ok and created == 2 and #result.requests == 2)
+    -- A beach with one free tile left still gets its actor, however late the draw comes; none at all is refused.
+    local draws, column = 0, { locations = {}, random_location = true }
+    local patient = Transaction.new(spawn, { next_byte = function() return 3 end })
+    local found = patient:_tile_for_spawn(0x10, column, 0, { x = 0, y = 0 }, function()
+        draws = draws + 1
+        return { ok = true, allowed = draws == 2000 }
+    end)
+    assert(found.ok and draws == 2000)
+    assert(not patient:_tile_for_spawn(0x10, column, 0, { x = 0, y = 0 },
+        function() return { ok = true, allowed = false } end).ok)
     return true
 end
 

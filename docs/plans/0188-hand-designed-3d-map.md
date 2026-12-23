@@ -94,6 +94,8 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      as a pier. High rock north of a walk is no trouble; rock south of one stays under 1.6 levels a cell, or it hides the player.
      Ish has no authored rooms and the pier's `script_0474` uses Chocobot modes that are not ported, so both stay closed:
      `RoomTouch.is_open` holds the player at the threshold of any place that is not built, and it opens by itself once it is.
+     Beaches and ledges can leave a room one free tile for its actors: the spawn draw goes on until it finds it, as the original's
+     loop at $454b does, instead of stopping the game after 256 draws (found walking onto the southern jetty).
    - East done 2026-12-23 (`00-east.stage`): the desert's end over the gorge, the lake and its streams, two caves, the upland (level 4, row 3),
      the snowfield's southern end, the castle on its plateau (9, row 7) and the hut's field. The low river (-3.25) now ends: it goes under the
      mountain through a cave. New records: `cave`, `footbridge`; snow lips, snowy shrubs and pines are `love/render/stage_frost.lua`.
@@ -104,11 +106,16 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
      (record `span`), two huts on their ledges, the cave, the lake and the chasm's head. The vine to the hut by the river is
      three tiles longer than its drop: where FFA moves it sideways it is a balcony. The top meadow's south-east corner is given
      up for the hut below it. Thistles, flowers, ivy and the bridge are `love/render/stage_highland.lua`.
+   - Far south done 2026-12-23, `00-farsouth.stage`, rooms (3..8, 11..15): the southern plain with its ridges, the forest maze on
+     one-high banks, three huts, the pool, the rivers with their bridges, the palm coast with its jetty, and the sea, which goes on
+     six cells past FFA's last row. The two eastern caves are skulls (`cave x z skull`, `love/render/stage_skull.lua`); a `jetty`
+     may now have its bank on either side. Open: the caves, huts and the jetty were not tried in play.
    - South-east done 2026-12-23, `00-southeast.stage`, rooms (9..12, 8..11): the shrub fields, the end of the shelf, Kett's manor (its door loads
      map $03) in its overgrown garden, the marsh east of the river, the hut, the two ledges and the marsh cave. FFA's $24 is wild wet ground
      here: sedge with invented pools the player wades through, cattails, and $45 as a big-leaved plant (`love/render/stage_marsh.lua`, records
      `pool` and `marshleaf`, area option `growth=`). Topple is walked to again, over FFA's 25 rooms; `authored_reach_selftest` now
-     runs room (9,8)'s exit story (a music change) instead of refusing it.
+     runs room (9,8)'s exit story (a music change) instead of refusing it, and the walk through the whole App reads that room's cry for help.
+     `cave_route_selftest` now enters the Mattock cave at 00(9,5), as FFA does: its shrubs close 00(9,6)'s mouth to the spawn.
      Open: Kett's and the Cave of Marsh have no authored rooms, so their doors stay closed.
 
 ### Heights across the world (2026-12-23)
