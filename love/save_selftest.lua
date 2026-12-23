@@ -110,6 +110,22 @@ local refused_controller = SaveController.new(store,
 local refused = refused_controller:execute("load", 2)
 assert(not refused.ok and current.position.x == 32)
 
+-- 02:4DC1-4DF4: a weapon put on leaves the worn one in its slot.
+do
+    local bag = assert(Inventory.new({ [9] = {} }, { [1] = {} }, {
+        [1] = { power = 4, category_flags = Inventory.CATEGORY_WEAPON, name = "Broad" },
+        [4] = { power = 10, category_flags = Inventory.CATEGORY_WEAPON, name = "Chain" } }))
+    bag.equipped_weapon_id = 1
+    assert(bag:give_equipment(4).ok and bag:equip_equipment(4) and bag.equipped_weapon_id == 4
+        and bag.equipment_slots[1] == 1 and bag.equipment_powers[1] == 4 and not bag:contains_equipment(4))
+    local bag_menu = NativeMenu.new(bag)
+    bag_menu.open, bag_menu.page = true, NativeMenu.EQUIPMENT
+    local rows = bag_menu:view({}, {}, bag.equipment_definitions).options
+    assert(#rows == 2 and rows[1].label:find("Chain", 1, true) and rows[1].label:find("in use", 1, true)
+        and rows[2].label:find("Broad", 1, true) and not rows[2].label:find("in use", 1, true))
+    assert(bag:equip_equipment(1) and bag.equipped_weapon_id == 1 and bag:contains_equipment(4))
+end
+
 local menu_combat = assert(PlayerCombat.from_equipment(inventory.equipment_definitions))
 local menu = NativeMenu.new(inventory, function()
     return PlayerCombat.refresh_from_inventory(menu_combat, inventory,

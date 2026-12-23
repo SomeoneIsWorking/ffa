@@ -128,7 +128,7 @@ function Inventory.resolve_unified(id)
     return "equipment", id - Inventory.LAST_ITEM_ID
 end
 
-function Inventory:_equipped_gear(equipment_id)
+function Inventory:is_worn(equipment_id)
     return equipment_id == self.equipped_weapon_id or equipment_id == self.equipped_helm_id
         or equipment_id == self.equipped_armor_id or equipment_id == self.equipped_shield_id
 end
@@ -139,7 +139,7 @@ function Inventory:has_equipped(id)
     local kind, local_id = Inventory.resolve_unified(id)
     if kind == "magic" then return self.equipped_magic_id == local_id end
     if kind == "item" then return self.equipped_item_id % Inventory.MULTI_USE_MASK == local_id end
-    return self:_equipped_gear(local_id)
+    return self:is_worn(local_id)
 end
 
 -- The same search from wItemInventory: owned anywhere, equipped included.
@@ -197,12 +197,18 @@ function Inventory:clear_equipment_slot(slot)
     return { ok = true }
 end
 
+-- call_02_4db0 02:4DC1-4DF4: the chosen slot and the worn piece trade places, so what was worn goes into the bag.
 function Inventory:_equip_category(equipment_id, category, field)
     local definition = self.equipment_definitions[equipment_id]
-    if not self:contains_equipment(equipment_id) or not definition
+    local slot = self:_find_masked(self.equipment_slots, equipment_id)
+    if not slot or not definition
         or definition.category_flags % (category * 2) < category then
         return false
     end
+    local worn = self[field]
+    local worn_definition = self.equipment_definitions[worn]
+    self.equipment_slots[slot] = worn
+    self.equipment_powers[slot] = worn_definition and worn_definition.power or 0
     self[field] = equipment_id
     return true
 end

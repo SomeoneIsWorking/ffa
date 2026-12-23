@@ -5,12 +5,33 @@ local NativeMenu = {}
 NativeMenu.__index = NativeMenu
 NativeMenu.ITEMS, NativeMenu.MAGIC, NativeMenu.EQUIPMENT, NativeMenu.SYSTEM = 1, 2, 3, 4
 NativeMenu.PAGE_COUNT = 4
+-- The rows the panel has room for; a longer page scrolls with its cursor.
+NativeMenu.ROWS = 6
 NativeMenu.SYSTEM_OPTIONS = {
     { operation = "save", slot = 1 }, { operation = "save", slot = 2 },
     { operation = "load", slot = 1 }, { operation = "load", slot = 2 },
     { operation = "map", label = "Map" },
     { operation = "ask", label = "Ask your companion" },
 }
+
+local function name_of(definitions, id)
+    local definition = definitions and definitions[id]
+    return definition and definition.name or string.format("$%02X", id)
+end
+
+local WORN_FIELDS = { "equipped_weapon_id", "equipped_armor_id", "equipped_helm_id", "equipped_shield_id" }
+local KINDS = { { Inventory.CATEGORY_WEAPON, "weapon" }, { Inventory.CATEGORY_ARMOR, "armor" },
+    { Inventory.CATEGORY_HELM, "helmet" }, { Inventory.CATEGORY_SHIELD, "shield" } }
+
+-- FFA names a set's armor, helmet and shield alike and tells them apart by an icon.
+local function kind_of(definition)
+    for _, kind in ipairs(KINDS) do
+        if definition and definition.category_flags and definition.category_flags % (kind[1] * 2) >= kind[1] then
+            return kind[2]
+        end
+    end
+    return ""
+end
 
 function NativeMenu.new(inventory, equipment_changed)
     return setmetatable({ inventory = inventory, equipment_changed = equipment_changed,
@@ -89,6 +110,13 @@ function NativeMenu:entries()
             end
         end
     else
+        for _, field in ipairs(WORN_FIELDS) do
+            local definition = self.inventory.equipment_definitions[self.inventory[field]]
+            if definition then
+                result[#result + 1] = { id = self.inventory[field], stored_id = self.inventory[field],
+                    amount = definition.power or 0, worn = true }
+            end
+        end
         for slot, equipment_id in ipairs(self.inventory.equipment_slots) do
             if equipment_id ~= Inventory.EMPTY_ID then
                 result[#result + 1] = { id = equipment_id, stored_id = equipment_id,
@@ -104,18 +132,23 @@ function NativeMenu:view(item_definitions, spell_definitions, equipment_definiti
         equipment_definitions or {}
     local entries = self:entries()
     local labels = {}
-    for index, entry in ipairs(entries) do
-        local label = entry.label
+    local first = math.max(0, math.min(self.cursor - NativeMenu.ROWS, #entries - NativeMenu.ROWS))
+    for index = first + 1, math.min(first + NativeMenu.ROWS, #entries) do
+        local entry = entries[index]
+        local label, equipped = entry.label, false
         if self.page == NativeMenu.ITEMS then
-            local item = item_definitions[entry.id] or {}
-            label = string.format("Item $%02X   x%d   elem $%02X", entry.id, entry.amount or 0,
-                item.element_mask or 0)
+            label = string.format("%-8s x%d", name_of(item_definitions, entry.id), entry.amount or 0)
+            equipped = self.inventory.equipped_item_id == entry.stored_id
         elseif self.page == NativeMenu.MAGIC then
-            label = string.format("Spell $%02X", entry.id)
+            local spell = spell_definitions[entry.id]
+            label = string.format("%-8s %d MP", name_of(spell_definitions, entry.id), spell and spell.mana_cost or 0)
+            equipped = self.inventory.equipped_magic_id == entry.id
         elseif self.page == NativeMenu.EQUIPMENT then
-            label = string.format("Equip $%02X   power %d", entry.id, entry.amount or 0)
+            label = string.format("%-8s %-7s %d", name_of(equipment_definitions, entry.id),
+                kind_of(equipment_definitions[entry.id]), entry.amount or 0)
+            equipped = entry.worn == true
         end
-        labels[index] = { label = label, selected = index == self.cursor }
+        labels[#labels + 1] = { label = equipped and label .. "   in use" or label, selected = index == self.cursor }
     end
     return { open = self.open, page = self.page, page_title = ({ "ITEM", "MAGIC", "EQUIP", "SYSTEM" })[self.page],
         options = labels, message = self.message, note = "" }
@@ -159,6 +192,8 @@ function NativeMenu:_select(entries)
         selected = self.inventory:equip_item(entry.id)
     elseif self.page == NativeMenu.MAGIC then
         selected = self.inventory:equip_magic(entry.id)
+    elseif entry.worn then
+        selected = true
     else
         selected = self.inventory:equip_equipment(entry.id)
         if selected and type(self.equipment_changed) == "function" then
@@ -167,7 +202,11 @@ function NativeMenu:_select(entries)
             if not selected then self.message = (refreshed and refreshed.error) or "combat refresh failed" end
         end
     end
-    if selected then self.message = string.format("Selected $%02X", entry.id)
+    if selected then
+        local definitions = self.page == NativeMenu.ITEMS and self.inventory.item_definitions
+            or self.page == NativeMenu.MAGIC and self.inventory.spell_definitions
+            or self.inventory.equipment_definitions
+        self.message = name_of(definitions, entry.id) .. " in use"
     elseif self.message == "" then self.message = "Selection failed" end
     return { kind = "changed", selected = selected, page = self.page, id = entry.id }
 end
