@@ -1,0 +1,111 @@
+# The roof court: map $0F, rooms (1,5) and (2,5), designed by hand (docs/plans/0192-the-rest-of-the-game.md).
+# Two square tower roofs of rounded cobbles, joined where the wall between them is broken by a gap one row wide.
+#
+# How FFA's picture was read
+# - Only sky lies round it. The steps at (26,43) go down into map $02, and nothing else leads here.
+# - The pieces of wall in the middle stand over the floor; FFA draws bricks on their southern face.
+# What was decided
+# - The roofs are the tops of two towers that rise from lower roofs, and those from a crag in the clouds. All of that is invented.
+stage roof-court map=0f rooms=1,5:2,5 origin=-1,22 colours=hillside apart=1
+
+colour lawn    $24
+colour village $05
+colour flags   $98
+colour cobble  $c3
+colour sky     $e4
+colour cloud   $0f $a2 $d3 $d4
+colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
+colour slate   $0d
+colour fire    $e9
+colour bloom   $4a
+drawn tree $1c
+
+#    letter name            level picture row ground
+area c roof-court-court     7     $c3 0   walk face=$55
+area C roof-court-kerb      7     $c3 -   rock face=$55
+area m roof-court-middle    8.6   $98 -   rock face=$55
+area t roof-court-turret    10    $98 -   rock face=$55
+area l roof-court-low-roof  1     $98 -   rock face=$55
+area L roof-court-lower-roof -1.5  $c3 -   rock face=$55
+area g roof-court-roof-garden 1     $00 -   rock face=$55
+area s roof-court-sky       -3.9  $e4 -   rock growth=sky
+area r roof-court-crag      -2.4  $41 -   rock growth=crags
+
+#         0         10        20        30        4
+#         |         |         |         |         |
+plan 22  ssssssssssssssssssssssssssssssssssssssssss
+plan 23  ssssssssssssssssssssssssssssssssssssssssss
+plan 24  ssssssssssssssssssssssssssssssssssssssssss
+plan 25  ssssssssssssssssssssssssssssssssssssssssss
+plan 26  ssssssssssssssssssssssssssssssssssssssssss
+plan 27  ssssssssssssssssssssssssssssssssssssssssss
+plan 28  ssssssssssssssssssssssssssssssssssssssssss
+plan 29  ssssssssssssssssssssssssssssssssssssssssss
+plan 30  ssssssssssssssssssssssssssssssssssssssssss
+plan 31  ssssssssssssssssssssssssssssssssssssssssss
+plan 32  ssssssssssssssssssssssssssssssssssssssssss
+plan 33  sssrrrrsssssssssssssssssssssssssssssssssss
+plan 34  sssrrrrrsssssssssssssssssssssssssrrrrrssss
+plan 35  sssrrrrrlllllllllllllllllllllllllrrrrrssss
+plan 36  sssrrrrrlllggggggggggggggggggglllrrrrrssss
+plan 37  sssrrrrrlllggggggggggggggggggglllrrrrrssss
+plan 38  ssssrrrrlllggggggggggggggggggglllrrrrrssss
+plan 39  ssssssssltttgggggggggggggggggtttlrrrrrssss
+plan 40  ssssssssltttllllllllllllllllltttlsrrrsssss
+plan 41  ssssssssltttCCCCCCCCmmCCCCCCCtttlsssssssss
+plan 42  sssssssslllCccccccccmmcccccccClllsssssssss
+plan 43  sssssssslllCccccccccmmcccccccClllsssssssss
+plan 44  sssssssslllCcccccccccccccccccClllsssssssss
+plan 45  sssssssslllCccccccccmmcccccccClllsssssssss
+plan 46  sssssssslllCccccccccmmcccccccClllsssssssss
+plan 47  sssssssslllCCCCCCCCCllCCCCCCCClllsssssssss
+plan 48  sssssssslllllllllllllllllllllllllsssssssss
+plan 49  ssssrrrrlllllllllllllllllllllllllsssssssss
+plan 50  ssssrrrrllllLLLLLLLLllLLLLLLLllllrrrrrssss
+plan 51  ssssrrrrrrrrLLLLLLLLLLLLLLLLLrrrrrrrrrssss
+plan 52  ssssrrrrrrrrLLLLLLLLLLLLLLLLLrrrrrrrrrssss
+plan 53  ssssrrrrrrrrLLLLLLLLLLLLLLLLLrrrrrrrrrssss
+plan 54  ssssrrrrrrrrssssssrrrrsssssssrrrrrrrrrssss
+plan 55  sssssrrrrrrsssssssrrrrrssssssrrrrrrrrrssss
+plan 56  ssssssssssssssssssrrrrrsssssssrrrrrrrsssss
+plan 57  ssssssssssssssssssrrrrrsssssssssssssssssss
+plan 58  sssssssssssssssssssrrrssssssssssssssssssss
+plan 59  ssssssssssssssssssssssssssssssssssssssssss
+plan 60  ssssssssssssssssssssssssssssssssssssssssss
+plan 61  ssssssssssssssssssssssssssssssssssssssssss
+plan 62  ssssssssssssssssssssssssssssssssssssssssss
+
+stairwell 26 43 down
+portal 13 47 dark width=3 high=2.6
+portal 23 47 dark width=3 high=2.6
+portal 8 50 bars width=2 high=1.6
+portal 29 50 bars width=2 high=1.6
+portal 15 53 dark width=2 high=1.8
+portal 22 53 dark width=2 high=1.8
+banner 11 47  17 47  21 47  27 47
+torch 12 47  16 47  22 47  26 47
+
+parapet 11 41 18 41 n  21 41 27 41 n  10 42 10 46 w  28 42 28 46 e  10 47 18 47 s  21 47 28 47 s
+parapet 19 43 20 43 s  19 41 20 41 n  19 46 20 46 s
+parapet 8 39 10 39 n  8 40 8 41 w  10 40 10 41 e  8 41 10 41 s
+parapet 28 39 30 39 n  28 40 28 41 w  30 40 30 41 e  28 41 30 41 s
+parapet 7 35 31 35 n  7 36 7 50 w  31 36 31 50 e  7 50 10 50 s  28 50 31 50 s  11 53 27 53 s  11 51 11 52 w  27 51 27 52 e
+
+ivy 10 47 6.6 2
+ivy 18 47 7 1
+ivy 21 47 5 1
+ivy 28 47 6 3
+ivy 8 50 0.8 -2
+ivy 30 50 1 -2.4
+ivy 8 41 9 3
+ivy 30 41 9.5 4
+ivy 19 43 8.5 7
+tree 11 36  13 37  16 36  18 37  22 36  24 37  27 36  26 38  12 38
+bush 14 38  17 38  20 37  21 38  23 38  10 38
+flowers 15 37  19 38  25 36  12 39  18 39  25 39
+cloud 8 24 -3 2.2  20 25 -3 2.4  33 24.6 -3 2.4  3 29 -3 2.6  14 30 -3 2.4  25 29 -3 3  36 30 -3 2.4  2 43 -3 2.4  36 45 -3 2.8  12 58.6 -3 2.2  26 56.6 -3 2.6  37 59 -3 2  3 59 -3 2.2
+
+wedge 3 49 nw s  4 55 sw s  9 55 se s  36 50 ne s  29 56 sw s  35 56 se s  17 54 nw s  20 54 ne s
+wedge 18 58 sw s  20 58 se s  2 33 nw s  5 33 ne s  3 38 sw s  6 38 se s  32 34 nw s  36 34 ne s
+wedge 33 40 sw s  35 40 se s

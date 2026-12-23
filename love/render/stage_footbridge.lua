@@ -19,6 +19,7 @@ local function stake(builder, x, z, foot, top)
 end
 
 function StageFootbridge.footbridge(builder, bridge)
+    if bridge.unseen then return end
     local west, east = bridge.x0 - (bridge.jetty == "west" and 0 or OVER), bridge.x1 + 1 + (bridge.jetty == "east" and 0 or OVER)
     local ground, north, south = bridge.area.level, bridge.z + 0.08, bridge.z + 0.92
     local deck = ground + bridge.deck - BULGE
