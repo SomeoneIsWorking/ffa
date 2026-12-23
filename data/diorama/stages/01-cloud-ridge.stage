@@ -26,22 +26,22 @@ area y cloud-ridge-path-7     0.5    $00  0   walk
 area z cloud-ridge-path-8     0      $00  0   walk
 area o cloud-ridge-landing    -1     $00  -1  walk
 area n cloud-ridge-head       3.5    $00  -   rock growth=bracken
-area 1 cloud-ridge-rock3      3      $41  -   rock growth=scree
-area 2 cloud-ridge-rock4h5    4.5    $41  -   rock growth=scree
-area 3 cloud-ridge-rock5h5    5.5    $41  -   rock growth=scree
-area 4 cloud-ridge-rock5      5      $41  -   rock growth=scree
-area 5 cloud-ridge-rock2h5    2.5    $41  -   rock growth=scree
-area 6 cloud-ridge-rock4      4      $41  -   rock growth=scree
-area 7 cloud-ridge-rock2      2      $41  -   rock growth=scree
-area 8 cloud-ridge-rock1      1      $41  -   rock growth=scree
-area 9 cloud-ridge-rock3h5    3.5    $41  -   rock growth=scree
-area A cloud-ridge-rock1h5    1.5    $41  -   rock growth=scree
-area B cloud-ridge-rock0      0      $41  -   rock growth=scree
-area C cloud-ridge-rock0h5    0.5    $41  -   rock growth=scree
-area D cloud-ridge-rockm1     -1     $41  -   rock growth=scree
-area E cloud-ridge-rockm0h5   -0.5   $41  -   rock growth=scree
-area F cloud-ridge-rockm2     -2     $41  -   rock growth=scree
-area G cloud-ridge-rock6      6      $41  -   rock growth=scree
+area 1 cloud-ridge-rock3      3      $41  -   rock growth=crags
+area 2 cloud-ridge-rock4h5    4.5    $41  -   rock growth=crags
+area 3 cloud-ridge-rock5h5    5.5    $41  -   rock growth=crags
+area 4 cloud-ridge-rock5      5      $41  -   rock growth=crags
+area 5 cloud-ridge-rock2h5    2.5    $41  -   rock growth=rubble
+area 6 cloud-ridge-rock4      4      $41  -   rock growth=crags
+area 7 cloud-ridge-rock2      2      $41  -   rock growth=rubble
+area 8 cloud-ridge-rock1      1      $41  -   rock growth=rubble
+area 9 cloud-ridge-rock3h5    3.5    $41  -   rock growth=crags
+area A cloud-ridge-rock1h5    1.5    $41  -   rock growth=rubble
+area B cloud-ridge-rock0      0      $41  -   rock growth=rubble
+area C cloud-ridge-rock0h5    0.5    $41  -   rock growth=rubble
+area D cloud-ridge-rockm1     -1     $41  -   rock growth=rubble
+area E cloud-ridge-rockm0h5   -0.5   $41  -   rock growth=rubble
+area F cloud-ridge-rockm2     -2     $41  -   rock growth=rubble
+area G cloud-ridge-rock6      6      $41  -   rock growth=crags
 
 plan 3   cccccccccccccccccccccccccccccccccc
 plan 4   cccccccccccccccccccccccccccccccccc

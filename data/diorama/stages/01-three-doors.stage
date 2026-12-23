@@ -16,15 +16,15 @@ colour rock    $33 $41
 #    letter name          level picture row ground
 area g three-doors-ledge      0      $49  0   walk
 area o three-doors-landing    -2     $49  -2  walk
-area 1 three-doors-rock9      9      $41  -   rock growth=scree
+area 1 three-doors-rock9      9      $41  -   rock growth=crags
 area 2 three-doors-rock7h5    7.5    $00  -   rock growth=bracken
 area 3 three-doors-rock5      5      $00  -   rock growth=bracken
-area 4 three-doors-rock3      3      $41  -   rock growth=scree
-area 5 three-doors-rock7      7      $41  -   rock growth=scree
-area 6 three-doors-rockm2     -2     $41  -   rock growth=scree
+area 4 three-doors-rock3      3      $41  -   rock growth=crags
+area 5 three-doors-rock7      7      $41  -   rock growth=crags
+area 6 three-doors-rockm2     -2     $41  -   rock growth=rubble
 area 7 three-doors-rockm3     -3     $00  -   rock growth=bracken
 area 8 three-doors-rockm3h5   -3.5   $00  -   rock growth=bracken
-area 9 three-doors-rockm1     -1     $41  -   rock growth=scree
+area 9 three-doors-rockm1     -1     $41  -   rock growth=rubble
 
 plan -3  11111111111111111111111111111121
 plan -2  21111111111111111111111111111222

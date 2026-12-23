@@ -21,22 +21,22 @@ colour rock    $33 $41
 area u vine-arena-ledge       5      $49  5   walk
 area g vine-arena-arena       0      $49  0   walk
 area a vine-arena-depth       -9     $41  -   rock
-area 1 vine-arena-rock12h5    12.5   $41  -   rock growth=scree
-area 2 vine-arena-rock11      11     $41  -   rock growth=scree
-area 3 vine-arena-rock9       9      $41  -   rock growth=scree
-area 4 vine-arena-rock12      12     $41  -   rock growth=scree
-area 5 vine-arena-rock7       7      $41  -   rock growth=scree
-area 6 vine-arena-rockm2      -2     $41  -   rock growth=scree
+area 1 vine-arena-rock12h5    12.5   $41  -   rock growth=crags
+area 2 vine-arena-rock11      11     $41  -   rock growth=crags
+area 3 vine-arena-rock9       9      $41  -   rock growth=crags
+area 4 vine-arena-rock12      12     $41  -   rock growth=crags
+area 5 vine-arena-rock7       7      $41  -   rock growth=crags
+area 6 vine-arena-rockm2      -2     $41  -   rock growth=rubble
 area 7 vine-arena-rockm4      -4     $41  -   rock growth=scree
 area 8 vine-arena-rockm6      -6     $41  -   rock growth=scree
 area 9 vine-arena-rockm8      -8     $41  -   rock growth=scree
-area A vine-arena-rock5       5      $41  -   rock growth=scree
-area B vine-arena-rock10      10     $41  -   rock growth=scree
-area C vine-arena-rock3       3      $41  -   rock growth=scree
-area E vine-arena-rock1h5     1.5    $41  -   rock growth=scree
-area F vine-arena-rock1       1      $41  -   rock growth=scree
-area G vine-arena-rockm0h5    -0.5   $41  -   rock growth=scree
-area H vine-arena-rock0h5     0.5    $41  -   rock growth=scree
+area A vine-arena-rock5       5      $41  -   rock growth=crags
+area B vine-arena-rock10      10     $41  -   rock growth=crags
+area C vine-arena-rock3       3      $41  -   rock growth=crags
+area E vine-arena-rock1h5     1.5    $41  -   rock growth=rubble
+area F vine-arena-rock1       1      $41  -   rock growth=rubble
+area G vine-arena-rockm0h5    -0.5   $41  -   rock growth=rubble
+area H vine-arena-rock0h5     0.5    $41  -   rock growth=rubble
 
 plan 24  11111111111111111111111111111111111111111111
 plan 25  11111111111111111111111111111111111111111111

@@ -19,21 +19,21 @@ area g den-hollow-grass       0      $24  0   walk
 area t den-hollow-trodden     0      $00  0   walk
 area o den-hollow-landing     -2     $24  -2  walk
 area b den-hollow-masonry     1      $58  -   rock face=$55
-area 1 den-hollow-rock7       7      $41  -   rock growth=scree
-area 2 den-hollow-rock5h5     5.5    $41  -   rock growth=scree
-area 3 den-hollow-rock4       4      $41  -   rock growth=scree
-area 4 den-hollow-rock2       2      $41  -   rock growth=scree
-area 5 den-hollow-rock5       5      $41  -   rock growth=scree
+area 1 den-hollow-rock7       7      $41  -   rock growth=crags
+area 2 den-hollow-rock5h5     5.5    $41  -   rock growth=crags
+area 3 den-hollow-rock4       4      $41  -   rock growth=crags
+area 4 den-hollow-rock2       2      $41  -   rock growth=rubble
+area 5 den-hollow-rock5       5      $41  -   rock growth=crags
 area 6 den-hollow-rockm2h5    -2.5   $00  -   rock growth=bracken
 area 7 den-hollow-rockm3h5    -3.5   $00  -   rock growth=bracken
-area 8 den-hollow-rock3       3      $41  -   rock growth=scree
+area 8 den-hollow-rock3       3      $41  -   rock growth=crags
 area 9 den-hollow-rock9       9      $00  -   rock growth=bracken
 area A den-hollow-rock7h5     7.5    $00  -   rock growth=bracken
-area B den-hollow-rock6       6      $41  -   rock growth=scree
-area C den-hollow-rockm0h5    -0.5   $41  -   rock growth=scree
-area D den-hollow-rockm1h5    -1.5   $41  -   rock growth=scree
-area E den-hollow-rock2h5     2.5    $41  -   rock growth=scree
-area F den-hollow-rock1       1      $41  -   rock growth=scree
+area B den-hollow-rock6       6      $41  -   rock growth=crags
+area C den-hollow-rockm0h5    -0.5   $41  -   rock growth=rubble
+area D den-hollow-rockm1h5    -1.5   $41  -   rock growth=rubble
+area E den-hollow-rock2h5     2.5    $41  -   rock growth=rubble
+area F den-hollow-rock1       1      $41  -   rock growth=rubble
 
 plan 18  111111111111999999999999999999999999999999
 plan 19  111111111111999999999999999999999999999999

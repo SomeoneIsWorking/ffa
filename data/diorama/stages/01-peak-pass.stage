@@ -19,17 +19,17 @@ colour rock    $33 $41
 area g peak-pass-meadow       0      $24  0   walk
 area o peak-pass-foot         -1     $24  -1  walk
 area c peak-pass-cloud        -3.6   $5c  -   rock growth=cloud
-area 2 peak-pass-rock2h5      2.5    $41  -   rock growth=scree
-area 3 peak-pass-rock1        1      $41  -   rock growth=scree
-area 4 peak-pass-rockm1h5     -1.5   $41  -   rock growth=scree
-area 5 peak-pass-rockm3       -3     $41  -   rock growth=scree
-area 6 peak-pass-rock0        0      $41  -   rock growth=scree
-area 7 peak-pass-rock3h5      3.5    $41  -   rock growth=scree
-area 8 peak-pass-rock2        2      $41  -   rock growth=scree
-area 9 peak-pass-rockm0h5     -0.5   $41  -   rock growth=scree
-area A peak-pass-rockm2       -2     $41  -   rock growth=scree
-area B peak-pass-rock3        3      $41  -   rock growth=scree
-area C peak-pass-rock0h5      0.5    $41  -   rock growth=scree
+area 2 peak-pass-rock2h5      2.5    $41  -   rock growth=rubble
+area 3 peak-pass-rock1        1      $41  -   rock growth=rubble
+area 4 peak-pass-rockm1h5     -1.5   $41  -   rock growth=rubble
+area 5 peak-pass-rockm3       -3     $41  -   rock growth=rubble
+area 6 peak-pass-rock0        0      $41  -   rock growth=rubble
+area 7 peak-pass-rock3h5      3.5    $41  -   rock growth=crags
+area 8 peak-pass-rock2        2      $41  -   rock growth=rubble
+area 9 peak-pass-rockm0h5     -0.5   $41  -   rock growth=rubble
+area A peak-pass-rockm2       -2     $41  -   rock growth=rubble
+area B peak-pass-rock3        3      $41  -   rock growth=crags
+area C peak-pass-rock0h5      0.5    $41  -   rock growth=rubble
 
 plan 4   cccccccccccccccccccccccccccccccccccccccccc
 plan 5   cccccccccccccccccccccccccccccccccccccccccc
@@ -156,6 +156,6 @@ puff 19 19 12 size=1.7
 puff 37 37 28 size=2.9
 puff 16 16 16 size=2.3
 puff 11 11 25 size=1.8
-stone 30.6 20.5 0.63  25.6 19.4 0.57  37.3 19.7 0.38  32.7 23.3 0.69  37.4 20.5 0.77  26.3 23.3 0.81  21.5 27.3 0.84  27.7 19.3 0.56  19.3 23.4 0.66  26.3 28.6 0.38
-stone 30.3 23.6 0.55  25.5 20.5 0.59  36.4 23.3 0.71  29.7 24.7 0.68
+stone 32.6 23.4 0.57  25.3 23.7 0.38  34.7 24.3 0.69  27.4 24.5 0.77  22.3 19.3 0.81  29.5 19.3 0.84  19.7 23.3 0.56  28.3 23.4 0.66  32.3 24.6 0.38  25.3 24.6 0.55
+stone 32.5 19.5 0.59  24.4 22.3 0.71  36.7 19.7 0.68  19.4 22.4 0.7
 flowers 25 21  30 22  34 21  27 21

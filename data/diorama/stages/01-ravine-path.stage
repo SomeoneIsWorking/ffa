@@ -18,15 +18,15 @@ colour rock    $33 $41
 area g ravine-path-path       0      $49  0   walk
 area a ravine-path-depth      -9     $41  -   rock
 area 1 ravine-path-rock7h5    7.5    $00  -   rock growth=bracken
-area 2 ravine-path-rock5      5      $41  -   rock growth=scree
-area 3 ravine-path-rock3      3      $41  -   rock growth=scree
-area 4 ravine-path-rock7      7      $41  -   rock growth=scree
-area 5 ravine-path-rockm1h5   -1.5   $41  -   rock growth=scree
-area 6 ravine-path-rockm3     -3     $41  -   rock growth=scree
+area 2 ravine-path-rock5      5      $41  -   rock growth=crags
+area 3 ravine-path-rock3      3      $41  -   rock growth=crags
+area 4 ravine-path-rock7      7      $41  -   rock growth=crags
+area 5 ravine-path-rockm1h5   -1.5   $41  -   rock growth=rubble
+area 6 ravine-path-rockm3     -3     $41  -   rock growth=rubble
 area 7 ravine-path-rockm5     -5     $41  -   rock growth=scree
 area 8 ravine-path-rockm6     -6     $41  -   rock growth=scree
-area 9 ravine-path-rock9      9      $41  -   rock growth=scree
-area A ravine-path-rock1      1      $41  -   rock growth=scree
+area 9 ravine-path-rock9      9      $41  -   rock growth=crags
+area A ravine-path-rock1      1      $41  -   rock growth=rubble
 
 plan -3  199999999999999999999999999999999999999999
 plan -2  119199199999999999999999999999999999999999

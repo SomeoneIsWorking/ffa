@@ -17,15 +17,15 @@ colour rock    $33 $41
 area d sand-bowl-bowl         0      $05  0   walk
 area v sand-bowl-ledge        2      $05  2   walk
 area D sand-bowl-lower        -3     $05  -   rock
-area 1 sand-bowl-rock8        8      $41  -   rock growth=scree
-area 2 sand-bowl-rock6        6      $41  -   rock growth=scree
-area 3 sand-bowl-rock4        4      $41  -   rock growth=scree
-area 4 sand-bowl-rockm1       -1     $41  -   rock growth=scree
-area 7 sand-bowl-rock5        5      $41  -   rock growth=scree
-area 8 sand-bowl-rock3        3      $41  -   rock growth=scree
-area 9 sand-bowl-rock2        2      $41  -   rock growth=scree
-area A sand-bowl-rock0h5      0.5    $41  -   rock growth=scree
-area B sand-bowl-rock1        1      $41  -   rock growth=scree
+area 1 sand-bowl-rock8        8      $41  -   rock growth=crags
+area 2 sand-bowl-rock6        6      $41  -   rock growth=crags
+area 3 sand-bowl-rock4        4      $41  -   rock growth=crags
+area 4 sand-bowl-rockm1       -1     $41  -   rock growth=rubble
+area 7 sand-bowl-rock5        5      $41  -   rock growth=crags
+area 8 sand-bowl-rock3        3      $41  -   rock growth=crags
+area 9 sand-bowl-rock2        2      $41  -   rock growth=rubble
+area A sand-bowl-rock0h5      0.5    $41  -   rock growth=rubble
+area B sand-bowl-rock1        1      $41  -   rock growth=rubble
 
 plan -13 111111111111111111111111111111111111111111
 plan -12 111111111111111111111111111111111111111111

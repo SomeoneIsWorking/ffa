@@ -18,21 +18,21 @@ colour rock    $33 $41
 area U stair-ledges-upper     6      $05  5   walk
 area M stair-ledges-middle    4      $05  3   walk
 area L stair-ledges-lower     0      $05  0   walk
-area 1 stair-ledges-rock13    13     $41  -   rock growth=scree
-area 2 stair-ledges-rock11h5  11.5   $41  -   rock growth=scree
-area 3 stair-ledges-rock9     9      $41  -   rock growth=scree
-area 4 stair-ledges-rock7     7      $41  -   rock growth=scree
+area 1 stair-ledges-rock13    13     $41  -   rock growth=crags
+area 2 stair-ledges-rock11h5  11.5   $41  -   rock growth=crags
+area 3 stair-ledges-rock9     9      $41  -   rock growth=crags
+area 4 stair-ledges-rock7     7      $41  -   rock growth=crags
 area 5 stair-ledges-rock11    11     $00  -   rock growth=bracken
-area 6 stair-ledges-rockm1    -1     $41  -   rock growth=scree
+area 6 stair-ledges-rockm1    -1     $41  -   rock growth=rubble
 area 7 stair-ledges-rockm2h5  -2.5   $00  -   rock growth=bracken
 area 8 stair-ledges-rockm3h5  -3.5   $00  -   rock growth=bracken
 area 9 stair-ledges-rock5     5      $00  -   rock growth=bracken
-area A stair-ledges-rock3     3      $41  -   rock growth=scree
-area B stair-ledges-rock15    15     $41  -   rock growth=scree
-area C stair-ledges-rock13h5  13.5   $41  -   rock growth=scree
-area D stair-ledges-rock2h5   2.5    $41  -   rock growth=scree
-area E stair-ledges-rock1h5   1.5    $41  -   rock growth=scree
-area F stair-ledges-rock4     4      $41  -   rock growth=scree
+area A stair-ledges-rock3     3      $41  -   rock growth=crags
+area B stair-ledges-rock15    15     $41  -   rock growth=crags
+area C stair-ledges-rock13h5  13.5   $41  -   rock growth=crags
+area D stair-ledges-rock2h5   2.5    $41  -   rock growth=rubble
+area E stair-ledges-rock1h5   1.5    $41  -   rock growth=rubble
+area F stair-ledges-rock4     4      $41  -   rock growth=crags
 
 plan 38  1111111111111111BBB1111111111111
 plan 39  1111111111111111BBB1111111111111

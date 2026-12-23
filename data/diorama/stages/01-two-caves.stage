@@ -18,14 +18,14 @@ colour rock    $33 $41
 area g two-caves-path         0      $49  0   walk
 area 1 two-caves-rock7h5      7.5    $00  -   rock growth=bracken
 area 2 two-caves-rock5        5      $00  -   rock growth=bracken
-area 3 two-caves-rock3        3      $41  -   rock growth=scree
-area 4 two-caves-rock7        7      $41  -   rock growth=scree
-area 5 two-caves-rockm1       -1     $41  -   rock growth=scree
+area 3 two-caves-rock3        3      $41  -   rock growth=crags
+area 4 two-caves-rock7        7      $41  -   rock growth=crags
+area 5 two-caves-rockm1       -1     $41  -   rock growth=rubble
 area 6 two-caves-rockm2h5     -2.5   $00  -   rock growth=bracken
 area 7 two-caves-rockm3h5     -3.5   $00  -   rock growth=bracken
-area 8 two-caves-rock9        9      $41  -   rock growth=scree
-area 9 two-caves-rock1        1      $41  -   rock growth=scree
-area A two-caves-rock2h5      2.5    $41  -   rock growth=scree
+area 8 two-caves-rock9        9      $41  -   rock growth=crags
+area 9 two-caves-rock1        1      $41  -   rock growth=rubble
+area A two-caves-rock2h5      2.5    $41  -   rock growth=rubble
 
 plan -9  18888888888888888888888888881121
 plan -8  11888888888888888188888888811221
