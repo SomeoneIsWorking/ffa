@@ -43,6 +43,7 @@ function RoomLoad.enter(app, location, source)
     app.attack_runtime:destroy_all()
     local installed = RoomArea.install(app, loaded.current)
     if not installed.ok then return installed end
+    app.curtain = false
     return { ok = true, offstage = loaded.offstage, location = loaded.location, current = loaded.current,
         source = source }
 end

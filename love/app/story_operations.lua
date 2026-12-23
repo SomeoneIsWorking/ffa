@@ -7,6 +7,7 @@
 local BossFight = require("love.app.boss_fight")
 local ChestScripts = require("love.app.scripted_chest")
 local JumpHandler = require("love.game.npc_object_jump_handler")
+local NameEntry = require("love.game.name_entry")
 local PlayerForm = require("love.game.player_form")
 local PlayerPlacement = require("love.app.player_placement")
 local StoryScroll = require("love.app.story_scroll")
@@ -227,6 +228,21 @@ function HANDLERS:spawn_boss(command)
     -- Offstage there is no ground to fight on; the script goes on as if the boss were not met.
     if not self.app.room_session.active_room then return DONE end
     return BossFight.spawn(self.app, command.operand)
+end
+
+-- scriptOpCodeStartNameEntry 00:39C7: the script waits on the naming screen.
+function HANDLERS:name_entry()
+    local app = self.app
+    local entry, entry_error = NameEntry.new(app.rom_bytes, app.input.held_buttons,
+        function(request) assert(app.audio_session:sound_effect(request)) end,
+        function(hero, heroine)
+            app.message_controller:set_names(hero, heroine)
+            app.name_entry = nil
+        end)
+    if not entry then return failure(entry_error) end
+    app.name_entry = entry
+    self.active = { tick = function() return entry:tick(app.input.held_buttons) end }
+    return { ok = true, complete = false }
 end
 
 -- FullReset: the session ends once this tick is over (love/app.lua), and the title screen opens.

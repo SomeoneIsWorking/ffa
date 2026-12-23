@@ -4,6 +4,7 @@
 local Diorama = require("love.render.diorama")
 local StatusPalette = require("love.render.status_palette")
 local LevelUpRender = require("love.render.level_up")
+local NameEntryRender = require("love.render.name_entry")
 local MessageRender = require("love.render.message")
 local NativeMenuRender = require("love.render.native_menu")
 local OffstageRender = require("love.render.offstage")
@@ -51,6 +52,11 @@ local function draw_session(app, width, height)
     NativeMenuRender.draw(app.player_menu:view(app.inventory.item_definitions, app.inventory.spell_definitions,
         app.inventory.equipment_definitions), width, height)
     NativeMenuRender.draw(app.shop_window:view(), width, height)
+    if app.curtain then
+        love.graphics.setColor(0, 0, 0, 1)
+        love.graphics.rectangle("fill", 0, 0, width, height)
+    end
+    if app.name_entry then NameEntryRender.draw(app.name_entry:view(), width, height, app.hud_font) end
     if app.room_story_visual_effects then
         app.room_story_visual_effects:draw_overlay(width, height)
     end

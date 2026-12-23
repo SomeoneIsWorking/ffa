@@ -3,6 +3,7 @@
 -- runtimes to them, activates the area around the spawn, and restores a save into the same session.
 local RoomDoor = require("love.app.room_door")
 local PlayerHurt = require("love.game.player_hurt")
+local Opening = require("love.app.opening")
 local RoomFlow = require("love.app.room_flow")
 local SessionBootstrap = require("love.app.session_bootstrap")
 local SessionSnapshot = require("love.game.session_snapshot")
@@ -26,7 +27,8 @@ function SessionLifecycle.clear(app)
     app.player_hurt = PlayerHurt.new()
     app.chest_scripts, app.touched_object_id, app.reset_requested = {}, nil, false
     app.next_room = nil -- wNextRoomOverride
-    app.boss_fight = nil
+    app.boss_fight, app.name_entry, app.curtain = nil, nil, false
+    app.message_controller:set_names(nil, nil)
     app.player_object, app.shield_contact, app.last_shield_contact = nil, nil, nil
     app.projectile_runtime:clear()
     if app.shop_window then app.shop_window:close() end
@@ -96,7 +98,15 @@ end
 -- does not match the save the player asked for.
 function SessionLifecycle.start(app, choice)
     local started = SessionLifecycle.start_new_game(app)
-    if not started.ok or choice.kind ~= "load" then return started end
+    if not started.ok then return started end
+    if choice.kind ~= "load" then
+        local opened = Opening.available(app) and Opening.start(app) or started
+        if not opened.ok then
+            SessionLifecycle.clear(app)
+            return opened
+        end
+        return started
+    end
     local loaded = app.save_controller:execute("load", choice.slot)
     if not loaded.ok then
         SessionLifecycle.clear(app)

@@ -12,6 +12,7 @@ local ROOM_WIDTH, ROOM_DEPTH = 10, 8
 
 function Selftest.new_session(filesystem, rom)
     local app = App.new(filesystem)
+    app.skips_opening = true
     app:load(rom)
     assert(app.rom_ready, app.error_message)
     app.input:keypressed("z")

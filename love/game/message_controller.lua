@@ -23,8 +23,13 @@ end
 
 function Controller.new()
     return setmetatable({ phase = Controller.IDLE, message = {}, steps = {}, step_index = 1, text = "",
-        pending = "", text_timer = Controller.TEXT_DELAY_TICKS, player_source_y = -1, choice = nil, held = 0,
+        pending = "", text_timer = Controller.TEXT_DELAY_TICKS, player_source_y = -1, choice = nil, held = 0, names = {},
         window = assert(WindowTransition.new(Controller.WINDOW_OUTER_ROWS)) }, Controller)
+end
+
+-- wBoyName and wGirlName, which the naming screen and a load set; nil reads as the decoder's own.
+function Controller:set_names(hero, heroine)
+    self.names = { hero = hero, heroine = heroine }
 end
 
 function Controller:begin(bytes, player_source_y, hero_name, heroine_name)
@@ -33,7 +38,7 @@ function Controller:begin(bytes, player_source_y, hero_name, heroine_name)
         or player_source_y < 0 or player_source_y > 0xFF then
         return failure("message player Y is outside the unsigned source-pixel range")
     end
-    local decoded = Decoder.decode(bytes, hero_name, heroine_name)
+    local decoded = Decoder.decode(bytes, hero_name or self.names.hero, heroine_name or self.names.heroine)
     if not decoded.ok then return decoded end
     self.message, self.steps, self.step_index = decoded, decoded.steps, 1
     self.player_source_y = player_source_y

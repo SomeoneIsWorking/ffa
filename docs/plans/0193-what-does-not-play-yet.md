@@ -22,7 +22,7 @@ NPC action rows that refuse by name (`call_03_4ef0`, `npcDeathAction` and the un
 | 1 | Touching an enemy hurts: damage, knockback, blinking, no second hit meanwhile | opening arena | `playerCollisionHandling` 01:4F7B, `playerHit` 01:50AC, `playerDamagedEffect` 01:4B38 | runs |
 | 2 | Death: at 0 HP script_0007, then a reset | opening arena | `checkForPlayerDeath` 00:3E46 | runs |
 | 3 | Bosses, 21 of them, with their projectiles and their defeat scripts (`$FE`) | Jackal, script_00e6 | bank 04 4090-4738, `bossDataTable` 04:4739 | runs; `tools/check_boss_oracle.py` agrees with the guest on all 21 |
-| 4 | The opening itself: New Game runs script_0003, with name entry (`$C6`) | the first minute | `titleScreenIntroScrollEnd` 02:7CD8 | open |
+| 4 | The opening itself: New Game runs script_0003, with name entry (`$C6`) | the first minute | `titleScreenIntroScrollEnd` 02:7CD8 | runs where the arena of map $01 is built |
 | 5 | Player poses and speed in scripts (`$84`-`$8B`, `$A3`-`$A6`), set position (`$x9`), `$DE`, `$DC`/`$DD` text lock | script_0531, 0536 | 00:0153-01F3, 00:123E, 00:15FB | runs |
 | 6 | Scripted room scrolls (`$E8`-`$EB`) and `$EF` next-room override | the fall, script_0535/0536 | 00:0F5A, 00:0E7F | runs |
 | 7 | A companion: `$9C`, follower object, its attacks and its Ask script | the girl, then Bogard | `giveFollower` 00:0F0A, `checkForFollower` 00:28C2 | open |

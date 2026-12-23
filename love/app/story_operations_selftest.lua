@@ -8,7 +8,7 @@ local VisualEffects = require("love.game.room_story_visual_effects")
 local Selftest = {}
 
 -- Each still has no owner; docs/plans/0193-what-does-not-play-yet.md says why.
-local REFUSED = { close_map = true, give_follower = true, name_entry = true, open_map = true,
+local REFUSED = { close_map = true, give_follower = true, open_map = true,
     wait_map_close = true }
 
 local function assert_refusals()
