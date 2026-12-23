@@ -25,9 +25,9 @@ local function stake(builder, light, middle, ground, south)
         painted(builder, PICTURES.wall, number, light, { { (middle + west) * PIXEL, ground + low * PIXEL, z }, { (middle + east) * PIXEL, ground + low * PIXEL, z },
             { (middle + east) * PIXEL, ground + tall * PIXEL, z }, { (middle + west) * PIXEL, ground + tall * PIXEL, z } })
     end
-    face(3, -half, half, 0, PEG.tall, 0)
-    face(1, 0.6 - half, 0, 0.2, PEG.tall, 0.06)
-    face(2, 0, half - 0.6, 0.2, PEG.tall, 0.06)
+    face(3, -half, half, 0, PEG.tall + 0.1, 0)
+    face(1, 0.6 - half, 0, 0.2, PEG.tall + 0.1, 0.06)
+    face(2, 0, half - 0.6, 0.2, PEG.tall + 0.1, 0.06)
     face(3, -half, half, PEG.tied - 0.5, PEG.tied + 0.5, 0.12)
     for layer, top in ipairs({ { 3, 0 }, { 0, 0.6 } }) do
         local y = ground + (PEG.tall + layer * 0.05) * PIXEL
@@ -123,13 +123,15 @@ local BANDS = { { 3, 20, 55 }, { 0, 55, 80 }, { 1, 80, 145 }, { 2, 145, 180 }, {
 -- The columns its ropes run in, and how near the water their stakes stand.
 local COLUMNS, NEAR = { 2.6, 12.2 }, 2
 
--- The bridge from north to south climbs and is arched as Stage.bridge_height has it.
+-- The bridge from north to south runs straight from bank to bank: an arch would crowd its northern logs and part the southern ones.
 function StageLogBridge.bridge(builder, bridge)
     local function random(at, salt) return chance(at + bridge.z0 * 3, bridge.x, salt) end
     local rows = bridge.z1 - bridge.z0
     local rise = bridge.south.level - bridge.north.level
     -- Laid out along its slope.
     local length = 16 * math.sqrt(rows * rows + rise * rise)
+    -- How far the ropes lean over the logs where the way goes down.
+    local slope = math.atan2(-rise, rows)
     local widths, gap = laid(length, SLAT.narrow, random)
     local west = bridge.x * 16
     local function deck(at) return (bridge.z0 + rows * at / length) * 16, Stage.bridge_height(bridge, at / length) * 16 end
@@ -154,12 +156,13 @@ function StageLogBridge.bridge(builder, bridge)
             if band[1] ~= 3 then strip(band[1], from + 1, to - 1, band[2], band[3], 0.08) end
         end
         -- Its light broken here and there, and a worn place.
-        local worn = from + 4 + math.floor(random(index, 57) * 6)
+        local worn = from + 4 + math.floor(random(index * 7, 57) * 6)
         strip(1, worn, worn + 1 + math.floor(random(index, 58) * 2), 55, 80, 0.14)
-        worn = from + 3 + math.floor(random(index, 60) * 7)
+        worn = from + 4 + (index * 5 + math.floor(random(0, 60) * 3)) % 8
         strip(2, worn, worn + 2, 110, 145, 0.14)
         for _, angle in ipairs({ 50, 75, 100, 130 }) do
-            way[#way + 1] = { z - math.cos(math.rad(angle)) * r, y + math.sin(math.rad(angle)) * r + 0.3 }
+            local over = math.rad(angle) + slope
+            way[#way + 1] = { z - math.cos(over) * (r + 0.3), y + math.sin(over) * (r + 0.3) }
         end
         at = at + wide + gap
     end
