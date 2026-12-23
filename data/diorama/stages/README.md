@@ -22,7 +22,7 @@ sheets of one continuous world (`love/world/stage.lua` joins them); an `indoors=
 `wedge x z corner LETTER`, `climb vine|stairs x z top bottom [depth=N]`, `bridge x z0 z1 north south row`, `fall x0 x1 z top bottom`,
 `shade x0 x1 z`, `hut x0 x1 z area door`, `castle x0 x1 z area door [gate=open|shut] [towers=2] [wall=5] [depth=3]`
 (z is its front wall's cell; the towers, `towers` cells wide, stand one cell before it; `124-125` is a door two wide; an open gate is walked into),
-`footbridge x0 x1 z area [jetty]` (a log bridge from west to east, `29` in the picture), `cave x z [width=N]` (a mouth in that cell's south face;
+`footbridge x0 x1 z area [jetty]` (a log bridge from west to east, `29` in the picture), `cave x z [width=N|skull]` (a mouth in that cell's south face;
 over water the river runs in; needs a `decided` for its picture cell),
 plants `tree|fellable|bush|aloe|palm|thorn|drift|mound|snowpine|post|palisade|entrance x z…` in world cells (`StageRecords.PLANTS`), `stone x z size…`,
 `vapour x z size over…` on a chasm's floor (ground below -4 lies in the dark), villages `house|well|sapling`, `decided x row reason` where the

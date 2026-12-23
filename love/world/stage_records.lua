@@ -122,13 +122,16 @@ function Parser.bridge(stage, row, where)
     stage.bridges[#stage.bridges + 1] = bridge
 end
 
--- A log bridge over water from bank to bank along one row, both banks the same ground; a jetty has only its east bank.
+-- A log bridge over water from bank to bank along one row, both banks the same ground; a jetty has one bank
+-- and ends over the water.
 -- Its far end may lie on the next sheet's ground.
 function Parser.footbridge(stage, row, where)
     local x0, x1, z, area = tonumber(row[2]), tonumber(row[3]), tonumber(row[4]), assert(stage.areas[row[5]], where)
-    local bridge = { x0 = x0, x1 = x1, z = z, area = area, jetty = row[6] == "jetty", deck = FOOTBRIDGE_DECK }
-    assert(row[6] == nil or bridge.jetty, where .. ": unknown footbridge " .. tostring(row[6]))
-    for x = x0 - (bridge.jetty and 0 or 1), x1 + 1 do
+    local bridge = { x0 = x0, x1 = x1, z = z, area = area, deck = FOOTBRIDGE_DECK }
+    assert(row[6] == nil or row[6] == "jetty", where .. ": unknown footbridge " .. tostring(row[6]))
+    -- The end of a jetty that lies over the water.
+    bridge.jetty = row[6] and (stage:area_at(x0 - 1, z) == area and "east" or "west")
+    for x = x0 - (bridge.jetty == "west" and 0 or 1), x1 + (bridge.jetty == "east" and 0 or 1) do
         local under = stage:area_at(x, z)
         local bank = x < x0 or x > x1
         assert(not under or bank and under == area or not bank and under.kind == "water", where .. ": the footbridge does not cross water at " .. x)
@@ -137,16 +140,19 @@ function Parser.footbridge(stage, row, where)
     stage.footbridges[#stage.footbridges + 1] = bridge
 end
 
--- A cave mouth in the south face of (x, z), or of `width=N` cells from x on. FFA enters it by touching its picture.
+-- A cave mouth in the south face of (x, z), or of `width=N` cells from x on, or with a `skull` over it. FFA enters it by touching its picture.
 function Parser.cave(stage, row, where)
-    local cave = { x = tonumber(row[2]), z = tonumber(row[3]), width = row[4] and assert(tonumber(row[4]:match("^width=(%d)$")), where) or 1 }
+    local cave = { x = tonumber(row[2]), z = tonumber(row[3]), skull = row[4] == "skull", width = 1 }
+    if row[4] and not cave.skull then cave.width = assert(tonumber(row[4]:match("^width=(%d)$")), where .. ": malformed cave") end
     local rock, before = stage:area_at(cave.x, cave.z), stage:area_at(cave.x, cave.z + 1)
     assert(rock and before and rock.level - before.level >= 1.5, where .. ": the cave has no cliff to open in")
+    assert(not cave.skull or rock.level - before.level >= 4, where .. ": the cliff is too low for a skull")
     for x = cave.x, cave.x + cave.width - 1 do
         assert(stage:area_at(x, cave.z) == rock and stage:area_at(x, cave.z + 1) == before, where .. ": the cave's cliff is not one face")
     end
     cave.top, cave.bottom, cave.flooded = rock.level, before.level, before.kind == "water"
     stage.caves[#stage.caves + 1] = cave
+    if cave.skull then stage.skulls[#stage.skulls + 1] = cave end
 end
 
 function Parser.fall(stage, row, where)
