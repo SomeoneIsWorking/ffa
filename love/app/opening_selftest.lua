@@ -53,6 +53,7 @@ function Selftest.run(filesystem, rom)
     assert(started.ok, started.error)
     assert(app.curtain)
     enter_names(app)
+    assert(not app.player_menu:is_open(), "the button that keeps a name opens no menu")
     if built then
         for _ = 1, 4000 do
             app:update(App.FIXED_STEP_SECONDS)

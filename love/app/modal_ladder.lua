@@ -15,10 +15,11 @@ function ModalLadder.advance_message(app)
     return true
 end
 
-function ModalLadder.advance_player_menu(app, frame)
+-- The menu opens from play alone (.start_button of wMainGameState 0), so no button a script waits for opens it.
+function ModalLadder.advance_player_menu(app, frame, story_active)
     if not app.player_menu:is_open() then
         local menu_pressed = math.floor(frame.newly_pressed_buttons / Input.MENU) % 2 == 1
-        if menu_pressed and not app.status_infliction:is_active() and not app.attack_runtime:is_active() then
+        if menu_pressed and not story_active and not app.status_infliction:is_active() and not app.attack_runtime:is_active() then
             app.player_menu:handle(frame.newly_pressed_buttons)
             return true
         end
@@ -49,12 +50,12 @@ function ModalLadder.advance_level_up(app, frame)
     return result.blocks_gameplay == true
 end
 
--- Returns whether any rung holds this tick. The menu, level-up and status rungs are not gated on the story.
+-- Returns whether any rung holds this tick. An open menu, the level-up and the status rungs are not gated on the story.
 function ModalLadder.advance(app, frame)
     local story_active = RoomFlow.advance_story(app)
     local chest_active = not story_active and RoomFlow.advance_chest(app)
     local message_active = not story_active and not chest_active and ModalLadder.advance_message(app)
-    local menu_active = not chest_active and not message_active and ModalLadder.advance_player_menu(app, frame)
+    local menu_active = not chest_active and not message_active and ModalLadder.advance_player_menu(app, frame, story_active)
     local level_up_active = not chest_active and not message_active and not menu_active
         and ModalLadder.advance_level_up(app, frame)
     local status_active = not chest_active and not message_active and not menu_active and not level_up_active

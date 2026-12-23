@@ -7,7 +7,7 @@ local Scripts = require("love.assets.room_scripts")
 local Opening = {}
 
 Opening.SCRIPT_INDEX = 0x0003
-Opening.ARENA = { map = 0x01, room = { x = 7, z = 4 } }
+Opening.ARENA = { map = 0x01, room = { x = 4, z = 7 } }
 
 function Opening.available(app)
     return not app.skips_opening and app.room_session:authors(Opening.ARENA)
