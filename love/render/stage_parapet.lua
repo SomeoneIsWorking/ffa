@@ -4,7 +4,7 @@
 local Projection = require("love.render.projection")
 local StageModels = require("love.render.stage_models")
 
-local StageRampart = {}
+local StageParapet = {}
 
 local painted, polygon, scaled, chance = StageModels.painted, StageModels.polygon, StageModels.scaled, StageModels.chance
 -- The overworld's castle bricks, a castle picture that holds all four colours, slate, FFA's door; and of the map's own
@@ -66,7 +66,7 @@ local function curtain(builder, x0, x1, z0, z1, y)
     flat(builder, INK, BLACK, light, x0, x1, top + 0.004, z0 + 0.04, z0)
 end
 
-function StageRampart.parapet(builder, run)
+function StageParapet.parapet(builder, run)
     local y, inset = run.y, MERLON.inset
     if run.side == "s" or run.side == "n" then
         local z1 = run.side == "s" and run.z + 1.02 or run.z + 0.04 + WALL.thick
@@ -100,7 +100,7 @@ local function fill(builder, id, number, light, points, z)
 end
 
 -- An opening in a wall: a ring of wedge stones round a door, the dark, a grate or the sky beyond.
-function StageRampart.portal(builder, portal)
+function StageParapet.portal(builder, portal)
     local middle, half = portal.x + portal.width / 2, portal.width / 2 - 0.06
     local ground, high, z = portal.y, portal.high, portal.z + 1.15
     local light = builder:light(middle, ground + 0.6, z + 0.4)
@@ -155,9 +155,9 @@ function StageRampart.portal(builder, portal)
 end
 
 -- A drain's mouth that pours: a dark arch, a stone lip on two corbels, and the sheet of water falling clear of the wall.
-function StageRampart.outfall(builder, mouth)
+function StageParapet.outfall(builder, mouth)
     local x, sill, z = mouth.x, mouth.sill, mouth.z + mouth.mouth
-    StageRampart.portal(builder, { x = x, z = mouth.z, width = 1, y = sill, high = 1.15, style = "dark" })
+    StageParapet.portal(builder, { x = x, z = mouth.z, width = 1, y = sill, high = 1.15, style = "dark" })
     local light = builder:light(x + 0.5, sill + 0.2, z + 0.2)
     for _, side in ipairs({ 0.04, 0.8 }) do
         plate(builder, INK, DARK, light, x + side, sill - 0.42, x + side + 0.16, sill - 0.1, z - 0.06)
@@ -175,7 +175,7 @@ end
 
 -- Steps let into the floor, going east as FFA draws them. Down: a stone rim round a well whose steps sink into the dark.
 -- Up: a flight that rises to the wall beside it.
-function StageRampart.stairwell(builder, well)
+function StageParapet.stairwell(builder, well)
     local x, y, z = well.x, well.y, well.z
     local light = builder:light(x + 0.5, y + 0.4, z + 0.8)
     if well.up then
@@ -198,7 +198,7 @@ function StageRampart.stairwell(builder, well)
     end
 end
 
-function StageRampart.torch(builder, torch)
+function StageParapet.torch(builder, torch)
     local x, y, z = torch.x + 0.5, torch.y, torch.z + 1.16
     local light, bright = builder:light(x, y, z + 0.2), { 1, 1, 1 }
     painted(builder, INK, BLACK, light, { { x - 0.05, y - 0.42, z }, { x + 0.05, y - 0.42, z }, { x + 0.1, y, z + 0.16 }, { x - 0.1, y, z + 0.16 } })
@@ -212,7 +212,7 @@ function StageRampart.torch(builder, torch)
 end
 
 -- A long banner from the wall's head, forked at its foot.
-function StageRampart.banner(builder, banner)
+function StageParapet.banner(builder, banner)
     local x, top, z = banner.x + 0.5, banner.y - 0.35, banner.z + 1.2
     local light = builder:light(x, top - 1, z + 0.3)
     plate(builder, INK, BLACK, light, x - 0.46, top - 0.03, x + 0.46, top + 0.05, z + 0.05)
@@ -225,7 +225,7 @@ function StageRampart.banner(builder, banner)
 end
 
 -- A block of wall that stands on a walked cell until the story takes it away: FFA's merlon over its bricks.
-function StageRampart.plug(builder, plant, vertices)
+function StageParapet.plug(builder, plant, vertices)
     local x, y, z, high = plant.x, plant.y, plant.z, 0.95
     local light = builder:light(x + 0.5, y + high + 0.1, z + 0.9)
     polygon(builder, BRICK, light, { { x, y, z + 1, 0, 1 }, { x + 1, y, z + 1, 1, 1 }, { x + 1, y + high, z + 1, 1, 0 }, { x, y + high, z + 1, 0, 0 } }, vertices)
@@ -237,7 +237,7 @@ function StageRampart.plug(builder, plant, vertices)
 end
 
 -- A landing of planks a story lays over the water.
-function StageRampart.planks(builder, plant, vertices)
+function StageParapet.planks(builder, plant, vertices)
     local x, y, z = plant.x, plant.y + 0.1, plant.z
     for plank = 0, 3 do
         local light = scaled(builder:light(x + 0.5, y + 0.2, z + 0.8), 0.9 + 0.15 * chance(x + plank, z, 311))
@@ -254,7 +254,7 @@ end
 -- Under the ground there is no sun: a cold dusk, darker in corners, and round each torch a warm pool.
 local DUSK, WARM, REACH, HIGH = { 0.50, 0.53, 0.62 }, { 0.62, 0.46, 0.20 }, 5.2, 0.6
 
-function StageRampart.gloom(builder, x, y, z)
+function StageParapet.gloom(builder, x, y, z)
     local glow, shade = 0, 1
     for _, torch in ipairs(builder.stage.torches) do
         local dx, dy, dz = x - torch.x - 0.5, (y - torch.y) * HIGH, z - torch.z - 1.6
@@ -270,4 +270,4 @@ function StageRampart.gloom(builder, x, y, z)
     return light
 end
 
-return StageRampart
+return StageParapet
