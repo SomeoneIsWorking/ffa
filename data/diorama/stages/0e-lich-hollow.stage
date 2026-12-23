@@ -1,0 +1,140 @@
+# The Lich's hollow: map $0E, rooms (3, 4) and (3, 5), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# A stair from 0c(0,7) comes down into it; once the Lich is beaten, its story leaves for 00(3,14).
+#
+# How FFA's picture was read
+# - Two pockets of grass ($00) among crags, joined by a neck one cell wide at x 35, rows 39 to 42.
+# - $7e and $13 are a stair of four out of the southern pocket. The $3b $10 pairs in the south are the tips of crags that rise from below.
+# What was decided
+# - Both pockets are one level: FFA draws no step in the neck. The crags there and along the south are low, so that nobody walks unseen.
+# - The stair climbs to a landing on the eastern rock, with the cave behind it. FFA's picture ends one row below the landing.
+# - Dead trees and old standing stones round the rim: a place where nothing thrives. South of the rim the wood falls away.
+stage lich-hollow map=0e rooms=3,4:3,5 origin=16,20 colours=hillside apart=1
+
+colour lawn  $24
+colour rock  $11 $12 $21 $41 $42
+colour hut-face $2a
+
+#    letter name          level picture row ground
+area G lich-grass         0     $24  0  walk
+area T lich-landing       4     $41  3  walk
+area t lich-landing-side  4     $41  -  rock
+area r lich-stairfoot     0     $24  -  rock
+area H lich-heights       7     $00  -  rock growth=bracken
+area W lich-wall          6     $00  -  rock growth=bracken
+area K lich-crag          5     $00  -  rock growth=bracken
+area M lich-ledge         3     $00  -  rock growth=bracken
+area N lich-low-crag      0.85  $00  -  rock growth=bracken
+area k lich-slope        -1.5   $00  -  rock growth=bracken
+area j lich-low-slope    -3.4   $00  -  rock growth=bracken
+
+#        x 16        26        36        46        56        
+#          |         |         |         |         |
+plan 20  HHHHHHHHHHHHHHHHHHHHHHHHHHKKKKKHHHHHHHHHH
+plan 21  HHHHHHHHHHHHHHHHHHHHHHHHHKKKKKKHHHHHHHHHH
+plan 22  HHHHHHHHHHHHHHHHHHHHHHHHHKKKKKKHHHHHHHHHH
+plan 23  HHHHHHHHHHHHHHHHHHHHHHHHHHKKKKKKHHHHHHHHH
+plan 24  HHHHHHHHHHHHHHHHHHHHHHHHHHKKKKKKHHHHHHHHH
+plan 25  HHHHHHHHHHHHHHHHHHHHHHHHHHHKKKKKHHHHHHHHH
+plan 26  HHHHHHHHKKHHHHHHHHHKKHHHHHHKKKKHHHHHHHHHH
+plan 27  HHHHHKKKKKKKKKHHKKKKKKHHKHKKKKKHHHHHHHHHH
+plan 28  HHHHHHKKKKKKKKKKKKKKKKKKKKKKKKHHHHHHHHHHH
+plan 29  HHHHHHKKKKKKKKKKKKKKKKKKKKKKKKHHHHHHHHHHH
+plan 30  HHHHHHKKKKMKKKKKKMKMMKKKKKKKKKHHHHHHHHHHH
+plan 31  HHHHHKKKKKMMMMKKMMMMMMKKMKKKKKKHHHHHHHHHH
+plan 32  HHHHHKKKKMMMMMMMMMMMMMMMMMKKKKKHHHHHHHHHH
+plan 33  HHHHKKKKKMMMMMMMMMMMMMMMMMMKKKKKHHHHHHHHH
+plan 34  HHHHKKKKKMMMMMMMGGGGGGMWWWWWWWKKHHHHHHHHH
+plan 35  HHHHHKKKKMMMMMMGGGGGGGGWWWWWWWKKHHHHHHHHH
+plan 36  HHHHHKKKKKMMMMMGGGGGGGGWWWWWWWKHHHHHHHHHH
+plan 37  HHHHHHKKKKMMMMMGGGGGGGWWWWWWWWKHHHHHHHHHH
+plan 38  HHHHHHKKKKMMMMMNNGGGGGNWWWWWWWHHHHHHHHHHH
+plan 39  HHHHHHKKKKMMMMMNNNNGNNNWWWWWWWHHHHHHHHHHH
+plan 40  HHHHHKKKKKMMMMMNNNNGNNNWWWWWWWHHHHHHHHHHH
+plan 41  HHHHHKKKKMMMMMMNNNNGNNNWWWWWWWKHHHHHHHHHH
+plan 42  HHHHKKKKKMMMMMMMNNNGNNTttttMMMKHHHHHHHHHH
+plan 43  HHHHKKKKKMMMMMMGGGGGMMrMMMMMMMKHHHHHHHHHH
+plan 44  HHHHHKKKKMMMMMMGGGGGGGGMMMKKKKKKHHHHHHHHH
+plan 45  HHHHHKKKKKMMMMMGGGGGGGGMMKKKKKKKHHHHHHHHH
+plan 46  HHHHHHKKKKMMMMNNNGGGGGNNMKKKKKKHHHHHHHHHH
+plan 47  NNNHHHKKNNNMMMNNNNNNNNNNMMKNNNNNHHHNHNNNH
+plan 48  MMMMMMMMNNNNNNNNNNNNNNNNNNNNNNNMMMMMMMMMM
+plan 49  MMMMMMMMNkNNNNNNNNNNkNNNNNNkkNNMMMMMMMMMM
+plan 50  kkkkkkkkkkkNkNNNkkkkkkNNNNNkkkkkkkkkkkkkk
+plan 51  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+plan 52  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+plan 53  kkkkkkkkkjkkkkkkkkkkjkkkkkkkjkkkkkkkkkkkk
+plan 54  kkkkkkkkjjjkkkkkjjjjjjkkkkkjjjjkkkkkkkkkk
+plan 55  jjjjjjjjjjjjjjkjjjjjjjjjjjjjjjjjjjjjjjjjj
+plan 56  jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+plan 57  jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+plan 58  jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+plan 59  jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+plan 60  jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+plan 61  jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+plan 62  jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+plan 63  jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+plan 64  jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+
+wedge 47 22 sw K  41 23 ne K  42 25 ne K  23 26 se K  26 26 sw K  34 26 se K  37 26 sw K  42 26 se K
+wedge 47 26 nw K  30 27 sw K  31 27 se K  38 27 sw K  39 27 se K  41 27 sw K  21 28 ne K  46 28 nw K
+wedge 21 30 se K  27 30 sw M  32 30 se M  34 30 sw M  37 30 sw M  46 30 sw K  25 31 se M  30 31 sw M
+wedge 31 31 se M  38 31 sw M  39 31 se M  41 31 sw M  20 32 se K  42 32 sw M  47 32 sw K  31 34 se G
+wedge 38 34 sw G  39 34 nw M  45 34 ne K  20 35 ne K  25 36 ne M  47 36 nw K  21 37 ne K  38 37 nw G
+wedge 32 38 ne G  21 39 se K  34 39 ne G  36 39 nw G  25 40 se M  20 41 se K  31 42 ne N  34 42 se G
+wedge 47 43 sw K  20 44 ne K  42 44 nw M  25 45 ne M  41 45 nw M  21 46 ne K  32 46 ne G  38 46 nw G
+wedge 41 46 sw M  47 46 nw K  27 47 sw N  29 47 se N  40 47 sw N  42 47 se N  47 48 nw N  24 49 se k
+wedge 26 49 sw k  35 49 se k  37 49 sw k  45 49 sw k  27 50 sw k  29 50 sw k  31 50 se k  38 50 sw k
+wedge 42 50 se k  24 53 se j  26 53 sw j  35 53 se j  37 53 sw j  43 53 se j  45 53 sw j  23 54 se j
+wedge 27 54 sw j  31 54 se j  38 54 sw j  42 54 se j  47 54 sw j  30 55 sw j
+
+stack 29.4 45.9 0.32 1.5  30.5 48.6 0.36 1.7  33.8 48.3 0.3 1.3  37.4 48.4 0.34 1.6  40.4 47.6 0.32 1.4  29.5 34.4 0.34 1.6  29.4 38.4 0.3 1.4  31.4 32.5 0.34 1.5  35.6 32.4 0.36 1.8
+climb stairs 38 42 T G depth=1    # 4 tiles
+cave 40 41
+decided 38 39 the landing at the stair's head, one step past FFA's picture
+
+# Crags round the rim, leaning over the hollow; low teeth in the south.
+peak 28.6 36.6 1.3 2.4  28.2 44.4 1.4 2.6  33.4 30.6 1.4 2.2  37.8 31.6 1.2 1.8  42.8 38.2 1.5 2.8  43.6 46.6 1.5 2.6  25 32 1.8 3.4  46 32.4 1.8 3.2
+peak 32 48.9 1 1.3  35.4 49 1.1 1.2  39.4 48.8 1 1.5  29.4 50.4 1.1 1.5  32.6 40.9 0.8 0.8  36.9 40.9 0.75 0.7
+stone 31.5 40.6 0.4  34.4 41.6 0.3  37.4 47.6 0.35  30.6 47.2 0.35  38.6 39.4 0.4  33.7 40.2 0.35  44.6 42.4 0.45  27.4 40.6 0.5
+snag 31 32  35 31  39 32  28 34  29 40  27 42  29 46  41 44  41 47  26 37  44 40  42 35  31 41  37 40  34 49  38 49  32 49  33 52  40 51  28 53  46 50
+# The living wood keeps its distance.
+tree 16 20  17 20  18 20  20 20  23 20  26 20  33 20  37 20  38 20  39 20  40 20  42 20  43 20  44 20
+tree 45 20  46 20  51 20  54 20  16 21  17 21  19 21  21 21  25 21  26 21  28 21  29 21  30 21  35 21
+tree 37 21  38 21  40 21  41 21  42 21  43 21  44 21  47 21  52 21  16 22  24 22  27 22  28 22  29 22
+tree 30 22  31 22  32 22  33 22  35 22  36 22  38 22  39 22  40 22  42 22  43 22  55 22  20 23  21 23
+tree 26 23  27 23  28 23  29 23  30 23  31 23  32 23  33 23  37 23  39 23  40 23  41 23  44 23  45 23
+tree 49 23  52 23  53 23  54 23  55 23  56 23  21 24  25 24  26 24  28 24  29 24  30 24  31 24  32 24
+tree 33 24  34 24  38 24  39 24  40 24  41 24  49 24  52 24  53 24  54 24  55 24  56 24  16 25  17 25
+tree 18 25  21 25  26 25  27 25  29 25  33 25  41 25  42 25  51 25  52 25  53 25  54 25  55 25  56 25
+tree 17 26  18 26  19 26  20 26  24 26  30 26  31 26  35 26  49 26  50 26  51 26  52 26  53 26  54 26
+tree 56 26  16 27  17 27  18 27  19 27  20 27  24 27  25 27  26 27  27 27  28 27  29 27  33 27  40 27
+tree 43 27  48 27  49 27  50 27  52 27  54 27  55 27  56 27  16 28  17 28  18 28  19 28  21 28  22 28
+tree 24 28  27 28  28 28  36 28  40 28  41 28  42 28  43 28  45 28  46 28  48 28  49 28  51 28  53 28
+tree 54 28  55 28  56 28  16 29  17 29  18 29  19 29  24 29  28 29  29 29  30 29  40 29  41 29  43 29
+tree 44 29  45 29  46 29  50 29  51 29  52 29  54 29  55 29  17 30  20 30  41 30  43 30  51 30  52 30
+tree 54 30  55 30  16 31  17 31  20 31  22 31  51 31  53 31  16 32  17 32  56 32  22 33  50 33  54 33
+tree 55 33  16 34  53 34  54 34  55 34  56 34  16 35  17 35  23 35  49 35  51 35  53 35  54 35  56 35
+tree 16 36  18 36  24 36  25 36  47 36  51 36  52 36  53 36  54 36  56 36  17 37  18 37  19 37  20 37
+tree 22 37  23 37  24 37  50 37  51 37  52 37  53 37  54 37  55 37  56 37  16 38  17 38  18 38  20 38
+tree 24 38  25 38  49 38  50 38  51 38  52 38  53 38  54 38  55 38  56 38  16 39  17 39  18 39  19 39
+tree 20 39  24 39  48 39  49 39  50 39  51 39  53 39  54 39  55 39  56 39  16 40  18 40  19 40  21 40
+tree 50 40  51 40  53 40  54 40  55 40  16 41  17 41  46 41  51 41  52 41  56 41  16 42  21 42  24 42
+tree 47 42  16 43  49 43  51 43  17 44  22 44  23 44  53 44  54 44  55 44  56 44  20 45  25 45  48 45
+tree 50 45  52 45  53 45  54 45  55 45  56 45  52 46  56 46  43 49  44 49  18 50  19 50  21 50  23 50
+tree 24 50  26 50  28 50  34 50  43 50  44 50  45 50  50 50  51 50  52 50  53 50  55 50  16 51  17 51
+tree 18 51  22 51  23 51  36 51  38 51  39 51  41 51  42 51  43 51  44 51  45 51  50 51  51 51  52 51
+tree 53 51  54 51  16 52  17 52  18 52  20 52  23 52  29 52  30 52  37 52  38 52  39 52  40 52  41 52
+tree 42 52  53 52  54 52  55 52  16 53  17 53  21 53  22 53  27 53  29 53  30 53  31 53  36 53  38 53
+tree 39 53  40 53  41 53  42 53  44 53  53 53  55 53  26 54  30 54  32 54  33 54  36 54  37 54  46 54
+tree 25 55  26 55  27 55  28 55  31 55  32 55  33 55  38 55  39 55  42 55  43 55  44 55  45 55  52 55
+tree 54 55  55 55  56 55  16 56  17 56  24 56  25 56  26 56  27 56  28 56  29 56  30 56  31 56  32 56
+tree 33 56  39 56  41 56  47 56  51 56  52 56  53 56  54 56  55 56  16 57  17 57  18 57  19 57  24 57
+tree 25 57  26 57  27 57  28 57  29 57  30 57  31 57  35 57  37 57  38 57  45 57  49 57  51 57  52 57
+tree 53 57  54 57  55 57  17 58  18 58  19 58  20 58  23 58  24 58  28 58  30 58  41 58  42 58  44 58
+tree 50 58  52 58  53 58  54 58  55 58  56 58  17 59  18 59  19 59  22 59  25 59  26 59  28 59  29 59
+tree 40 59  41 59  42 59  43 59  44 59  50 59  51 59  52 59  53 59  55 59  56 59  16 60  17 60  18 60
+tree 19 60  20 60  21 60  25 60  27 60  28 60  37 60  38 60  40 60  42 60  43 60  44 60  47 60  49 60
+tree 51 60  53 60  54 60  16 61  17 61  18 61  19 61  28 61  34 61  39 61  40 61  41 61  42 61  43 61
+tree 44 61  45 61  50 61  51 61  53 61  54 61  17 62  18 62  25 62  29 62  37 62  38 62  39 62  40 62
+tree 41 62  42 62  43 62  44 62  45 62  46 62  52 62  53 62  16 63  17 63  18 63  20 63  28 63  30 63
+tree 37 63  38 63  39 63  40 63  42 63  43 63  44 63  49 63

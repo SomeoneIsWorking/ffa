@@ -1,10 +1,41 @@
-# The ravine's caves, lower ($01 (7,1)).
+# The ravine's caves, lower ($01 (7,1)): somebody's jars at the bottom of the stair, and the ravine's heat coming through.
 dungeon ravine-caves
 look wall=rock floor=earth hour=dark
-colour wall=stone earth=tilled floor=tilled leaf=sedge
+colour wall=board earth=tilled floor=tilled leaf=sedge glow=spark bone=ivory wood=timber
 
 room 0d 5,4
+torch 7
+shelf 3
+web 1
+props 4 0 2
+planks 3 4
+stain 6 3
+crack 2 5 2
 room 0d 7,4
+roots 1 0 2
+crack 4
+stalactites 5 0 2
+scatter 3 3
+moss 1 5
+bones 7 4
 room 0d 5,5
+fissure 6
+crack 2
+claws 7
+embers 3 3
+scatter 7 2
+stain 2 5
 room 0d 6,5
+stalactites 1 0 3
+fissure 5
+crack 8
+embers 2 2
+crack 6 5 2
+bones 2 5
 room 0d 7,5
+roots 2 0 2
+crack 6
+stalactites 7 0 2
+scatter 5 1
+moss 7 5
+crack 6 3 2

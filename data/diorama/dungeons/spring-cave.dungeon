@@ -1,6 +1,14 @@
-# The cave of the spring ($01 (0,7)).
+# The cave of the spring ($01 (0,7)): water down the back wall, ground gone soft where it leaves.
 dungeon spring-cave
 look wall=rock floor=earth hour=dusk
-colour wall=slate earth=stone floor=stone leaf=ivy glass=lake
+colour wall=steel earth=stone floor=stone leaf=ivy glass=lake cloth=clay
 
 room 0b 3,2
+fall 3 0 3
+moss 1 0 2
+vines 6 0 2
+moss 2 2
+moss 6 2
+puddle 5 3
+tuft 2 5
+mushrooms 7 5

@@ -1,9 +1,39 @@
-# The cave through the cliff ($01 (3,3), $0E (5,5)).
+# The cave through the cliff ($01 (3,3), $0E (5,5)): damp, ivy at its mouths, a rift and a spring.
 dungeon cliff-cave
 look wall=rock floor=earth hour=dusk
-colour wall=stone earth=stone floor=stone leaf=ivy
+colour wall=stone earth=tilled floor=tilled leaf=ivy glass=lake
 
 room 0a 6,2
+vines 1
+stalactites 3 0 2
+moss 6 0 2
+moss 6 2
+tuft 1 5
+crack 1 4 2
+scatter 5 6
+# The spring: water down the wall into the pool that winds through the room.
 room 0a 5,3
+moss 1 0 2
+fall 5 0 2
+vines 7
+moss 2 2
+tuft 2 5
+puddle 7 4
+mushrooms 7 6
+moss 5 1
 room 0a 6,3
-room 0a 6,4
+roots 1 0 2
+crack 7
+tuft 2 2
+scatter 7 1
+moss 1 6 2
+crack 6 5 2
+# The collapse behind the northern door.
+room 0a 6,4 hour=dark
+crack 3
+stalactites 6 0 3
+vines 1
+scatter 4 2
+crack 5 3 2
+scatter 2 5
+moss 7 6

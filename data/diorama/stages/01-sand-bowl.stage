@@ -1,0 +1,88 @@
+# The bowl in the high desert: map $01, rooms (3..4, 0), designed by hand (docs/plans/0188-hand-designed-3d-map.md, README.md beside this file).
+# A bowl of sand among cliffs, where the Medusa waits, and at its eastern end a vine two tiles long, the way up to $09(4,0).
+#
+# How FFA's picture was read
+# - $05 is the desert sand; $6f and $0b the vine.
+# What was decided
+# - The vine hangs from a ledge that goes on behind the cliff. South of the bowl the rock falls away to a lower desert.
+stage sand-bowl map=01 rooms=3,0:4,0 origin=19,-13 colours=hillside apart=1
+
+colour castle  $0c $55 $54 $6c $58
+colour cloud   $5c
+colour desert  $05
+colour path    $49
+colour rock    $33 $41
+
+#    letter name          level picture row ground
+area d sand-bowl-bowl         0      $05  0   walk
+area v sand-bowl-ledge        2      $05  2   walk
+area D sand-bowl-lower        -3     $05  -   rock
+area 1 sand-bowl-rock8        8      $41  -   rock growth=crags
+area 2 sand-bowl-rock6        6      $41  -   rock growth=crags
+area 3 sand-bowl-rock4        4      $41  -   rock growth=crags
+area 4 sand-bowl-rockm1       -1     $41  -   rock growth=rubble
+area 7 sand-bowl-rock5        5      $41  -   rock growth=crags
+area 8 sand-bowl-rock3        3      $41  -   rock growth=crags
+area 9 sand-bowl-rock2        2      $41  -   rock growth=rubble
+area A sand-bowl-rock0h5      0.5    $41  -   rock growth=rubble
+area B sand-bowl-rock1        1      $41  -   rock growth=rubble
+
+plan -13 111111111111111111111111111111111111111111
+plan -12 111111111111111111111111111111111111111111
+plan -11 111111111111111111111111111111111111111111
+plan -10 111111111111111111111111111111111111111111
+plan -9  211111111111111111111111111111111111111111
+plan -8  221211211111111111111111111111111111111121
+plan -7  222222221111111111111111111111111122221122
+plan -6  222222221111121111111111111111111122222222
+plan -5  322222222111122222221111111211111222222222
+plan -4  333322332211222222221111111221111222222232
+plan -3  333333332222222222222112177777772233332333
+plan -2  223333333222232222222222277777772233333333
+plan -1  222233333222233333332222223vvv322333333333
+plan 0   222222223322333333388882223vvv322322223322
+plan 1   2222222223333dddddd888833333v8323322222222
+plan 2   222222223333dddddddd8883333dd3333322222222
+plan 3   222222222333dddddddd8883333ddd333222222222
+plan 4   222222222333dddddddd993dddddBB333222222222
+plan 5   222222223333ddddddddddddddBBdd333442222222
+plan 6   222222223333dddddddDBB4dddd444444DD2222222
+plan 7   2222222233344444444AAAA4444D4444DDD4422222
+plan 8   4222422333444444DDDDDDDD4D4D4DDDDDDDD42D42
+plan 9   D42DD444334DDDDDDDDDDDDDDDDDDDDDDDDDDD4DD4
+plan 10  D44DDDD444DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD4
+plan 11  DDDDDDDD44DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 12  DDDDDDDD4DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 13  DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 14  DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 15  DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 16  DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 17  DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+plan 18  DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+
+wedge 21 -8 sw 2  23 -8 sw 2  24 -8 se 2  26 -8 sw 2  60 -8 sw 2  57 -7 sw 2  58 -7 se 2
+wedge 27 -6 sw 2  33 -6 sw 2  52 -6 se 2  28 -5 sw 2  31 -5 se 2  47 -5 sw 2  23 -4 sw 3
+wedge 24 -4 se 3  29 -4 sw 2  30 -4 se 2  39 -4 sw 2  51 -4 se 2  58 -4 se 3  60 -4 sw 3
+wedge 27 -3 sw 3  40 -3 sw 2  41 -3 se 2  43 -3 sw 2  57 -3 sw 3  20 -2 ne 3  33 -2 sw 3
+wedge 52 -2 se 3  22 -1 ne 3  28 -1 sw 3  26 0 ne 3  29 0 sw 3  30 0 se 3  44 0 se 3
+wedge 51 0 se 3  53 0 nw 3  56 0 ne 3  59 0 nw 3  27 1 se 3  31 1 se d  38 1 sw d
+wedge 48 2 sw d  27 3 ne 3  30 3 se d  45 3 se d  52 3 nw 3  27 4 se 3  30 4 ne d
+wedge 39 4 sw d  41 4 se d  47 4 nw d  48 4 ne d  30 5 se d  45 5 nw d  46 5 ne d
+wedge 49 5 nw d  51 5 se 4  30 6 ne d  38 6 nw d  41 6 ne d  46 6 nw d  47 6 ne d
+wedge 48 6 nw d  51 6 se D  26 7 se 3  29 7 se 4  31 7 ne d  32 7 nw d  34 7 ne d
+wedge 35 7 nw d  36 7 ne d  37 7 nw d  42 7 ne d  43 7 nw d  44 7 ne d  45 7 nw d
+wedge 50 7 se D  56 7 sw 4  24 8 sw 4  34 8 se D  43 8 sw D  47 8 sw D  56 8 sw D
+wedge 59 8 sw D  21 9 sw 4  27 9 sw 4  28 9 se 4  57 9 sw D  20 10 sw D  21 10 se D
+wedge 26 10 sw D  60 10 sw D  28 11 se D  27 12 sw D
+
+climb vine 47 1 v d
+aloe 19 14  19 15  21 14  21 18  26 12  26 15  27 16  27 18  29 10  29 12  29 17  31 18  32 11  32 14  33 11
+aloe 33 12  34 16  38 15  40 8  40 12  41 8  43 10  43 13  44 9  44 10  44 13  44 16  46 8  47 16  49 14
+aloe 49 17  50 11  51 8  51 15  52 16  55 16  59 16  60 15
+stone 30.4 0.5 0.7  42.7 8.6 0.71  46.3 1.7 0.83  40.5 2.4 0.38  38.3 0.6 0.85  32.3 8.6 0.74  34.7 0.7 0.45  48.4 1.6 0.79  29.6 1.7 0.55  39.4 7.3 0.7
+stone 44.3 -0.5 0.8  46.7 -1.6 0.47  30.6 7.6 0.83  39.3 6.6 0.45  45.7 -1.6 0.8
+ripples 19 14  19 17  20 12  21 18  24 12  25 12  26 15  26 17  26 18  29 14  31 2  31 12  32 4  32 9  33 12
+ripples 33 13  33 14  34 18  35 11  35 12  35 15  35 16  36 2  36 5  36 9  36 15  37 10  37 14  37 15  37 16
+ripples 37 18  38 2  38 13  38 17  39 8  41 9  41 13  42 10  42 13  42 15  42 16  43 4  43 10  44 8  44 10
+ripples 44 11  44 15  45 14  46 7  46 10  47 5  48 17  49 11  50 8  50 11  52 8  52 13  53 7  53 9  53 12
+ripples 53 14  54 9  55 13  58 13  59 10

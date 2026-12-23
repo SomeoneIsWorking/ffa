@@ -5,6 +5,8 @@ local KitCave = require("love.render.kit_cave")
 local KitDoors = require("love.render.kit_doors")
 local KitDressing = require("love.render.kit_dressing")
 local KitFloors = require("love.render.kit_floors")
+local KitHangings = require("love.render.kit_hangings")
+local KitRock = require("love.render.kit_rock")
 local KitThings = require("love.render.kit_things")
 local KitWalls = require("love.render.kit_walls")
 local Paint = require("love.render.kit_paint")
@@ -15,7 +17,7 @@ local Kit = {}
 local WIDTH, DEPTH = 10, 8
 -- The near wall is low so that the room is seen over it; the far one is high, and the side walls run down between them.
 local LOW, SOLE, INNER, RIM = 0.42, 0.22, 0.95, 0.17
-local HEIGHTS = { ashlar = 2.6, brick = 2.6, panel = 2.6, marble = 2.7, rock = 2.3, ice = 2.3, crystal = 2.3, bark = 2.5 }
+local HEIGHTS = { ashlar = 2.6, brick = 2.6, panel = 2.6, hull = 2.6, marble = 2.7, rock = 2.3, ice = 2.3, crystal = 2.3, bark = 2.5 }
 local WATER, CHASM = -0.2, -1.7
 local LAYER = Paint.LAYER
 -- Walls with no masonry on top but their own stuff, and the colour of it.
@@ -23,9 +25,11 @@ local ROUGH = { rock = "wall", crystal = "wall", ice = "bone", bark = "wood" }
 -- How bright a room is away from every flame, by the hour its look names.
 local AMBIENT = { day = { 0.90, 0.88, 0.86 }, dusk = { 0.78, 0.75, 0.76 }, dark = { 0.66, 0.64, 0.70 } }
 local GLOW = { brazier = { 0.30, 0.24, 0.10, height = 1, reach = 5.5 }, torch = { 0.30, 0.24, 0.10, height = 1.5, reach = 4.5, before = 0.9 },
-    candles = { 0.2, 0.16, 0.06, height = 0.8, reach = 3, before = 0.8 }, window = { 0.15, 0.18, 0.22, height = 0.4, reach = 3.6, before = 1.3 },
+    ooze = { 0.05, 0.12, 0.03, height = 0.1, reach = 2 }, candles = { 0.2, 0.16, 0.06, height = 0.8, reach = 3, before = 0.8 }, window = { 0.15, 0.18, 0.22, height = 0.4, reach = 3.6, before = 1.3 },
     lava = { 0.34, 0.12, 0, height = 0.1, reach = 2.6 }, crystal = { 0.06, 0.14, 0.2, height = 0.5, reach = 2.4 },
-    circle_nw = { 0.08, 0.1, 0.24, height = 0.1, reach = 3 } }
+    fissure = { 0.3, 0.13, 0.02, height = 1.1, reach = 3.4, before = 0.8 }, embers = { 0.24, 0.09, 0, height = 0.1, reach = 1.9 }, gems = { 0.05, 0.12, 0.17, height = 0.9, reach = 2.6, before = 0.8 },
+    runes = { 0.12, 0.06, 0.2, height = 1.1, reach = 3, before = 0.8 }, circle_nw = { 0.08, 0.1, 0.24, height = 0.1, reach = 3 } }
+for kind, glow in pairs(KitHangings.glow) do GLOW[kind] = glow end
 -- What stands on the floor and shades it round its foot.
 local STANDING = { statue = true, pillar = true, pot = true, stool = true, ["table"] = true, bed = true, bedfoot = true, brazier = true, counter = true, crate = true,
     throne = true, throne_left = true, throne_right = true, obelisk = true, post = true, tablet = true, tablet_left = true, tablet_right = true, block = true,
@@ -47,7 +51,10 @@ end
 
 function Builder:kind(x, z)
     local tile = self:tile(x, z)
-    return tile and (self.kit.tiles[tile] or "floor") or "outside"
+    if not tile then return "outside" end
+    local kind = self.pits[z * WIDTH + x] == "side" and "pitside" or self.kit.tiles[tile] or "floor"
+    -- What stands in a sump (`mire`), and what burns whoever walks on it (`burn`), is the dungeon's own: mud, molten rock or ooze.
+    return kind == "mud" and self.kit.look.mire or kind == "lava" and self.kit.look.burn or kind
 end
 
 -- Whether a cell is wall from floor to top: a door in the far wall is an arch in it, the others stand in gaps.
@@ -67,8 +74,14 @@ end
 function Builder:height(x, z)
     local cell_x, cell_z = math.floor(x) - self.x0, math.floor(z) - self.z0
     local kind = self:kind(cell_x, cell_z)
+    if self.pits[cell_z * WIDTH + cell_x] == "well" then return -KitCave.PIT end
     if BLOCKING[kind] then return self:wall_height(cell_x, cell_z, z % 1) end
     return kind == "water" and WATER or kind == "chasm" and CHASM or 0
+end
+
+-- How deep something sunken lies: `level` in an open floor, further down in a pit with sides of its own.
+function Builder:sunk(x, z, level)
+    return self.pits[z * WIDTH + x] == "well" and math.min(level, -KitCave.PIT) or level
 end
 
 function Builder:light(x, y, z)
@@ -99,14 +112,19 @@ local function wall_top(self, x, z)
     local function lie(role, shade, light, a, b, c, d, lift)
         Paint.polygon(self, role, shade, light, { { wx + a, y(d) + lift, wz + d }, { wx + b, y(d) + lift, wz + d }, { wx + b, y(c) + lift, wz + c }, { wx + a, y(c) + lift, wz + c } })
     end
-    lie("wall", 3, { 0.72, 0.68, 0.7 }, 0, 1, 0, 1, 0)
     local rough = ROUGH[self.kit.look.wall]
     if rough then
-        for lump = 0, 4 do
-            local cx, cz, shade = wx + 0.18 + 0.32 * (lump % 3), wz + 0.27 + 0.46 * math.floor(lump / 3), 0.32 + 0.12 * Paint.chance(wx + lump, wz, 77)
-            Paint.disc(self, rough, 2, { shade, shade * 0.95, shade * 1.05 }, cx, y(cz - wz) + LAYER, cz, 0.13 + 0.05 * Paint.chance(wx, wz + lump, 78), 7, 0.17)
-        end
-    end
+        KitRock.top(self, rough, wx, wz, y, function(u, v)
+            -- Only rock with rock all round it, and as high, rises.
+            for _, side in ipairs({ { -0.1, -0.1 }, { 0.1, -0.1 }, { -0.1, 0.1 }, { 0.1, 0.1 } }) do
+                local at_x, at_z = x + u + side[1], z + v + side[2]
+                local near_x, near_z = math.floor(at_x), math.floor(at_z)
+                if self:kind(near_x, near_z) == "outside" or not self:walled(near_x, near_z) then return false end
+                if math.abs(self:wall_height(near_x, near_z, at_z % 1) - y(v)) > 0.15 then return false end
+            end
+            return true
+        end)
+    else lie("wall", 3, { 0.72, 0.68, 0.7 }, 0, 1, 0, 1, 0) end
     for row = 0, rough and -1 or 2 do
         for column = 0, 1 do
             local shade = 0.33 + 0.1 * Paint.chance(wx * 2 + column, wz * 3 + row, 76)
@@ -122,18 +140,14 @@ local function wall_top(self, x, z)
     local light = self:light(wx + 0.5, 3.2, wz + 0.5)
     local function rim(a, b, c, d, along)
         if rough then
-            -- The brow of living rock: lumps of it along the edge, catching the light.
-            local long = along and b - a or d - c
-            local count = math.max(1, math.floor(long * 3 + 0.5))
-            for lump = 0, count - 1 do
-                local at = (lump + 0.5) / count * long
-                local cx, cz = along and a + at or (a + b) / 2, along and (c + d) / 2 or c + at
-                local own = Paint.chance(math.floor((wx + cx) * 8), math.floor((wz + cz) * 8), 79)
-                local rx, rz = along and 0.2 or 0.1 + 0.04 * own, along and 0.09 + 0.04 * own or 0.2
-                for ring, look in ipairs({ { 3, 1 }, { 2, 0.82 }, { 1, 0.5 } }) do
-                    Paint.disc(self, rough, look[1], light, wx + cx - ring * 0.008, y(cz) + LAYER * (1 + ring), wz + cz - ring * 0.012, rx * look[2], 7, rz * look[2])
-                end
-            end
+            local first, low = along and wx + a or wz + c, along and (c > 0 or d >= 1) or not along and a > 0
+            local salt = along and wz * 2 + (low and 1 or 0) or wx * 2 + (low and 1 or 0) + 500
+            local span = along and b - a or d - c
+            KitRock.brow(self, rough, light, first, salt, function(run, out, lift)
+                local px, pz
+                if along then px, pz = a + run * span, low and d + out or c - out else px, pz = low and b + out or a - out, c + run * span end
+                return { wx + px, y(math.max(0, math.min(1, pz))) + LAYER * (1 + lift), wz + pz }
+            end, RIM)
             return
         end
         lie("trim", 3, light, a, b, c, d, LAYER * 2)
@@ -161,7 +175,7 @@ local function wall_face(self, x, z, low)
 end
 
 -- The floor of a cell, or what is instead of one.
-local SUNKEN = { chasm = true, water = true, lava = true, stairs_down = true, grating = true, bridge_across = true, mud = true, hole = true }
+local SUNKEN = { chasm = true, water = true, lava = true, ooze = true, stairs_down = true, grating = true, bridge_across = true, mud = true, hole = true, pitside = true }
 local function ground(self, x, z, kind)
     local wx, wz = self.x0 + x, self.z0 + z
     if not SUNKEN[kind] then KitFloors[self.kit.look.floor](self, wx, wz) end
@@ -173,7 +187,8 @@ end
 -- Fills a chunk's solid vertices and its water from the live tiles of `art`.
 function Kit.build(chunk, art, pause)
     chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet = {}, {}, {}, {}
-    chunk.live = Kit.tiles(chunk, art)
+    chunk.live, chunk.pits = Kit.tiles(chunk, art), {}
+    chunk.pits = KitCave.pits(chunk, WIDTH, DEPTH)
     chunk.lamps = {}
     local function lamp(kind, x, z)
         local glow = GLOW[kind]
@@ -219,8 +234,8 @@ function Kit.key(chunk, art) return table.concat(Kit.tiles(chunk, art), " ") end
 function Kit.chunk(field)
     local stage, sheet = field.stage, field.stage.sheets[1]
     local look = stage.kit.look
-    local chunk = setmetatable({ sheet = sheet, kit = stage.kit, plants = {}, cells = {}, standing = {}, x0 = stage.x0, x1 = stage.x1, z0 = stage.z0, z1 = stage.z1,
-        low = CHASM, high = HEIGHTS[look.wall], ambient = AMBIENT[look.hour or "dusk"], recolour = KitThings.RECOLOUR },
+    local chunk = setmetatable({ pits = {}, sheet = sheet, kit = stage.kit, plants = {}, cells = {}, standing = {}, x0 = stage.x0, x1 = stage.x1, z0 = stage.z0, z1 = stage.z1,
+        low = CHASM, high = HEIGHTS[look.wall], rough = ROUGH[look.wall], ambient = AMBIENT[look.hour or "dusk"], recolour = KitThings.RECOLOUR },
         { __index = function(_, name)
             local own = Builder[name]
             if own ~= nil then return own end

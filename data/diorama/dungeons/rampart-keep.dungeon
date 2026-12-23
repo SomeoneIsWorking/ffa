@@ -1,10 +1,34 @@
-# The keep behind the rampart door of $0F (2,5).
+# The keep behind the rampart door of $0F (2,5): the town's own watch, in green, with their charts and their spears.
 dungeon rampart-keep
 look wall=ashlar floor=flags hour=dusk
-colour wall=masonry trim=stone earth=stone cloth=clay
+colour wall=stone trim=board earth=masonry cloth=bogleaf glow=lake
 
 room 02 2,5
+banner 2 0 2
+arms 4 0 2
+slit 6 0 2
+inlay 2 2 6 5
+
 room 02 2,6
+rack 2 0 2
+lantern 6 0 2
+mat 2 2
+straw 1 6
+
 room 02 3,6
+slit 2 0 2
+map 4 0 2
+slit 6 0 2
+papers 5 3
+
 room 03 2,5
+crack 2
+lantern 4 0 2
+web 7
+scatter 5 5
+straw 7 5
+
 room 03 2,6
+torch 2 0 2
+torch 6 0 2
+rug 4 1 2 6

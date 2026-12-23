@@ -178,6 +178,16 @@ where the counts contradict each other, which the climbing bridge already settle
    And the jars (tall narrow vases): FFA's are wide squat pots, pale, stepped up to a broad open mouth, the belly rounding
    in to a small foot (not a cylinder), a dotted band on its front.
 
+### Map $01, place by place (2026-12-23)
+
+- Halls, porch and temple: `01-star-hall`, `01-*-gallery`, `01-cathedral-porch`, `01-temple-front`.
+- Mountain ledges: `01-two-caves`, `01-three-doors`, `01-stair-ledges`, `01-ravine-path`, `01-snow-ledge`, `01-sand-bowl`.
+  Their high rock is `growth=crags`, their low rock `growth=rubble`, as on the overworld.
+- Mountain meadows and arenas: `01-peak-pass`, `01-den-hollow`, `01-vine-arena`, `01-cloud-ridge`; the cavern `01-kraken-bridge`.
+- Castle tops and gardens: `01-wall-walk`, `01-tower-top`, `01-pond-garden`, `01-floor-of-falls`.
+- `01-glaive-castle` is twelve rooms in one place, `01-gate-arena` the court behind its gate. Room (6, 6) has no script and nothing loads it: not built.
+- `stage_story_selftest` holds the landings and the tiles its stories change; the drafts of its eight rooms are gone.
+
 ## Review notes, 2026-12-22 (another agent's, not the user's)
 
 - Enemies started on the river bank with their bodies over the water. Fixed: on a stage a random spawn

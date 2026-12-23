@@ -1,11 +1,47 @@
-# The tower house in the woods ($00 (12,5)).
+# The tower house in the woods ($00 (12,5)): one old man's floors, a study, a still-room and a chair of state nobody visits.
 dungeon hermits-tower
 look wall=brick floor=boards hour=dusk
-colour wall=clay trim=stone wood=timber cloth=shrub floor=timber
+colour wall=clay trim=stone wood=timber cloth=shrub floor=timber glow=slate
 
+# Herbs hung to dry.
 room 03 3,6
+shelf 1 0 3
+vines 4 0 2
+lantern 6
+rug 2 3 4 3
+petals 5 1
+
 room 03 4,6
+map 2
+curtain 3 0 4
+starchart 7
+rug 4 4 2 3
+
 room 03 5,6
+books 1 0 2
+clock 3
+hearth 4 0 2
+books 7 0 2
+rug 3 2 4 3
+papers 7 3
+
 room 03 3,7
+trophy 2
+lantern 3
+rack 6 0 2
+straw 7 6
+coil 2 5
+
 room 03 4,7
+torch 1
+banner 2
+banner 7
+torch 8
+star 3 3 4 4
+
 room 03 5,7
+cupboard 1 0 2
+mirror 3
+candles 6
+shelf 7 0 2
+chalk 3 2 4 4

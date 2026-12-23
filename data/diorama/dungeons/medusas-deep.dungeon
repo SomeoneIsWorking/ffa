@@ -1,20 +1,116 @@
-# The deeper floors of Medusa's cave.
+# The deeper floors of Medusa's cave: poison-dark rock, the dead ends of those who went on, and her own two idols.
 dungeon medusas-deep
 look wall=rock floor=earth hour=dark
-colour wall=glaze earth=stone floor=stone leaf=bogleaf glow=glaze
+colour wall=venom earth=stone floor=stone leaf=ivy glow=glaze trim=ivory bone=ivory glass=lake wood=timber
 
 room 08 1,3
+icicles 1 0 2
+gems 4
+crack 7
+bones 6 4
+stain 4 3
+crystals 3 6
 room 08 2,3
+victim 3
+stalactites 5 0 3
+scatter 4 4
+crack 5 2 2
+stain 7 5
 room 08 0,4
+moss 1 0 2
+crack 5
+roots 7 0 2
+moss 1 5
+bones 7 2
+scatter 3 5
 room 08 1,4
+stalactites 1 0 3
+victim 7
+crack 3 4 2
+puddle 6 2
+moss 8 5
 room 08 0,5
+skull 3
+crack 6
+moss 7 0 2
+scatter 1 3
+stain 4 2
+bones 7 3
 room 08 1,5
+torch 2
+stalactites 6 0 3
+crack 3 2 2
+moss 7 2
+stain 2 6
+bones 8 6
+# The baths.
 room 08 0,6
+fall 4 0 2
+moss 1 0 2
+moss 7 0 2
+puddle 2 3
+moss 3 2
+mushrooms 7 5
+crack 4 6 2
 room 08 1,6
+column 2
+trickle 7
+moss 8
+scatter 6 2
+moss 1 5
+crack 5 6 2
 room 08 3,6
-room 08 4,6
+claws 2
+skull 5
+stalactites 6 0 3
+stain 5 3
+bones 2 4
+crack 1 6 2
+# Her idols; the wall between them signed.
+room 08 4,6 hour=dusk
+torch 1
+torch 8
+runes 3 0 4
+crack 4 6 2
+stain 2 5
+stain 7 5
 room 08 5,6
+roots 1 0 3
+victim 7
+crack 4 3 2
+moss 3 5
+puddle 6 5
+# The garden: bones where the beds would be.
 room 08 6,6
+victim 1
+victim 3
+victim 6
+victim 8
+stain 4 3 2
+moss 1 1
+moss 8 6
+crack 4 6 2
 room 08 1,7
+stalactites 1 0 3
+crack 6
+moss 1 5
+scatter 4 2
+stain 2 3
 room 08 2,7
-room 08 3,7
+torch 3
+skull 5
+torch 7
+stain 4 4
+bones 6 5
+crack 2 5 2
+# Medusa's own chamber.
+room 08 3,7 hour=dusk
+runes 1 0 2
+torch 3
+victim 7
+torch 6
+gems 8
+coins 4 3
+crack 4 5 2
+stain 6 4
+bones 3 4

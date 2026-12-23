@@ -1,9 +1,38 @@
-# The cave under the southern sands ($00 (9,14)).
+# The cave under the southern sands ($00 (9,14)): cool, and lived in. An inn of sorts for whoever crosses the desert.
 dungeon palm-cave
 look wall=rock floor=earth hour=dusk
-colour wall=dune earth=dune floor=dune leaf=frond
+colour wall=log earth=village floor=village leaf=frond wood=board cloth=slate trim=stone bone=ivory gold=spark
 
+# Beds and a table.
 room 0a 5,6
+tapestry 4 0 2
+torch 6
+shelf 7
+candles 2
+stain 5 5
+patch 2 5 2
 room 0a 6,6
+torch 7
+crack 3
+props 4 0 3
+patch 1 6 2
+scatter 7 5
+tuft 1 2
+# The common room.
 room 0a 5,7
+torch 2
+painting 3 0 2
+clock 5
+torch 7
+shelf 8
+stain 5 4
+planks 7 6
+# The kitchen's counter and its long bench.
 room 0a 6,7
+torch 3
+shelf 7
+arms 6
+candles 8
+stain 2 3
+stain 3 5
+patch 6 6 2

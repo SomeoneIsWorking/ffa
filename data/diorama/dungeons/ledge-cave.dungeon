@@ -1,6 +1,16 @@
-# The one cave of the high ledge ($0E (4,5)).
+# The one cave of the high ledge ($0E (4,5)): a slough no one drained, posts to moor by.
 dungeon ledge-cave
 look wall=rock floor=earth hour=dusk
-colour wall=stone earth=tilled floor=tilled leaf=ivy
+colour wall=log earth=tilled floor=tilled leaf=ivy glass=lake wood=board
 
 room 0a 1,4
+vines 1 0 2
+roots 4 0 3
+trickle 7
+moss 1 2
+tuft 7 4
+mushrooms 1 6
+puddle 7 3
+tuft 5 1
+leaves 7 1
+root 2 5

@@ -10,13 +10,9 @@ validates them.
 Rooms a hand-designed stage covers (`../stages/`, docs/plans/0188) are walked and drawn from the stage in LÖVE;
 their files here remain for the C++ oracle.
 
-A map is authored when it has a room file here; `love/world/world_maps.lua` discovers it, and its
-art, collision and room scripts are decoded from the player's ROM per map, so adding a map is data
-only. Authored today: map $00 (the overworld); map $0E's Topple (0,0) (1,0) (0,1) (1,1), Wendel
-(0..2,6..7), Jadd (0,4) (0,5) (1,5) and (6,2); Topple's interiors 02(0,0) 02(0,1) 03(0,0) 03(0,1) 04(0,1);
-the Mattock cave 0D(0,5) 0D(0,6) 0D(0,7); and map $01's (4,0) (7,0) (3,1) (4,1) (7,1) (3,3) and the
-Kraken arena (0,7) (1,7). A script load to any other location is offstage (issue 0156). `data/diorama/props/MM.props` holds a
-map's voxel props; `data/diorama/native-start.txt` the New Game spawn, on map $00.
+Only map $00's drafts are left; every other map is authored by its stages and by `../dungeons/`. A script load to a room
+nobody has authored is offstage (issue 0156). `data/diorama/props/MM.props` holds a map's voxel props;
+`data/diorama/native-start.txt` the New Game spawn, on map $00.
 
 ## What a room file says
 
