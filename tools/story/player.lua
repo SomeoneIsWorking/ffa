@@ -1,6 +1,7 @@
 -- A scripted player for the shipping App: it only presses keys. It finds its way over the ground the movement owner walks,
 -- fights what stands in its way, reads messages, and counts whatever help it is given. tools/play_story.lua gives it its route.
 local App = require("love.app")
+local Attack = require("love.game.attack")
 local BossFight = require("love.app.boss_fight")
 local LevelUp = require("love.game.level_up")
 local LiveTiles = require("love.app.live_tiles")
@@ -86,7 +87,7 @@ function Player:watch()
     end
     local boss = self.app.boss_fight and self.app.boss_fight.runtime.hp
     if boss ~= self.boss_hp then self.boss_hp, self.arrived = boss, self.ticks end
-    if self.ticks - self.arrived > PATIENCE then
+    if self.ticks - self.arrived > (self.bides or PATIENCE) then
         self.arrived = self.ticks
         self:fail("nothing goes on here any more")
     end
@@ -107,6 +108,8 @@ function Player:busy()
     if RoomFlow.script_running(app) then return "story" end
     if app.level_up and app.level_up.is_active and app.level_up:is_active() then return "level up" end
     if app.status_infliction and app.status_infliction:is_active() then return "ailment" end
+    -- Behind a flying sword the hero is over whatever lies there, and comes back.
+    if app.attack.state == Attack.FLYING_SWORD or app.attack.state == Attack.SWORD_RETURN then return "flight" end
     return nil
 end
 
@@ -141,11 +144,7 @@ function Player:settle(limit)
             self:tick(tick % 12 == 0 and "x" or nil)
         elseif busy == "level up" and self:wants_another_class() then
             self:tick(tick % 12 == 0 and "down" or nil)
-        elseif busy then
-            self:tick(tick % 12 == 0 and "z" or nil)
-        else
-            self:tick()
-        end
+        else self:tick(busy and busy ~= "flight" and tick % 12 == 0 and "z" or nil) end
     end
     self:fail("the game does not come back from its %s", tostring(self:busy()))
 end

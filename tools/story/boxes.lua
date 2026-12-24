@@ -79,6 +79,19 @@ function Boxes.next_push(player, thing, goal, room)
     return nil
 end
 
+-- Whether a step toward `button` meets a thing that was put in its place.
+function Boxes.before(player, button)
+    local way, at = Boxes.STEPS[button], player.app.simulation.position
+    for thing in pairs(player.placed or {}) do
+        if thing.position then
+            local x, z = thing.position.x - at.x, thing.position.z - at.z
+            local ahead, aside = x * way[1] + z * way[2], math.abs(x * way[2]) + math.abs(z * way[1])
+            if ahead > 0 and ahead < 1.2 and aside < 1.05 then return true end
+        end
+    end
+    return false
+end
+
 -- The push straight at `goal`: along x first, along z first when `turned`.
 function Boxes.straight(thing, goal, turned)
     local dx, dz = goal.x - thing.position.x, goal.z - thing.position.z

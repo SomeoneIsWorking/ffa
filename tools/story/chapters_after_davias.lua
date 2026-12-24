@@ -21,9 +21,15 @@ return {
         player:cut_way("Battle", { { 47, 11 } })
         player:go(0x08, 0, 3)
         player:go(0x08, 2, 2)
-        player:go(0x08, 1, 1)
-        player:clear()
-        player:push(1, 1, 1, 2)
+        player:tries(4, function()
+            player:go(0x08, 1, 1)
+            if player:door_open(3) then return end
+            player:clear()
+            player:push(1, 1, 1, 2)
+        end, function()
+            if player:door_open(3) then return end
+            player:go(0x08, 2, 2) -- the statues stand in their places again for one who comes back
+        end)
         player:go(0x08, 1, 0)
         player:go(0x08, 3, 0)
         player:cut_way("Battle", { { 36, 3 } })

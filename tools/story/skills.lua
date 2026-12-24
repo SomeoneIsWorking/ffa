@@ -4,6 +4,7 @@ local NativeMenu = require("love.game.native_menu")
 local ActiveAttack = require("love.game.active_attack")
 local PushObject = require("love.app.push_object")
 local Boxes = require("tools.story.boxes")
+local Will = require("love.game.will_charge")
 
 local Skills = {}
 
@@ -322,13 +323,20 @@ end
 -- One tick of getting in line with an enemy and casting at it; `casts` counts the spells each has had. The spell waits until the
 -- enemy stands where it is `wanted`.
 function Skills:cast_toward(enemy, casts, wanted)
+    -- What holds a plate down already must stay there, so nothing is walked into it.
+    local function toward(button, other)
+        for _, way in ipairs({ button, other }) do
+            if not Boxes.before(self, way) then return self:tick(way) end
+        end
+        self:tick()
+    end
     local at = self.app.simulation.position
     local dx, dz = enemy.position.x - at.x, enemy.position.z - at.z
     local across, down = dx > 0 and "right" or "left", dz > 0 and "down" or "up"
     local far, near = across, down
     if math.abs(dz) > math.abs(dx) then dx, dz, far, near = dz, dx, down, across end
-    if math.abs(dz) > 0.4 then self:tick(near)
-    elseif math.abs(dx) > 3 then self:tick(far)
+    if math.abs(dz) > 0.4 then toward(near, far)
+    elseif math.abs(dx) > 3 or Boxes.before(self, far) then toward(far, near)
     else
         self:tick(far)
         self:drink_magic()
@@ -516,8 +524,10 @@ end
 function Skills:tries(count, puzzle, leave)
     for try = 1, count do
         self.placed = nil
+        -- A monster shut in behind a snowman never comes: better to begin again soon.
+        self.bides = 7000
         local solved, problem = pcall(puzzle)
-        self.gentle = nil
+        self.gentle, self.bides = nil, nil
         if solved then return end
         if try == count or not tostring(problem):find("STUCK") then error(problem, 0) end
         self:say("once more: %s", problem)
@@ -608,6 +618,13 @@ function Skills:chain(x, z, tile_x, tile_y, button, near)
         if button == "left" or button == "right" then stand.z = stand.z + aside else stand.x = stand.x + aside end
         self:walk(stand, aside == 0 and 0.3 or 0.1)
         self:equip("Chain")
+        -- With a full Will bar the chain flies a tile farther, which some gaps are made for: every other throw waits for it.
+        if try % 2 == 0 then
+            for _ = 1, 3000 do
+                if self:busy() or self.app.will_charge.charge >= Will.MAX_CHARGE then break end
+                self:tick()
+            end
+        end
         -- From the brink the chain, three tiles long, reaches farthest; a nearer post it only catches from farther back.
         for _ = 1, ({ 8, 10, 1, 4, 16, 12, 2 })[(try - 1) % 7 + 1] do self:tick(button) end
         local from = self.app.simulation.position

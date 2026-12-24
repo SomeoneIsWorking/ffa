@@ -267,7 +267,10 @@ function Route:go(map, x, z)
             end
         elseif way.walk then self:enter(way.to[2], way.to[3])
         elseif way.won and not self:win_door(way.side) or not self:cross(self:side(way.side)) then
-            struck[at .. way.side] = true
+            -- Monsters may have kept the hero from an open one.
+            local mark = "shut" .. at .. way.side
+            taken[mark] = (taken[mark] or 0) + 1
+            if way.won or taken[mark] > 1 then struck[at .. way.side] = true end
             self:say("door %d of %s stays shut", way.side, at)
         elseif not self:at(way.to[1], way.to[2], way.to[3]) then
             -- The floor carried the hero elsewhere: a door that does so again leads there.
