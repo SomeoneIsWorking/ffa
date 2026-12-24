@@ -160,9 +160,11 @@ end
 -- A fight on the way may have changed the weapon in hand.
 function Skills:clear_tile(x, z, tile_x, tile_y, button, weapon)
     local target = self:spot(x, z, tile_x, tile_y)
+    local map = self:here().map
     local before = tile_word(self, x, z, tile_x, tile_y)
     for try = 1, 3 * #SIDES do
         local side = SIDES[(try - 1) % #SIDES + 1]
+        if not self:at(map) then self:go(map, x, z) end -- a blow threw the hero into a cave
         if try > #SIDES and #self:enemies() > 0 then self:fight(1500) end
         local from = { x = target.x + side[1], z = target.z + side[2] }
         local off, short = self:walk(from, 0.3)
@@ -184,6 +186,7 @@ function Skills:clear_tile(x, z, tile_x, tile_y, button, weapon)
                 self:tick(button)
                 for _ = 1, 40 do self:tick() end
                 if self:busy() then self:settle() end
+                if not self:at(map) then break end
                 if tile_word(self, x, z, tile_x, tile_y) ~= before then
                     self:forget()
                     self:say("the way is clear at (%d,%d)", tile_x, tile_y)

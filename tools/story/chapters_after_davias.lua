@@ -292,9 +292,7 @@ return {
         player:go(0x00, 14, 15)
         player:cut_way("Star", { { 142, 123 } })
         player:walk(player:spot(14, 14, 4, 6))
-        player:cut_way("Star", { { 144, 117 } })
-        player:walk(player:spot(14, 13, 3, 5))
-        player:cut_way("Star", { { 147, 109 } })
+        player:cut_way("Star", { { 144, 117 }, { 147, 109 } }) -- the first lies there again for one thrown back south
         player:walk(player:spot(14, 14, 8, 0))
         player:cut_way("Star", { { 147, 113 } })
         player:go(0x00, 15, 13)

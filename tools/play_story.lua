@@ -5,10 +5,7 @@
 package.path = "./?.lua;./?/init.lua;" .. package.path
 local App = require("love.app")
 local Player = require("tools.story.player")
-local SaveCodec = require("love.game.save_codec")
-local SaveResume = require("love.app.save_resume")
-local SessionLifecycle = require("love.app.session_lifecycle")
-local SessionSnapshot = require("love.game.session_snapshot")
+local Saves = require("tools.story.saves")
 
 local filesystem = {
     read = function(_, path)
@@ -45,27 +42,13 @@ io.stdout:setvbuf("no")
 local KEPT = { "ticks", "helped", "given_gold", "magic_given" }
 
 local function save(index)
-    local captured = SessionSnapshot.capture(app, SaveResume.capture(app))
-    assert(captured.ok, captured.error)
-    local encoded = SaveCodec.encode(captured.snapshot, 1)
-    assert(encoded.ok, encoded.error)
     local counts = {}
     for at, name in ipairs(KEPT) do counts[at] = player[name] or 0 end
-    local file = assert(io.open(string.format("%s/%02d", saves, index), "wb"))
-    file:write(table.concat(counts, " "), "\n", encoded.bytes)
-    file:close()
+    Saves.write(app, string.format("%s/%02d", saves, index), counts)
 end
 
 local function load(index)
-    local counts, bytes = filesystem:read(string.format("%s/%02d", saves, index)):match("^(.-)\n(.*)$")
-    local decoded = SaveCodec.decode(bytes)
-    assert(decoded.ok, decoded.error)
-    local started = SessionLifecycle.start_new_game(app)
-    assert(started.ok, started.error)
-    local restored = SessionLifecycle.restore_save(app, decoded.snapshot)
-    assert(restored.ok, restored.error)
-    local at = 0
-    for count in counts:gmatch("%d+") do at = at + 1 player[KEPT[at]] = tonumber(count) end
+    for at, count in ipairs(Saves.load(app, string.format("%s/%02d", saves, index))) do player[KEPT[at]] = count end
     player:settle()
 end
 

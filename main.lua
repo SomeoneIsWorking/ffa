@@ -33,6 +33,8 @@ end
 function love.load(arguments)
     engine_smoke = has_argument(arguments, "--engine-smoke")
     capture = RenderCapture.from_arguments(arguments)
+    -- A maintainer's hand at the keys (tools/live_play.py); the shipped game has no tools folder.
+    if has_argument(arguments, "--live") then capture = require("tools.story.live").from_arguments(arguments) end
     if capture then
         assert(love._hidden, "scene capture runs only in the fork's --hidden mode")
         app = capture:stage()
@@ -57,7 +59,7 @@ end
 
 function love.update(delta_seconds)
     -- A captured scene is held at the tick its route stopped on.
-    if capture then return end
+    if capture then return capture.update and capture:update() end
     app:update(delta_seconds)
     if engine_smoke and love._headless then
         love.event.quit((app.error_message or (app.rom_path and not app.rom_ready)) and 1 or 0)

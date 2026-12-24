@@ -1,5 +1,7 @@
 local Diorama = require("love.render.diorama")
+local BossCamera = require("love.render.boss_camera")
 local IndoorPlace = require("love.render.indoor_place")
+local OutdoorPlace = require("love.render.outdoor_place")
 local KitTiles = require("love.world.kit_tiles")
 local Projection = require("love.render.projection")
 local TerrainGeometry = require("love.render.terrain_geometry")
@@ -23,6 +25,34 @@ local function assert_beside_walls()
     assert(x(1, 4.5) == 1 and x(9, 4.5) == 8.4375, "a doorway is walked through")
 end
 
+-- Outdoors a sprite is drawn clear of the walls its feet touch: a parapet in the south, a wall in the north and one beside it.
+local function assert_clear_of_walls()
+    local cells = {}
+    for x = 0, 9 do
+        for z = 0, 9 do
+            local high = z == 7 and x < 5 and 0.4 or z < 2 and 3 or x == 9 and 2 or nil
+            cells[x .. "," .. z] = { area = { kind = high and "rock" or "walk", level = high or 0 } }
+        end
+    end
+    local stage = { cells = cells, key = function(x, z) return x .. "," .. z end }
+    local function at(x, z) local anchor = OutdoorPlace.anchor(stage, { x = x, y = 0, z = z }) return anchor.x, anchor.z end
+    local function z(x, feet) return select(2, at(x, feet)) end
+    assert(math.abs(z(3, 7) - 6.75) < 1e-9 and math.abs(z(3, 6.875) - 6.75) < 1e-9 and z(3, 6.5) == 6.5, "a parapet hides the feet behind it")
+    assert(z(6, 7) == 7 and z(5.5, 7) == 7, "a wall that ends moves nobody beyond it")
+    assert(z(3, 2) == 2.25 and z(3, 2.5) == 2.5, "a sprite lies in the face of the wall behind it")
+    assert(at(9, 5) == 8.4375 and at(8, 5) == 8 and at(8.9, 2) == 8.4375, "a wall beside it hides half a sprite")
+end
+
+-- A boss's room is shown whole and still wherever the hero stands in it; without one the camera is on him.
+local function assert_boss_camera()
+    local camera = BossCamera.new()
+    local function at(z, fighting, now) return camera:focus({ x = 44, y = 0, z = z + 2 }, { x = 44, y = 0, z = z }, fighting, now) end
+    assert(at(63, false, 1).z == 65 and at(63, true, 1).z == 65, "the camera is on the hero")
+    local low, high = at(63, true, 3), at(58, true, 4)
+    assert(math.abs(low.z - high.z) < 1e-9 and low.x == 45 and math.abs(low.z - 62.2) < 1e-9, "a boss's room stands still")
+    assert(at(63, false, 6).z == 65, "the camera returns to the hero")
+end
+
 -- A climber is nearer the camera than the leaves (9 px off the rock) and where it was on the screen.
 local function assert_before_leaves()
     local hang = 3 / 16
@@ -38,6 +68,8 @@ local function assert_before_leaves()
 end
 
 function Selftest.run()
+    assert_clear_of_walls()
+    assert_boss_camera()
     local world = {
         cells = { { x = 0, z = 0, level = 0 } },
         support_caps = { { x0 = 0, x1 = 1, z0 = 2, z1 = 3, y = 2 } },

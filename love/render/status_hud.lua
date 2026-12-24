@@ -44,6 +44,9 @@ function StatusHud.new(assets, font)
         top_source = assets.top_row, will_source = assets.will_empty_row }, StatusHud)
 end
 
+-- FFA's letters begin on the Game Boy's first row of pixels; on a wide screen that looks cut off, so the bar has a margin.
+local ABOVE, SIDE = 3, 4
+
 function StatusHud:draw(view, width, height)
     if type(view) ~= "table" then return false, "status HUD view is missing" end
     local top, top_error = StatusHud.top_row(self.top_source, view.hp, view.mana, view.money)
@@ -54,18 +57,19 @@ function StatusHud:draw(view, width, height)
     self.status:set_colors(self.font.atlas.colors)
     local panel = self.font:panel_color()
     love.graphics.setColor(panel[1], panel[2], panel[3], 1)
-    love.graphics.rectangle("fill", metrics.left, metrics.top,
-        HudTiles.SCREEN_ROW_TILES * 8 * metrics.scale, 2 * 8 * metrics.scale)
+    love.graphics.rectangle("fill", metrics.left - SIDE * metrics.scale, metrics.top,
+        (HudTiles.SCREEN_ROW_TILES * 8 + 2 * SIDE) * metrics.scale, (2 * 8 + ABOVE) * metrics.scale)
+    local rows = metrics.top + ABOVE * metrics.scale
     for column, tile_id in ipairs(top) do
         local drawn, err = self.font:draw_tile(tile_id,
-            metrics.left + (column - 1) * 8 * metrics.scale, metrics.top, metrics.scale)
+            metrics.left + (column - 1) * 8 * metrics.scale, rows, metrics.scale)
         if not drawn then return false, err end
     end
     for column, tile_id in ipairs(will) do
         if tile_id ~= 0x7F then
             local drawn, err = self.status:draw(tile_id,
                 metrics.left + (column - 1) * 8 * metrics.scale,
-                metrics.top + 8 * metrics.scale, metrics.scale)
+                rows + 8 * metrics.scale, metrics.scale)
             if not drawn then return false, err end
         end
     end

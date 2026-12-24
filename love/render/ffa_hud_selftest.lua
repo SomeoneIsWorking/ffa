@@ -190,7 +190,7 @@ function Selftest.run(rom)
     assert(#calls.draws == before + 20 + 18 and calls.pixels == (96 + 48) * 64,
         "live HUD must draw the source top row and Will row through both ROM atlases")
     local fill = calls.fills[#calls.fills]
-    assert(fill.x == 240 and fill.y == 0 and fill.width == 800 and fill.height == 80)
+    assert(fill.x == 220 and fill.y == 0 and fill.width == 840 and fill.height == 95)
     assert(not hud:draw({ hp = -1, mana = 6, money = 50, will_charge = 3 }, 1280, 720))
     hud:release()
     font:release()

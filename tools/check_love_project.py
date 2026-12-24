@@ -333,6 +333,8 @@ LUA_FILES = (
     "love/world/props.lua",
     "love/world/prop_collision.lua",
     "love/render/diorama.lua",
+    "love/render/outdoor_place.lua",
+    "love/render/boss_camera.lua",
     "love/render/diorama_selftest.lua",
     "love/render/projection.lua",
     "love/render/mesh_geometry.lua",

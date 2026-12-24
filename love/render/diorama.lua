@@ -3,7 +3,9 @@
 local Diorama = {}
 local BossFigure = require("love.render.boss_figure")
 local ContactShadow = require("love.render.contact_shadow")
+local BossCamera = require("love.render.boss_camera")
 local IndoorPlace = require("love.render.indoor_place")
+local OutdoorPlace = require("love.render.outdoor_place")
 local PlayerRender = require("love.render.player")
 local Projection = require("love.render.projection")
 local StaticSceneGpu = require("love.render.static_scene_gpu")
@@ -70,18 +72,21 @@ local function before_leaves(anchor)
 end
 
 -- Where a jumper's sprite stands and the ground under it. FFA draws a jump as a smaller Y, so the height comes off
--- the position's z first. With the map's live `art` it stands beside an indoor wall, not half in it.
+-- the position's z first. With the map's live `art` it stands beside a wall, not half in it.
 function Diorama.jump_anchors(world, item, stage, art)
     local height, position = math.max(0, item.jump_height or 0) / 16, item.position
     if art and stage and stage.indoors then
         position = { x = IndoorPlace.x(stage, art, position), y = position.y, z = position.z }
     end
+    local outdoors = art and stage and not stage.indoors
     if height == 0 then
         local anchor = Diorama.sprite_anchor(world, position, stage)
+        if anchor and outdoors then anchor = OutdoorPlace.anchor(stage, anchor) end
         return anchor and anchor.on_vine and before_leaves(anchor) or anchor, anchor
     end
     local ground = Diorama.sprite_anchor(world, { x = position.x, y = position.y, z = position.z + height }, stage)
     if not ground then return nil end
+    if outdoors then ground = OutdoorPlace.anchor(stage, ground) end
     return { x = ground.x, y = ground.y + height * Projection.UPRIGHT, z = ground.z, climbing = ground.climbing }, ground
 end
 
@@ -131,6 +136,8 @@ function Diorama.focus(stage, anchor)
     return anchor
 end
 
+local boss_camera = BossCamera.new()
+
 -- Whether two rooms lie side by side.
 local function neighbours(one, other)
     if not (one and other and one ~= other and one.indoors and other.indoors and one.map == other.map) then return false end
@@ -177,7 +184,9 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local base_ramp = scheme:base_ramp()
     local scene = stage and stage_scene_for(stage, art, presentation.outdoor_art, settings:get("ffa_vines"))
         or scene_for(world, props, art, settings:get("diorama_base"), presentation.tree)
-    local focus, leaving = Diorama.sliding_focus(stage, player_ground, love.timer and love.timer.getTime() or 0)
+    local now = love.timer and love.timer.getTime() or 0
+    local focus, leaving = Diorama.sliding_focus(stage, player_ground.place or player_ground, now)
+    if stage and not stage.indoors then focus = boss_camera:focus(focus, player.position, presentation.boss ~= nil, now) end
     leaving = not presentation.view and leaving and stage_scenes[leaving] or nil
     local projection = Projection.new(presentation.view or focus, width, height,
         scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view, presentation.lean)
@@ -236,6 +245,7 @@ function Diorama.release()
     if cached_scene then cached_scene:release() end
     for _, cached in pairs(stage_scenes) do cached.scene:release() end
     stage_scenes, shown, slide, last_stage = {}, {}, nil, nil
+    boss_camera = BossCamera.new()
     if sprite_gpu then sprite_gpu:release() end
     if contact_shadow then contact_shadow:release() end
     if tilt_shift then tilt_shift:release() end

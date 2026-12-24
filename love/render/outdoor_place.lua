@@ -1,0 +1,53 @@
+-- Where a sprite is drawn beside a wall outdoors. FFA lets its objects stand on the line of a wall's tile, or half in it, and draws
+-- them whole; in a hand-designed stage the wall has a body, which would hide them. So they are drawn clear of it: before a wall in
+-- the north, beside one in the west or east, and as far back from a low one in the south as it hides ground.
+local IndoorPlace = require("love.render.indoor_place")
+
+local OutdoorPlace = {}
+
+local HALF = 0.5
+-- The ground a wall one cell high hides behind it, seen by the camera (love/render/projection.lua).
+local HIDDEN = 0.625
+local FARTHEST_BACK = 0.5
+-- Air before a wall's face, for what hangs on it.
+local BEFORE = 0.25
+-- What is lower than this over the feet hides nothing.
+local LEAST = 0.1
+
+-- How far the rock of a cell rises over the feet; a cell cut along its diagonal is half open.
+local function rises(stage, anchor, column, row)
+    local cell = stage.cells[stage.key(column, row)]
+    local area = cell and not cell.corner and cell.area
+    local high = area and area.kind == "rock" and area.level - anchor.y or 0
+    return high >= LEAST and high or 0
+end
+
+-- `shift` for the wider of the two columns the sprite stands over, less where it only touches one.
+local function over_columns(x, shift)
+    local column = math.floor(x - HALF)
+    local east = x - HALF - column
+    return math.max(math.min(1, 2 * (1 - east)) * shift(column), east > 0 and math.min(1, 2 * east) * shift(column + 1) or 0)
+end
+
+-- `place` is where the sprite stands for the game, for the camera, which stays with that.
+function OutdoorPlace.anchor(stage, anchor)
+    if anchor.climbing or not stage.cells then return anchor end
+    local function wall(column, row) return rises(stage, anchor, column, row) > 0 end
+    local west, east = math.floor(anchor.x - HALF), math.ceil(anchor.x + HALF) - 1
+    local x = IndoorPlace.beside(function(column, row)
+        -- With a wall behind it across its whole width it stands in the row before that.
+        return wall(column, wall(west, row) and wall(east, row) and row + 1 or row)
+    end, anchor)
+    local line = math.ceil(anchor.z - 1 / 64)
+    local z = anchor.z - over_columns(x, function(column)
+        return math.max(0, math.min(FARTHEST_BACK, HIDDEN * rises(stage, anchor, column, line) - (line - anchor.z)))
+    end)
+    local edge = math.floor(anchor.z + 1 / 64)
+    z = z + over_columns(x, function(column)
+        return rises(stage, anchor, column, edge - 1) > 0 and math.max(0, edge + BEFORE - z) or 0
+    end)
+    if x == anchor.x and z == anchor.z then return anchor end
+    return { x = x, y = anchor.y, z = z, place = anchor }
+end
+
+return OutdoorPlace

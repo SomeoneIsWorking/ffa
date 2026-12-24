@@ -102,5 +102,9 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
 
 `tools/play_story.lua` plays the story from New Game by pressing keys (`tools/story/chapters.lua` is its route), counts every healing and
 every coin it is given, and stops where the game does. On 2026-12-24 it
-reached The End (161 minutes of play; healed 684 times and given 845 gold, played on from its own saves). It has found issues 0205 to 0222 and 0224 to 0226;
+reached The End (177 minutes of play; healed 687 times, given 634 gold, magic filled 2 times; played on from its own saves). It has
+found issues 0205 to 0222 and 0224 to 0235;
 one of its own shortcuts (the mine cart without its oil) is closed too.
+
+`tools/live_play.py` plays by hand from any of those saves or the title screen: some key presses, a look at the picture, the next
+presses. It shows what the script cannot see; its first fight found issue 0236.
