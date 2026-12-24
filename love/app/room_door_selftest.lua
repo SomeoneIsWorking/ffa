@@ -82,8 +82,25 @@ local function walk_through(filesystem, rom)
     assert(app.simulation.position.z > before + 1, "a save on the threshold of a north door loads in a shut door")
 end
 
+-- Along the west wall of 08(2,5), half over it as our rooms allow, the hero passes its shut door (issue 0232).
+local function walk_past(filesystem, rom)
+    local app = Activation.unharmed(Activation.new_session(filesystem, rom))
+    assert(RoomLoad.place(app, { map = 0x08, room_x = 2, room_y = 5, tile_x = 4, tile_y = 6 }).ok)
+    Activation.finish_story(app)
+    for _, target in ipairs(app.targets) do target.active = false end
+    app.npc_runtime.actors = {}
+    local at = { x = 21, z = 43 }
+    at.y = assert(app.world:floor_at(at))
+    assert(app.simulation:place(at))
+    app.input:keypressed("down")
+    for _ = 1, 120 do app:update(App.FIXED_STEP_SECONDS) end
+    app.input:keyreleased("down")
+    assert(app.simulation.position.z > 45, "a shut side door holds the hero who walks along its wall")
+end
+
 function Selftest.run(filesystem, rom)
     walk_through(filesystem, rom)
+    walk_past(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     local placed = RoomLoad.place(app, { map = INN.map, room_x = INN.x, room_y = INN.z, tile_x = 9, tile_y = 12 })
     assert(placed.ok, placed.error)

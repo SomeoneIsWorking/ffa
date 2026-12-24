@@ -245,7 +245,7 @@ local chapters = {
         -- By a secret wall to the south, round to the plate that opens the way to the Ice spell.
         player:go(0x08, 5, 5)
         player:go(0x08, 1, 3)
-        player:tread_door(1, 3, 1, 5, 1)
+        player:tread_door(1, 3, 1, 5, 1, { 3, 6 })
         player:walk(player:spot(1, 3, 3, 6)) -- off by the south: the plate to the north shuts the door again
         player:go(0x08, 2, 3)
         player:clear()

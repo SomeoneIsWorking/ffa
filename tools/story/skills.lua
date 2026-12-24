@@ -286,11 +286,12 @@ end
 -- Whether the door on a side (1 east, 2 west, 3 north, 4 south) of the room the hero is in stands open.
 function Skills:door_open(side) return math.floor(self.app.room_session.doors.states / 2 ^ (side - 1)) % 2 == 1 end
 
--- Steps on a floor plate until it has opened a door of its room.
-function Skills:tread_door(x, z, tile_x, tile_y, side)
+-- Steps on a floor plate until it has opened a door of its room, coming from the tile `from` where a floor runs past the plate.
+function Skills:tread_door(x, z, tile_x, tile_y, side, from)
     for _ = 1, 6 do
         if self:door_open(side) then return self:forget() end
         self:clear()
+        if from then self:walk(self:spot(x, z, unpack(from)), 0.3) end
         self:take(x, z, tile_x, tile_y, function() return self:door_open(side) end)
     end
     self:fail("the plate (%d,%d) of (%d,%d) opens no door", tile_x, tile_y, x, z)
@@ -613,8 +614,10 @@ function Skills:chain(x, z, tile_x, tile_y, button)
             at = { x = now.x, z = now.z }
         end
         local way = Boxes.STEPS[button]
-        -- One tile is a chain that let go before the gap.
-        if pulled and (at.x - from.x) * way[1] + (at.z - from.z) * way[2] > 1.3 then
+        local far = (at.x - from.x) * way[1] + (at.z - from.z) * way[2]
+        local function off(position) return math.abs(position.x - from.x) + math.abs(position.z - from.z) end
+        -- After one tile the chain may have let go before the gap: then the hero can still walk back.
+        if pulled and (far > 1.3 or far > 0.8 and select(2, self:path(off, 0.6, 10))) then
             self:forget()
             self:say("the chain pulls the hero over")
             -- In a fight it would throw itself at posts.

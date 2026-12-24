@@ -40,7 +40,8 @@ function RoomDoor.before_move(app, actions)
     local found = Door.script(view, source, DIRECTION_BITS[facing],
         PlayerForm.source_collision_flags(app.simulation.form))
     if attribute_error then return failure(attribute_error) end
-    if not found then return { ok = true, started = false } end
+    -- Here the hero may stand half over a wall, where FFA lets nobody; a door asks only who walks into it, not who walks along it.
+    if not found or found.trigger ~= DIRECTION_BITS[facing] then return { ok = true, started = false } end
     local story = doors.stories[found.script_index]
     if not story then
         return failure(string.format("map $%02X room (%d,%d) door script %d has no decoded story",
