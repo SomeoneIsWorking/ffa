@@ -51,7 +51,7 @@ area f southeast-green-3 3 $00 - rock
 area u upland-edge 4   $00  -  rock
 area g northeast-shelf 5.5 $00 - rock
 area w castle-shoulder 7.5 $00 - rock
-area S north-skerry 0  $41  -  rock
+area S north-skerry 0  $41  -  rock growth=crags
 
 #         x 130       140       150       160
 #           |         |         |         |

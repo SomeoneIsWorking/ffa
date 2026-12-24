@@ -72,9 +72,9 @@ area v lowriver -3.25  $17  -  water
 area q pond     -1.25  $17  -  water
 # Ground that is seen and never walked: the lake's shore, the woods below the desert, the yards behind
 # the huts, and rock.
-area r west     10     $41  -  rock
-area A crag     19     $41  -  rock
-area B shoulder 17     $41  -  rock
+area r west     10     $41  -  rock growth=crags
+area A crag     19     $41  -  rock growth=crags
+area B shoulder 17     $41  -  rock growth=crags
 area d foot     11     $05  -  rock
 area Y yard     16     $00  -  rock
 area y back     6      $00  -  rock
@@ -82,8 +82,8 @@ area g shore    11     $00  -  rock
 area u grove    6      $00  -  rock
 area n ravine   2      $00  -  rock
 area c step     5      $00  -  rock
-area x spur     4      $41  -  rock
-area k knoll    1      $41  -  rock
+area x spur     4      $41  -  rock growth=crags
+area k knoll    1      $41  -  rock growth=crags
 
 #        x 60        70        80
 #          |         |         |

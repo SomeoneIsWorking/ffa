@@ -44,6 +44,9 @@ local Builder = {}
 Builder.__index = Builder
 
 -- The tile and the thing of a cell of the room, counted from its north-west corner; nothing outside it.
+-- The pools of a room keep the shape of their tiles (love/render/stage_bends.lua).
+function Builder:bend() return false end
+
 function Builder:tile(x, z)
     if x < 0 or z < 0 or x >= WIDTH or z >= DEPTH then return nil end
     return self.live[z * WIDTH + x + 1]

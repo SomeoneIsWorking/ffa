@@ -26,25 +26,25 @@ colour house-face $35 $7b $29
 
 area ~ river    -1.25  $17  -  water
 area D desert   11     $05  4  walk
-area A crag     19     $41  -  rock
-area B shoulder 17     $41  -  rock
+area A crag     19     $41  -  rock growth=crags
+area B shoulder 17     $41  -  rock growth=crags
 area J north-quay 11   $7b  4  walk face=$29
 area S snowfield 11    $25  4  walk face=$42
 area s north-shore 11  $25  -  rock face=$42
 area e north-shelf 7   $25  -  rock face=$42
 area P north-pier -0.25 $7b  -  rock face=$29
-area a north-foot 12   $41  -  rock
-area g north-step 13   $41  -  rock
-area b north-ledge 14  $41  -  rock
-area h north-spur 15   $41  -  rock
-area i north-tooth 16  $41  -  rock
-area m north-high 23   $41  -  rock
-area k north-peak 25   $41  -  rock
+area a north-foot 12   $41  -  rock growth=crags
+area g north-step 13   $41  -  rock growth=crags
+area b north-ledge 14  $41  -  rock growth=crags
+area h north-spur 15   $41  -  rock growth=crags
+area i north-tooth 16  $41  -  rock growth=crags
+area m north-high 23   $41  -  rock growth=crags
+area k north-peak 25   $41  -  rock growth=crags
 area G north-meadow 21  $00  -  rock
-area t north-pillar 9   $41  -  rock
-area v north-stack 6    $41  -  rock
+area t north-pillar 9   $41  -  rock growth=crags
+area v north-stack 6    $41  -  rock growth=crags
 area u north-rock  3    $41  -  rock growth=crags
-area w north-skerry 0   $41  -  rock
+area w north-skerry 0   $41  -  rock growth=crags
 
 #         x 60        70        80        90
 #           |         |         |         |
@@ -105,37 +105,23 @@ wedge 69 17 ne D
 wedge 70 18 ne D
 wedge 71 23 ne D
 wedge 83 6 nw D
-wedge 84 6 ne D
-wedge 85 6 nw D
 wedge 86 6 ne D
 wedge 83 7 sw D
 wedge 87 7 ne ~
-wedge 85 8 sw D
 wedge 88 8 ne ~
-wedge 85 9 nw D
 wedge 88 9 ne ~
 wedge 85 10 sw D
 wedge 88 11 sw D
-wedge 89 13 sw D
-wedge 89 14 nw D
-wedge 89 15 sw D
-wedge 89 16 nw D
 wedge 92 16 ne ~
-wedge 89 17 sw D
 wedge 93 17 ne ~
 wedge 94 17 nw ~
 wedge 95 17 ne ~
-wedge 89 18 nw D
 wedge 96 18 ne ~
 wedge 97 18 nw ~
 wedge 98 18 ne ~
 wedge 99 18 nw ~
 wedge 89 20 sw D
 wedge 90 21 sw D
-wedge 99 23 sw D
-wedge 99 24 nw D
-wedge 99 25 sw D
-wedge 99 26 nw D
 wedge 98 27 nw D
 wedge 93 9 sw ~
 wedge 94 10 sw ~

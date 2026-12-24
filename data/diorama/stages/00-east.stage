@@ -42,14 +42,14 @@ area p plain    -1     $00  -1 walk
 area ~ river    -1.25  $17  -  water
 area v lowriver -3.25  $17  -  water
 # Ground that is seen and never walked. The gorge's western side, stepping down from the desert.
-area R gorge-crest 12.5 $41 -  rock
-area H gorge-high 8    $41  -  rock
-area I gorge-mid 5     $41  -  rock
-area J gorge-low 1.75  $41  -  rock
+area R gorge-crest 12.5 $41 -  rock growth=crags
+area H gorge-high 8    $41  -  rock growth=crags
+area I gorge-mid 5     $41  -  rock growth=crags
+area J gorge-low 1.75  $41  -  rock growth=crags
 area j gorge-bank 1.75 $00  -  rock
 area O gorge-shelf 4   $00  -  rock
 area n gorge-nook 2    $00  -  rock
-area k knoll    1      $41  -  rock
+area k knoll    1      $41  -  rock growth=crags
 area t knoll-turf 1    $00  -  rock
 area K cave-crag 1.5   $41  -  rock growth=rubble
 area r cave-shelf 0    $00  -  rock
@@ -58,7 +58,7 @@ area b lake-shore -1   $00  -  rock
 area e upland-rock 5.5 $41  -  rock growth=crags
 area T snow-ledge 7    $25  -  rock face=$42
 area C snow-crag 12.5  $25  -  rock face=$42
-area A snow-peak 14    $41  -  rock
+area A snow-peak 14    $25  -  rock face=$41 growth=snowcrags
 area y castle-lawn 9   $00  -  rock
 area Q castle-crag 10.5 $00 -  rock
 area w castle-shoulder 7.5 $00 -  rock
@@ -74,20 +74,20 @@ plan 26  ..........I~~...........................
 plan 27  ..........I~~UUUUUUU....................
 plan 28  DDDDDDDDDRI~~jUUUUUUCCSSSSSSCAAAAAAAAACC
 plan 29  DDDDDDDDDDI~~jUUUUUUCSSSSSSSSCSSSSSSSSCC
-plan 30  DDDDDDDDDDH~~jUUUUUUCSSSSSSSSSSSSSSSSSCC
-plan 31  DDDDDDDDDDJ~~jUUUUUUCSSSSSSSSSSSSSSSSSCC
+plan 30  DDDDDDDDDHH~~jUUUUUUCSSSSSSSSSSSSSSSSSCC
+plan 31  DDDDDDDDDIJ~~jUUUUUUCSSSSSSSSSSSSSSSSSCC
 plan 32  DDDDDDDDDDO~~jUUUUUUCSSSSSSSSSSSSSSSSSSC
 plan 33  DDDDDDDDDHI~~~jUUUUeTSSSSSSSSSSSSSSSSSSS
 plan 34  DDDDDDDDDHIJ~~jUUUeeTSSSSSSSSTSSSSSSSSSS
 plan 35  DDDDDDDHHHOJ~~jjUeeeTTSSSSTTTTTSSSSSSSSS
 plan 36  DDDDDDDHHHOJ~~jjUUeeTTUUUUTTTTTCSSSSSSSS
 plan 37  DDDDDDDDDHIJ~~jjUUeeTTUUUUUUUCCSSSSSSSSS
-plan 38  DDDDDDDDDHIJ~~~jUUUeTUUUUUUUUCCSSSSSSSSS
-plan 39  DDDDDDDDDHHIJ~~~UUUUUUUUUUUUUCCSSSSSSSSS
+plan 38  DDDDDDDDHHIJ~~~jUUUeTUUUUUUUUCCSSSSSSSSS
+plan 39  DDDDDDDDHHHIJ~~~UUUUUUUUUUUUUCCSSSSSSSSS
 plan 40  DDDDDDDDDDHIJ~~~jUUUUUUUUUUUUCCSSSSSSSSS
 plan 41  DDDDDDDDDDHOO~~~jjbbbbUUUUUhhCCCSSSSSSSS
-plan 42  DDDDDDDDDHIOO~~~jjpppbuUUUhhhQQQSSSSyySS
-plan 43  DDnFFFFFFIJ~~~~~~~ppppuUUUhhhQQQyyyyyyyy
+plan 42  DDDDDDDDHHIOO~~~jjpppbuUUUhhhQQQSSSSyySS
+plan 43  DDnFFFFFIIJ~~~~~~~ppppuUUUhhhQQQyyyyyyyy
 plan 44  FFFFFFFFFIg~~~~~~~ppppUUUUhhhQQQyyyyyyyy
 plan 45  FFFFGGGGIIg~~~~~~~ppppUUUUhhhQQQyyyyyyyy
 plan 46  kttGGGGGJJg~~~~~ppppppUUUUUUhQyyyyyyyyyy
@@ -112,15 +112,11 @@ plan 62  pppppppppppppppppppppppppppppppp~~~~~~~~
 # The desert's edge over the gorge.
 wedge 98 28 ne R
 wedge 99 29 ne I
-wedge 99 30 se H
-wedge 99 31 ne I
 wedge 99 32 se H
 wedge 98 34 se H
 wedge 96 35 se H
 wedge 96 36 ne H
 wedge 98 37 ne H
-wedge 98 38 se H
-wedge 98 39 ne H
 wedge 99 40 ne H
 wedge 99 41 se H
 wedge 92 42 se n
@@ -129,8 +125,6 @@ wedge 95 42 se F
 wedge 96 42 sw F
 wedge 90 43 sw F
 wedge 91 43 se n
-wedge 98 42 se H
-wedge 98 43 ne I
 # The gorge's lower ledges and the river's bends.
 wedge 101 33 sw J
 wedge 103 33 ne j

@@ -1,5 +1,6 @@
 -- Mountain rock: an area with `growth=crags` rises in peaks, light on their western flank and dark on the eastern as FFA draws
--- its slopes, and one with `growth=rubble` lies strewn with low broken blocks, moss and tufts between them.
+-- its slopes, one with `growth=snowcrags` in peaks with snow on their heads, and one with `growth=rubble` lies strewn with low
+-- broken blocks, moss and tufts between them.
 local StageModels = require("love.render.stage_models")
 local Stage = require("love.world.stage")
 
@@ -8,9 +9,10 @@ local StageCrag = {}
 local PICTURES = StageModels.PICTURES
 local painted, polygon, scaled, chance = StageModels.painted, StageModels.polygon, StageModels.scaled, StageModels.chance
 local SIDES = 7
+local SNOW = 0x25
 
 -- One peak: a broad foot, a shoulder and a tip that leans. Every side is one flat of rock.
-local function peak(builder, x, y, z, radius, high, salt)
+local function peak(builder, x, y, z, radius, high, salt, snowed)
     local light = builder:light(x, y + high * 0.7, z + 0.2)
     local turn, lean = chance(x, z, salt) * math.pi, 0.25 * radius * (chance(x, z, salt + 1) - 0.5)
     local function at(step, out, up)
@@ -29,7 +31,8 @@ local function peak(builder, x, y, z, radius, high, salt)
             local u = (step % 3) / 3
             local function skin(point, along, up) return { point[1], point[2], point[3], u + along / 3, up } end
             polygon(builder, id, light, { skin(a, 0, 1), skin(b, 1, 1), skin(c, 0.8, 0.45), skin(d, 0.2, 0.45) })
-            polygon(builder, id, scaled(light, 1.06), { skin(d, 0.2, 0.45), skin(c, 0.8, 0.45), skin(tip, 0.5, 0) })
+            if snowed then painted(builder, SNOW, 0, scaled(light, west > -0.45 and 1.08 or 0.85), { d, c, tip })
+            else polygon(builder, id, scaled(light, 1.06), { skin(d, 0.2, 0.45), skin(c, 0.8, 0.45), skin(tip, 0.5, 0) }) end
         end
     end
 end
@@ -72,6 +75,16 @@ local function beside_way(builder, x, z)
     return false
 end
 
+-- Whether a great peak's foot would spread over ground the player walks on.
+local function crowds_way(builder, x, z)
+    for row = z - 1, z + 1 do
+        for column = x - 1, x + 1 do
+            if beside_way(builder, column, row) then return true end
+        end
+    end
+    return false
+end
+
 -- Loose stones along a brink, so that rough rock never ends in a ruled line.
 local function brink(builder, x, z, level)
     local stage = builder.stage
@@ -90,16 +103,16 @@ local function brink(builder, x, z, level)
     end
 end
 
-local function crags(builder, x, z, level)
+local function crags(builder, x, z, level, snowed)
     brink(builder, x, z, level)
     -- A great peak to every few cells, lesser ones crowding round it.
-    local great = chance(x, z, 391) > 0.74 and not beside_way(builder, x, z)
+    local great = chance(x, z, 391) > 0.74 and not crowds_way(builder, x, z)
     local radius, high = great and 1.05 or 0.5 + 0.14 * chance(x, z, 392), great and 1.9 + 1.2 * chance(x, z, 394) or 0.5 + 0.7 * chance(x, z, 394)
     high = math.min(high, clear(builder, x, z, level))
     if beside_way(builder, x, z) then radius = 0.4 end
-    peak(builder, x + 0.3 + 0.4 * chance(x, z, 390), level, z + 0.3 + 0.3 * chance(x, z, 393), radius, high, 395)
+    peak(builder, x + 0.3 + 0.4 * chance(x, z, 390), level, z + 0.3 + 0.3 * chance(x, z, 393), radius, high, 395, snowed)
     if not great and chance(x, z, 396) > 0.55 then
-        peak(builder, x + chance(x, z, 397), level, z + 0.75, 0.32, math.min(high, 0.3 + 0.45 * chance(x, z, 398)), 399)
+        peak(builder, x + chance(x, z, 397), level, z + 0.75, 0.32, math.min(high, 0.3 + 0.45 * chance(x, z, 398)), 399, snowed)
     end
 end
 
@@ -144,6 +157,7 @@ function StageCrag.perch(builder, perch)
     end
 end
 
-StageCrag.GROWTHS = { crags = crags, rubble = rubble }
+StageCrag.GROWTHS = { crags = function(builder, x, z, level) crags(builder, x, z, level) end, rubble = rubble,
+    snowcrags = function(builder, x, z, level) crags(builder, x, z, level, true) end }
 
 return StageCrag

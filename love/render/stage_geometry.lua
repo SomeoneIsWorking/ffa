@@ -5,6 +5,7 @@
 local Stage = require("love.world.stage")
 local StageRecords = require("love.world.stage_records")
 local StageSlopes = require("love.world.stage_slopes")
+local StageBends = require("love.render.stage_bends")
 local StageChasm = require("love.render.stage_chasm")
 local StageCastle = require("love.render.stage_castle")
 local StageCave = require("love.render.stage_cave")
@@ -78,7 +79,8 @@ Builder.__index = Builder
 -- The ground's height at a world point, -math.huge off the plan.
 function Builder:height(x, z)
     local cell_x, cell_z = math.floor(x), math.floor(z)
-    local area = self.stage:half(cell_x, cell_z, x - cell_x - 0.5, z - cell_z - 0.5)
+    local bend = self:bend(cell_x, cell_z)
+    local area = bend and StageBends.area(bend, x - cell_x, z - cell_z) or self.stage:half(cell_x, cell_z, x - cell_x - 0.5, z - cell_z - 0.5)
     if not area then return -math.huge end
     local hut = self.huts[Stage.key(cell_x, cell_z)]
     local roof = hut and (StageWorks.ROOFED[hut.kind] or StageModels).roof_height(hut.z + 1 - z, hut)
@@ -179,30 +181,7 @@ function Builder:vertex(id, x, y, z, u, v, light, vertices, sway)
     vertices[#vertices + 1] = { x, y, z, atlas_u, atlas_v, light[1], light[2], light[3], 1 - (sway or 0) }
 end
 
--- The squares and half squares of one cell's top that `area` holds, as polygons in cell fractions.
-local function top_polygons(cell, area, squares)
-    squares = squares or SQUARES
-    local polygons = {}
-    local corner = cell.corner and Stage.CORNERS[cell.corner]
-    for row = 0, squares - 1 do
-        for column = 0, squares - 1 do
-            local x0, x1, z0, z1 = column / squares, (column + 1) / squares, row / squares, (row + 1) / squares
-            local side = corner and (x0 + x1 - 1) * corner[1] + (z0 + z1 - 1) * corner[2] or -1
-            if side == 0 then
-                -- The diagonal runs through this square; keep the triangle holding this area's corner.
-                local want = area == cell.cut and corner or { -corner[1], -corner[2] }
-                local far_x, near_x = want[1] > 0 and x1 or x0, want[1] > 0 and x0 or x1
-                local far_z, near_z = want[2] > 0 and z1 or z0, want[2] > 0 and z0 or z1
-                polygons[#polygons + 1] = { { far_x, far_z }, { near_x, far_z }, { far_x, near_z } }
-            elseif (side > 0) == (corner ~= nil and area == cell.cut) then
-                polygons[#polygons + 1] = { { x0, z0 }, { x1, z0 }, { x1, z1 } }
-                polygons[#polygons + 1] = { { x0, z0 }, { x1, z1 }, { x0, z1 } }
-            end
-        end
-    end
-    return polygons
-end
-StageGeometry.top_polygons = top_polygons
+function Builder:bend(x, z) return StageBends.at(self, x, z) end
 
 function Builder:top(x, z, cell, area)
     -- The brink and the foot of a fall the hero is dropped down are ground to the story and water to the eye.
@@ -210,11 +189,15 @@ function Builder:top(x, z, cell, area)
         self.water_tops[#self.water_tops + 1] = { x = x, z = z, cell = cell, area = area }
         return
     end
-    for _, polygon in ipairs(top_polygons(cell, area)) do
+    local bend = self:bend(x, z)
+    for _, polygon in ipairs(StageBends.polygons(cell, area, bend and 2 * SQUARES or SQUARES, bend)) do
         for _, point in ipairs(polygon) do
             -- Light is read just inside the area, not on the wall that bounds it.
-            local lit_x = x + 0.5 + (point[1] - 0.5) * 0.98
-            local lit_z = z + 0.5 + (point[2] - 0.5) * 0.98
+            local lit_x, lit_z = x + 0.5 + (point[1] - 0.5) * 0.98, z + 0.5 + (point[2] - 0.5) * 0.98
+            if bend then
+                lit_x, lit_z = StageBends.inside(polygon, point)
+                lit_x, lit_z = x + lit_x, z + lit_z
+            end
             self:vertex(self.atlas.light_slots[area.top] or area.top, x + point[1],
                 area.level + StageSlopes.rise(cell, area, point[1], point[2]), z + point[2], point[1], point[2],
                 self:light(lit_x, area.level, lit_z))
@@ -244,17 +227,21 @@ function Builder:relief(x, y, id)
     return RELIEF * (0.7 * stones + 0.3 * swell)
 end
 
--- A vertical face from (x0, z0) to (x1, z1), left to right as seen, between two levels.
+-- A vertical face from (x0, z0) to (x1, z1), left to right as seen, between two levels; along `face.path` if it bends. A face
+-- narrower than a cell has the part of the picture from `face.from` to `face.to`.
 function Builder:face(area, x0, z0, x1, z1, top, bottom, face)
     local courses = math.ceil(top - bottom)
     local out_x, out_z = (z0 - z1) * -0.06, (x1 - x0) * 0.06
+    local path = face.path or function(along) return x0 + (x1 - x0) * along, z0 + (z1 - z0) * along end
+    local from, across, columns = face.from or 0, (face.to or 1) - (face.from or 0), face.path and 2 * STONES or STONES
     for course = 1, courses do
         local y1, y0 = top - course + 1, math.max(bottom, top - course)
         local id = course_picture(area, course, course == courses and course > 1 and y0 == top - course, face)
         local lights = {}
         for part = 0, 2 do
             local inset = 0.5 + (part / 2 - 0.5) * 0.98
-            local x, z = x0 + (x1 - x0) * inset + out_x, z0 + (z1 - z0) * inset + out_z
+            local x, z = path(inset)
+            x, z = x + out_x, z + out_z
             lights[part] = { self:light(x, y0, z), self:light(x, y1, z) }
         end
         local function light(along, up)
@@ -268,15 +255,16 @@ function Builder:face(area, x0, z0, x1, z1, top, bottom, face)
             return mixed
         end
         local function point(column, row)
-            local along, up = column / STONES, row / STONES
-            local x, y = x0 + (x1 - x0) * along, y0 + (y1 - y0) * up
+            local along, up = column / columns, row / STONES
+            local x, z = path(along)
+            local y = y0 + (y1 - y0) * up
             -- The rim stays sharp: it is the edge of the ground above.
             local out = (course == 1 and row == STONES) and 0 or self:relief(x, y, area.face or PICTURES.rock)
-            return { x, y, z0 + (z1 - z0) * along + out, along, y1 - y }
+            return { x, y, z + out, from + along * across, y1 - y }
         end
         for row = 0, STONES - 1 do
-            for column = 0, STONES - 1 do
-                local along, up = (column + 0.5) / STONES, (row + 0.5) / STONES
+            for column = 0, columns - 1 do
+                local along, up = (column + 0.5) / columns, (row + 0.5) / STONES
                 local cave = face.cave or face.fills
                 local open = cave and StageCave.open(cave, x0 + (x1 - x0) * along, y0 + (y1 - y0) * up) or false
                 if open == (face.fills ~= nil) then
@@ -286,10 +274,13 @@ function Builder:face(area, x0, z0, x1, z1, top, bottom, face)
             end
         end
     end
-    if area.top == PICTURES.grass and not self.stage.indoors then
-        StageModels.turf(self, x0, z0, x1, z1, top, self:light((x0 + x1) / 2 + out_x, top, (z0 + z1) / 2 + out_z))
-    elseif area.top == StageSnow.GROUND then
-        StageFrost.lip(self, x0, z0, x1, z1, top, self:light((x0 + x1) / 2 + out_x, top, (z0 + z1) / 2 + out_z))
+    local pieces = face.path and 3 or 1
+    local light = self:light((x0 + x1) / 2 + out_x, top, (z0 + z1) / 2 + out_z)
+    for piece = 1, pieces do
+        local ax, az = path((piece - 1) / pieces)
+        local bx, bz = path(piece / pieces)
+        if area.top == PICTURES.grass and not self.stage.indoors then StageModels.turf(self, ax, az, bx, bz, top, light, across / pieces)
+        elseif area.top == StageSnow.GROUND then StageFrost.lip(self, ax, az, bx, bz, top, light, across / pieces) end
     end
 end
 
@@ -360,10 +351,23 @@ function Builder:side_rims(x, z, cell)
             local edge = side < 0 and x or x + 1
             local y, id = own.level + OUTLINE_LIFT, self:brink(own)
             local function corner(at_x, at_z) self:vertex(id, at_x, y, at_z, (at_z - z) * 0.98 + 0.01, BRINK_ROW, full) end
-            local inner = edge - side * OUTLINE
-            corner(edge, z); corner(inner, z); corner(inner, z + 1); corner(edge, z); corner(inner, z + 1); corner(edge, z + 1)
+            local inner, from, to = edge - side * OUTLINE, StageBends.side(self, x, z, side, 0)
+            from, to = z + from, z + to
+            corner(edge, from); corner(inner, from); corner(inner, to); corner(edge, from); corner(inner, to); corner(edge, to)
         end
     end
+end
+
+-- The line that parts a cell: the area south of it, the one north of it, its way from west to east, and how many pieces draw it.
+function Builder:angle(x, z, cell)
+    local bend = self:bend(x, z)
+    if not bend and not cell.corner then return end
+    local area, cut, corner = cell.area, cell.cut, bend and bend.corner or Stage.CORNERS[cell.corner]
+    if bend then cut = bend.cut end
+    local rising = corner[1] == corner[2]
+    local path = bend and StageBends.path(bend, x, z) or function(along) return x + along, z + (rising and 1 - along or along) end
+    local south, north = corner[2] > 0 and cut or area, corner[2] > 0 and area or cut
+    return south, north, path, bend and 8 or 1, rising, bend
 end
 
 -- The far edge of ground, where it drops away to the north and only this line tells.
@@ -375,11 +379,13 @@ function Builder:back_rim(x, z, cell)
         corner(x0, z0); corner(x1, z1); corner(x1, z1 + OUTLINE); corner(x0, z0); corner(x1, z1 + OUTLINE); corner(x0, z0 + OUTLINE)
     end
     if self.huts[Stage.key(x, z)] then return end
-    line(self.stage:half(x, z, 0, -0.5), self.stage:half_beyond(x, z - 1, 0, 0.5), x, z, x + 1, z)
-    if cell.corner then
-        local cut_south = cell.corner:sub(1, 1) == "s"
-        local rising = cell.corner == "se" or cell.corner == "nw"
-        line(cut_south and cell.cut or cell.area, cut_south and cell.area or cell.cut, x, rising and z + 1 or z, x + 1, rising and z or z + 1)
+    local from, to = StageBends.side(self, x, z, 0, -1)
+    line(self.stage:half(x, z, 0, -0.5), self.stage:half_beyond(x, z - 1, 0, 0.5), x + from, z, x + to, z)
+    local south, north, path, pieces = self:angle(x, z, cell)
+    for piece = 1, pieces or 0 do
+        local x0, z0 = path((piece - 1) / pieces)
+        local x1, z1 = path(piece / pieces)
+        line(south, north, x0, z0, x1, z1)
     end
 end
 
@@ -410,24 +416,27 @@ function Builder:cell_faces(x, z, cell)
         if self.fall_faces[at] then
             self.water_falls[#self.water_falls + 1] = { x = x, z0 = z + 1, z1 = z + 1, top = own.level, bottom = bottom }
         else
-            self:outline(own, x, z + 1, x + 1, z + 1)
-            self:face(own, x, z + 1, x + 1, z + 1, own.level, bottom,
-                { shade = stage.shaded[at], cave = self.caves[at] })
+            local from, to = StageBends.side(self, x, z, 0, 1)
+            self:outline(own, x + from, z + 1, x + to, z + 1)
+            self:face(own, x + from, z + 1, x + to, z + 1, own.level, bottom,
+                { shade = stage.shaded[at], cave = self.caves[at], from = from, to = to })
         end
     end
-    if cell.corner then
-        -- The diagonal faces the camera when the southern half is the lower one.
-        local cut_south = cell.corner:sub(1, 1) == "s"
-        local south, north = cut_south and cell.cut or cell.area, cut_south and cell.area or cell.cut
-        if north.level > south.level then
-            local rising = cell.corner == "se" or cell.corner == "nw"
-            local z0, z1 = rising and z + 1 or z, rising and z or z + 1
-            if north.kind == "water" and south.kind == "water" then
-                self.water_falls[#self.water_falls + 1] = { x = x, z0 = z0, z1 = z1, top = north.level, bottom = south.level }
-            else
-                self:outline(north, x, z0, x + 1, z1)
-                self:face(north, x, z0, x + 1, z1, north.level, south.level - (cell.rises and cell.rises[south] and StageSlopes.MOST or 0), { shade = rising })
+    -- An angled side faces the camera when the southern half is the lower one.
+    local south, north, path, pieces, rising, bend = self:angle(x, z, cell)
+    if south and north.level > south.level then
+        local x0, z0 = path(0)
+        local x1, z1 = path(1)
+        if north.kind == "water" and south.kind == "water" then
+            self.water_falls[#self.water_falls + 1] = { x = x, z0 = z0, z1 = z1, top = north.level, bottom = south.level }
+        else
+            for piece = 1, pieces do
+                local ax, az = path((piece - 1) / pieces)
+                local bx, bz = path(piece / pieces)
+                self:outline(north, ax, az, bx, bz)
             end
+            self:face(north, x0, z0, x1, z1, north.level, south.level - (cell.rises and cell.rises[south] and StageSlopes.MOST or 0),
+                { shade = rising, path = bend and path, from = 0, to = bend and bend.size or 1 })
         end
     end
 end
@@ -512,7 +521,8 @@ function StageGeometry.field(stage, art)
     local atlas = stage.indoors and TerrainArtGeometry.atlas(art) or TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS,
         StageGeometry.LIGHTENED)
     local field = { stage = stage, atlas = atlas, metatiles = art.metatiles, samples = {}, huts = {}, castles = {}, masses = StageMasonry.masses(stage), stairs = {},
-        fall_faces = {}, falls = {}, caves = {}, inks = {}, own = art.own or 0 }
+        fall_faces = {}, falls = {}, caves = {}, inks = {}, bends = {}, own = art.own or 0 }
+    field.works = StageBends.works(field)
     local lowest, highest = math.huge, -math.huge
     for _, area in pairs(stage.named) do
         lowest, highest = math.min(lowest, area.level), math.max(highest, area.level)

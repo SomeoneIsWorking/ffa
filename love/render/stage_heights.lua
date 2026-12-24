@@ -8,4 +8,4 @@ local StageSky = require("love.render.stage_sky")
 return { parapet = StageParapet.parapet, portal = StageParapet.portal, stairwell = StageParapet.stairwell, torch = StageParapet.torch,
     banner = StageParapet.banner, plug = StageParapet.plug, perch = StageCrag.perch, outfall = StageParapet.outfall, planks = StageParapet.planks, gloom = StageParapet.gloom,
     giant = StageGiants.giant, fallen = StageGiants.fallen,
-    GROWTHS = { sky = StageSky.sky, crags = StageCrag.GROWTHS.crags, rubble = StageCrag.GROWTHS.rubble } }
+    GROWTHS = { sky = StageSky.sky, crags = StageCrag.GROWTHS.crags, snowcrags = StageCrag.GROWTHS.snowcrags, rubble = StageCrag.GROWTHS.rubble } }

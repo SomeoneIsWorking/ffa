@@ -384,8 +384,8 @@ function StageModels.grass(builder, x, z, level, light)
 end
 
 -- The turf hanging over a ledge's edge from (x0, z0) to (x1, z1).
-function StageModels.turf(builder, x0, z0, x1, z1, level, light)
-    local blades = 9
+function StageModels.turf(builder, x0, z0, x1, z1, level, light, part)
+    local blades = math.ceil(9 * (part or 1))
     for blade = 0, blades - 1 do
         local a, b = blade / blades, (blade + 1.25) / blades
         local length = 0.12 + 0.2 * chance(x0 * 9 + blade, z0 * 5 + z1, 11)

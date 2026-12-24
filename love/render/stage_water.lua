@@ -1,7 +1,7 @@
 -- A stage's water: lakes, rivers and falls drawn with FFA's own water pictures, set moving, with foam
 -- along the banks and where a fall lands. It works on a 1/16 grid in the four colours of the water's
 -- ramp, so it stays pixel art in both colour modes.
-local StageGeometry = require("love.render.stage_geometry")
+local StageBends = require("love.render.stage_bends")
 
 local StageWater = {}
 StageWater.__index = StageWater
@@ -134,11 +134,15 @@ function StageWater.vertices(builder, pause)
         vertices[#vertices + 1] = { x, y, z, u, v, bank, foot, light, falling }
     end
     for _, top in ipairs(builder.water_tops) do
-        local area = top.area
-        for _, polygon in ipairs(StageGeometry.top_polygons(top.cell, area, SQUARES)) do
+        local area, bend = top.area, builder:bend(top.x, top.z)
+        for _, polygon in ipairs(StageBends.polygons(top.cell, area, SQUARES, bend)) do
             for _, point in ipairs(polygon) do
                 local x, z = top.x + point[1], top.z + point[2]
                 local inner_x, inner_z = top.x + 0.5 + (point[1] - 0.5) * 0.99, top.z + 0.5 + (point[2] - 0.5) * 0.99
+                if bend then
+                    inner_x, inner_z = StageBends.inside(polygon, point)
+                    inner_x, inner_z = top.x + inner_x, top.z + inner_z
+                end
                 local light = builder:light(inner_x, area.level, inner_z)
                 local foot = fall_distance(builder, area, x, z)
                 -- Foam keeps its own brightness against the wall it falls from.

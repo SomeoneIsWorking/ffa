@@ -50,29 +50,29 @@ area s north-shore 11  $25  -  rock face=$42
 area e north-shelf 7   $25  -  rock face=$42
 area c northeast-crust 12 $25 - rock face=$42
 area C snow-crag 12.5  $25  -  rock face=$42
-area A snow-peak 14    $41  -  rock
+area A snow-peak 14    $25  -  rock face=$41 growth=snowcrags
 area B northeast-brow 15.5 $25 - rock face=$42
-area K northeast-horn 17.5 $41 - rock
+area K northeast-horn 17.5 $41 - rock growth=crags
 area o northeast-floe -0.9 $25 - rock face=$25
 # The gorge's western side, and its eastern bank.
-area H gorge-high 8    $41  -  rock
-area m gorge-mid 5     $41  -  rock
+area H gorge-high 8    $41  -  rock growth=crags
+area m gorge-mid 5     $41  -  rock growth=crags
 area j gorge-bank 1.75 $00  -  rock
 # The terraces over the beach and the island's hills.
 area b northeast-yard -1 $49 -  rock
 area N northeast-spit -1 $24 - rock
 area t northeast-bank 0 $00 - rock
-area y northeast-sill 1.6 $41 - rock
-area f northeast-foot 2.5 $41 - rock
-area F northeast-step 4 $41 -  rock
-area G northeast-shoulder 5.5 $41 - rock
+area y northeast-sill 1.6 $41 - rock growth=crags
+area f northeast-foot 2.5 $41 - rock growth=crags
+area F northeast-step 4 $41 -  rock growth=crags
+area G northeast-shoulder 5.5 $41 - rock growth=crags
 area g northeast-shelf 5.5 $00 - rock
 area h northeast-crag 7 $41 -  rock growth=crags
-area k northeast-wall 9.5 $41 - rock
-area r northeast-ridge 13.2 $41 - rock
-area q northeast-peak 12 $41 - rock
+area k northeast-wall 9.5 $41 - rock growth=crags
+area r northeast-ridge 13.2 $41 - rock growth=crags
+area q northeast-peak 12 $41 - rock growth=crags
 area L northeast-lawn 1 $00 -  rock
-area w north-skerry 0  $41  -  rock
+area w north-skerry 0  $41  -  rock growth=crags
 area u north-rock 3    $41  -  rock growth=crags
 
 #         x 100       110       120       130       140       150       160
@@ -80,10 +80,10 @@ area u north-rock 3    $41  -  rock growth=crags
 plan -10 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan -9  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan -8  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-plan -7  ~~~~~~~~~~~~~~~oo~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -7  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan -6  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-plan -5  ~~~~oo~~~~~~~~~~~~~~~~~~~~oo~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-plan -4  ~~~~~o~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -5  ~~~~~~~~~~~~~~~~~~~~~~~~~~oo~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -4  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan -3  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan -2  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan -1  ~~~~~~~~~~~~~~~~~~~~~oo~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -98,7 +98,7 @@ plan 7   SSSSSSSSSSSSSSSSSSSSSSSSs~~~~AkkhhFf~~~~~~~IIIIIIFFIIII123FF~~~~~~~~~~
 plan 8   SSSSSSSSSSSSSSSSSSSSSSSSSSSsAAkkhhFf~~~~~~~IIIIIIfFyyyyffFFG~~~~~~~~~~
 plan 9   SSSSSSSSSSSSSSSSSSSSSSSSSSSSAAhbbbXX~~~~~~~IIIIIIFGfffffFFGh~~~~~~~~~~
 plan 10  SSSSSSSSSSSSSSSSSScccSSSSSSSAAhXXXXX~~~~~~~IIIIIIfFfIII123FG~~~~~~~~~~
-plan 11  e~SSSSSSSSSSSSSSccAAAcccccSSAAhXXXXX~~~~~~~IIIIIIIIIIII1234F~~~~~~~~~~
+plan 11  eeSSSSSSSSSSSSSSccAAAcccccSSAAhXXXXX~~~~~~~IIIIIIIIIIII1234F~~~~~~~~~~
 plan 12  ~~eSSSSSSSSSSSSSccABBcccccSSAAhXXXXX~~~~~~~~~IIIIIIIIII12345~~~~~~~~~~
 plan 13  ~~~eSSSSSSSSSSSSSSABBAccccSSAAhtXXXX~~~~~~~~~~~~~~~~~~I12345~~~~~~~~~~
 plan 14  ~~~~SSSSSSSSSSSSSSSAAASSSSSSSChtXXXX~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -158,13 +158,9 @@ wedge 120 10 ne S
 wedge 116 11 nw S
 wedge 121 11 ne S
 wedge 122 11 nw S
-wedge 123 11 ne S
-wedge 124 11 nw S
 wedge 125 11 ne S
 wedge 116 12 sw S
 wedge 118 13 sw S
-wedge 122 13 se S
-wedge 123 13 sw S
 wedge 125 13 se S
 wedge 121 14 se S
 wedge 119 15 sw S
@@ -176,8 +172,6 @@ wedge 112 18 ne S
 wedge 113 19 ne S
 wedge 114 19 nw S
 wedge 115 18 nw S
-wedge 116 18 ne S
-wedge 117 18 nw S
 wedge 121 18 ne S
 wedge 112 21 se S
 wedge 111 22 se S
@@ -187,11 +181,7 @@ wedge 111 26 ne S
 wedge 119 26 nw S
 wedge 120 26 ne S
 wedge 118 27 nw S
-wedge 121 27 ne S
-wedge 122 27 nw S
 wedge 126 26 nw S
-wedge 127 26 ne S
-wedge 128 26 nw S
 wedge 128 10 nw S
 wedge 128 13 sw S
 wedge 128 18 nw S
@@ -310,11 +300,6 @@ wedge 152 20 sw ~
 wedge 153 21 sw ~
 wedge 155 21 se ~
 # Floes and rocks in the sea.
-wedge 104 -5 nw ~
-wedge 105 -5 ne ~
-wedge 105 -4 sw ~
-wedge 115 -7 sw ~
-wedge 116 -7 ne ~
 wedge 126 -5 nw ~
 wedge 127 -5 se ~
 wedge 121 -1 sw ~

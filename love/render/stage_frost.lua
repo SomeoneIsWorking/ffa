@@ -10,8 +10,8 @@ local COVERED = 0x3D
 local painted, scaled, chance = StageModels.painted, StageModels.scaled, StageModels.chance
 
 -- Snow lying over a ledge's edge from (x0, z0) to (x1, z1): a rounded lip that hangs lower here and there, and icicles.
-function StageFrost.lip(builder, x0, z0, x1, z1, level, light)
-    local id, parts = COVERED, 6
+function StageFrost.lip(builder, x0, z0, x1, z1, level, light, part)
+    local id, parts = COVERED, math.ceil(6 * (part or 1))
     local function hang(at)
         local x, z = x0 + (x1 - x0) * at / parts, z0 + (z1 - z0) * at / parts
         -- Ends meet the next cell's, so the depth depends on the place alone.
