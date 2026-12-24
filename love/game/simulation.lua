@@ -83,11 +83,14 @@ function Simulation:snap_to_grid()
     if not snapped.ok then return snapped end
     -- The guest lets an object stand half over an edge; here it stands on the ground beside, as at a shore the
     -- boat lands on.
-    local projected
+    -- What only has a height, as a tree's foot does, is no ground: whoever were put there could not step off it.
+    local projected, unwalked
     for _, aside in ipairs({ { 0, 0 }, { -8, 0 }, { 8, 0 }, { 0, -8 }, { 0, 8 } }) do
-        projected = projected or surface:position_from_source(room,
+        local place = not projected and surface:position_from_source(room,
             { x = snapped.position.x + aside[1], y = snapped.position.y + aside[2] })
+        if place and surface:ground_at(place) then projected = place else unwalked = unwalked or place or nil end
     end
+    projected = projected or unwalked
     if not projected then
         return { ok = false, error = "player snapped outside authored terrain" }
     end

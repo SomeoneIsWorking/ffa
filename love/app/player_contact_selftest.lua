@@ -6,6 +6,7 @@ local Activation = require("love.app.room_story_activation_selftest")
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local PlayerContact = require("love.app.player_contact")
 local PlayerHurt = require("love.game.player_hurt")
+local RoomLoad = require("love.app.room_load")
 
 local Selftest = {}
 
@@ -78,12 +79,24 @@ local function assert_death(app)
     assert(app.simulation == nil and app.title_screen:is_active(), "the death script ends at the title screen")
 end
 
+-- A hero thrown against a tree of the fir wood comes to stand beside it, not in its edge, where no step would go (issue 0224).
+local function assert_beside_a_tree(app)
+    assert(RoomLoad.place(app, { map = 0x00, room_x = 6, room_y = 12, tile_x = 14, tile_y = 3 }).ok)
+    local simulation = app.simulation
+    assert(simulation:place({ x = 68 - 1 / 16, y = -1, z = 97.5 }))
+    assert(simulation:snap_to_grid().ok)
+    local at = simulation.position
+    assert(at.y == -1 and app.world:ground_at(at), "the thrown hero stands on ground")
+    assert(simulation:tick({ left = true }) or simulation:tick({ up = true }), "and walks on")
+end
+
 function Selftest.run(filesystem, rom)
     local app = session(filesystem, rom)
     app.player_vitals:restore_health(app.player_vitals.max_hp)
     local lost = assert_touch(app)
     app.player_hurt:clear()
     assert_spike(app)
+    assert_beside_a_tree(session(filesystem, rom))
     assert_death(app)
     print(string.format("player contact: a power-9 touch cost %d HP and threw the player, a level-2 spike cost 2, "
         .. "an empty bar runs script $0007 to the title screen", lost))

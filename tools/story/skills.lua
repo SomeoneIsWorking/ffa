@@ -198,11 +198,15 @@ function Skills:clear_tile(x, z, tile_x, tile_y, button, weapon)
 end
 
 -- Cuts a way through trees or plants, tile after tile of the map; FFA's darker trees leave a stump, which is no way.
+-- They grow again once their room is left, so one behind the player may have to be cut a second time.
 function Skills:cut_way(weapon, tiles)
-    for _, at in ipairs(tiles) do
+    local function cut(at)
         local x, z = math.floor(at[1] / 10), math.floor(at[2] / 8)
         -- One blow may have cut the next tile as well.
         if not self:is_open(x, z, at[1] % 10, at[2] % 8) then self:clear_tile(x, z, at[1] % 10, at[2] % 8, "z", weapon) end
+    end
+    for index, at in ipairs(tiles) do
+        self:tries(3, function() cut(at) end, function() for before = 1, index - 1 do pcall(cut, tiles[before]) end end)
     end
 end
 
@@ -520,6 +524,7 @@ function Skills:ride_to(x, z, weapon, levers)
     local map, before = self:here().map, {}
     for index, lever in ipairs(levers) do before[index] = tile_word(self, lever[1], lever[2], lever[5], lever[6]) end
     self:equip(weapon)
+    local swung, passes = {}, {}
     for _ = 1, 12000 do
         if self:busy() then self:settle() end
         if self:here().map ~= map or self:at(map, x, z) and not self.app.simulation.slide then self:say("off the cart") return end
@@ -529,7 +534,17 @@ function Skills:ride_to(x, z, weapon, levers)
         for index, lever in ipairs(levers) do
             if self:at(map, lever[1], lever[2]) and tile_word(self, lever[1], lever[2], lever[5], lever[6]) == before[index] then
                 local at = self.app.simulation.position.x - lever[1] * 10
-                if at > lever[3] and at < lever[4] then button, swing = lever[7], self.ticks % 4 == 0 end
+                if at > lever[3] and at < lever[4] then
+                    button = lever[7]
+                    -- One swing a pass, each time a little later, till the arc meets the lever.
+                    if not swung[index] then
+                        passes[index] = (passes[index] or 0) + 1
+                        swung[index] = lever[3] + (passes[index] - 1) % 8 / 8 * (lever[4] - lever[3])
+                    end
+                    if swung[index] and at >= swung[index] then swing, swung[index] = true, math.huge end
+                end
+            elseif swung[index] then
+                swung[index] = nil
             end
         end
         self:tick(button, swing and "z" or nil)

@@ -9,10 +9,10 @@
 # - The cave at (98, row 113) and the huts' doors at (102, row 122) and (135, row 122) are entered by touch. $7b at (134, row 116) is a landing.
 # - The stairs at x 133 count 2, down to a beach that cannot lie below the sea.
 # What was decided
-# - So the ground rises to the head of those stairs: a knoll of half steps from -1 (row 107) to 1 (row 111). A step of a half is walked over.
+# - So the ground rises to the head of those stairs: a slope from -1 (row 107) to 1 (row 111).
 # - Wendel stands on a quay at 0. The drawbridge slopes from it to the bank, a quarter for each of FFA's rows. Only the front is built: what
 #   lies behind it is out of the camera's sight. Slate roofs, banners and a bell over the gate part it from the castles.
-# - The wood's trees stand on low banks (-0.5) grown with bracken, so its paths are the green lanes between them; trees off the banks are strays.
+# - The wood's trees stand in bracken, level with its lanes, so its paths are the green lanes between them; trees off the banks are strays.
 # - Rock right south of a walk is at most one level over it, and rises by at most 1.6 a cell behind that.
 # - Invented: old firs, green shelves and what grows on them, the range behind the southern shore (z 127-130) with its cliff to the sea.
 #
@@ -40,7 +40,7 @@ area s south-sand  -1    $05  -1 walk
 area x farsoutheast-scree -1 $49 -1 walk growth=scree
 area ~ river       -1.25 $17  -  water
 # The wood's banks, and the knoll before the beach stairs.
-area w farsoutheast-bank -0.5 $00 -1 walk growth=bracken
+area w farsoutheast-bank -1 $00 -1 walk growth=bracken
 area j farsoutheast-knoll-1 -0.5 $00 -1 walk
 area k farsoutheast-knoll-2 0 $00 -1 walk
 area l farsoutheast-knoll-3 0.5 $00 -1 walk

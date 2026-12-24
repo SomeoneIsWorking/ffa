@@ -5,7 +5,7 @@
 # - $7e is white with nothing in it: here, air. $33, $34, $50 and $53 are the bends of the rock along the path.
 # - The vines at x 70-72 hang in the rock beside the path; nobody reaches them.
 # What was decided
-# - The path falls three and a half levels on its way, half a level at a time. The rock stands over it on its northern sides and falls to the cloud on its southern ones.
+# - The path falls three and a half levels on its way, evenly. The rock stands over it on its northern sides and falls to the cloud on its southern ones.
 stage cloud-ridge map=01 rooms=7,2:7,5 origin=58,3 colours=hillside apart=1
 
 colour castle  $0c $55 $54 $6c $58

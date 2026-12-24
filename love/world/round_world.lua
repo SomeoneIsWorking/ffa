@@ -26,6 +26,16 @@ function RoundWorld.cell(cell_x, cell_z)
     return cell_x % COLUMNS, cell_z % ROWS
 end
 
+-- The cell of the drawn land that lies over the edge from a cell past it.
+function RoundWorld.beyond(x, z)
+    if x < 0 or x >= COLUMNS then
+        return x % COLUMNS, z < SHORE_Z and z + (x < 0 and SHORE_TO_ISLAND or -SHORE_TO_ISLAND) or z
+    end
+    if x >= ISLAND_X and z <= 0 then return x, z + ISLAND_TO_BEACH end
+    if x >= ISLAND_X and z > ISLAND_TO_BEACH then return x, z - ISLAND_TO_BEACH end
+    return x, z
+end
+
 -- What a frame round this position shows a second time: how far each copy of the land is moved.
 function RoundWorld.copies(position)
     local across = position.x >= COLUMNS - AHEAD_X and 1 or position.x < AHEAD_X and -1 or 0

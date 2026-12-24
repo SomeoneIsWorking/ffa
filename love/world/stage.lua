@@ -5,7 +5,9 @@
 -- * the shape: `Stage:half` and `Stage:height` for the renderer;
 -- * the walk: actors keep FFA's own picture coordinates (x, row), so `Stage:room_levels` gives the
 --   terrain each room walks and `Stage:lift` places a picture position in the 3D world.
+local RoundWorld = require("love.world.round_world")
 local StageRecords = require("love.world.stage_records")
+local StageSlopes = require("love.world.stage_slopes")
 
 local Stage = {}
 Stage.__index = Stage
@@ -95,6 +97,7 @@ function Stage.compose(sources, lend)
     end
     stage:_walk()
     stage:_waters()
+    StageSlopes.lay(stage)
     return stage
 end
 
@@ -131,16 +134,41 @@ function Stage:area_at(x, z)
     return cell and cell.area
 end
 
--- The area of a cell at a point inside it, the point given as offsets from the cell's centre; nil off
--- the plan.
-function Stage:half(x, z, east, south)
-    local cell = self.cells[key(x, z)]
+-- A cell of the plan, or past the edge of the round overworld the ground walked on there.
+function Stage:cell_beyond(x, z)
+    if self.map == RoundWorld.MAP and not self.apart and not self.indoors then
+        local over = self.cells[key(RoundWorld.beyond(x, z))]
+        if over and (over.area.kind == "walk" or over.cut and over.cut.kind == "walk") then return over end
+    end
+    return self.cells[key(x, z)]
+end
+
+-- How far a slope raises the ground at a point of a cell, over its area's level.
+function Stage:rise(x, z)
+    local cell_x, cell_z = math.floor(x), math.floor(z)
+    local cell = self.cells[key(cell_x, cell_z)]
+    if not cell or not cell.rises then return 0 end
+    return StageSlopes.rise(cell, self:half(cell_x, cell_z, x - cell_x - 0.5, z - cell_z - 0.5), x - cell_x, z - cell_z)
+end
+
+local function half_of(cell, east, south)
     if not cell then return nil end
     if cell.corner then
         local corner = CORNERS[cell.corner]
         if east * corner[1] + south * corner[2] > 0 then return cell.cut end
     end
     return cell.area
+end
+
+-- The area of a cell at a point inside it, the point given as offsets from the cell's centre; nil off
+-- the plan.
+function Stage:half(x, z, east, south)
+    return half_of(self.cells[key(x, z)], east, south)
+end
+
+-- The same for a cell that may lie past the edge of the round overworld.
+function Stage:half_beyond(x, z, east, south)
+    return half_of(self:cell_beyond(x, z), east, south)
 end
 
 -- The walked picture cells: { level, z, climb } by column and row. An angled cell is not walked, as FFA's
@@ -396,7 +424,9 @@ function Stage:lift(position)
             on_vine = true }
     end
     local cell = key(column, math.floor(position.z + walked.area.row))
-    return { x = position.x, y = (walked.height or walked.level) + (self.raised[cell] or 0),
+    -- Feet on the edge of a row are at the end of the one that holds them.
+    local rise = StageSlopes.rise(self.cells[key(column, walked.z)], walked.area, position.x - column, position.z + walked.area.row - walked.z)
+    return { x = position.x, y = (walked.height or walked.level) + (self.raised[cell] or 0) + rise,
         z = position.z + walked.area.row + (self.landings[key(column, row)] or 0) * (row + 1 - position.z) }
 end
 

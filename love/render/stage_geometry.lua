@@ -4,6 +4,7 @@
 -- pictures and light. What stands on it is love/render/stage_models.lua.
 local Stage = require("love.world.stage")
 local StageRecords = require("love.world.stage_records")
+local StageSlopes = require("love.world.stage_slopes")
 local StageChasm = require("love.render.stage_chasm")
 local StageCastle = require("love.render.stage_castle")
 local StageCave = require("love.render.stage_cave")
@@ -49,6 +50,7 @@ StageGeometry.CUTOUTS = { PICTURES.door }
 StageGeometry.LIGHTENED = { PICTURES.rock, PICTURES.tree, PICTURES.bush }
 -- One picture pixel of dark outline along rock's edge above a drop, lifted off the top it lies on.
 local OUTLINE, OUTLINE_LIFT = 1 / 16, 1 / 256
+local HEM = 1 / 16
 -- The row of a picture a brink is lined with.
 local BRINK_ROW = 10.5 / 16
 
@@ -84,7 +86,7 @@ function Builder:height(x, z)
     local castle = self.castles[Stage.key(cell_x, cell_z)]
     local wall = castle and StageCastle.height(castle, x, z)
     if wall then return area.level + wall end
-    return StageMasonry.height(self.masses[Stage.key(cell_x, cell_z)], x, z) or area.level
+    return StageMasonry.height(self.masses[Stage.key(cell_x, cell_z)], x, z) or area.level + self.stage:rise(x, z)
 end
 
 -- The ground's height where water may lap at it: what hangs in the air over the water is no bank.
@@ -141,6 +143,7 @@ end
 function Builder:light(x, y, z)
     if self.stage.indoors then return StageFurniture.light(self, x, y, z) end
     if self.stage.gloom then return StageHeights.gloom(self, x, y, z) end
+    y = y + self.stage:rise(x, z)
     local lit = 0
     for _, sun in ipairs(SUNS) do
         if self:sunlit(x, y, z, sun) then lit = lit + 1 / #SUNS end
@@ -212,7 +215,8 @@ function Builder:top(x, z, cell, area)
             -- Light is read just inside the area, not on the wall that bounds it.
             local lit_x = x + 0.5 + (point[1] - 0.5) * 0.98
             local lit_z = z + 0.5 + (point[2] - 0.5) * 0.98
-            self:vertex(self.atlas.light_slots[area.top] or area.top, x + point[1], area.level, z + point[2], point[1], point[2],
+            self:vertex(self.atlas.light_slots[area.top] or area.top, x + point[1],
+                area.level + StageSlopes.rise(cell, area, point[1], point[2]), z + point[2], point[1], point[2],
                 self:light(lit_x, area.level, lit_z))
         end
     end
@@ -289,14 +293,34 @@ function Builder:face(area, x0, z0, x1, z1, top, bottom, face)
     end
 end
 
+-- Where the face of a cell ends at the ground beside it. One slope has no face in it, and a slope's own edge or foot leaves none open.
+function Builder:foot(x, z, own, beside_x, beside_z, beside)
+    local cell, other = self.stage.cells[Stage.key(x, z)], self.stage:cell_beyond(beside_x, beside_z)
+    if StageSlopes.joined(own, beside) then return own.level end
+    if other.rises and other.rises[beside] then return beside.level - StageSlopes.MOST end
+    if cell.rises and cell.rises[own] and beside.level < own.level + StageSlopes.MOST then return math.min(beside.level, own.level - 1) end
+    return beside.level
+end
+
+-- Lays what was built on the level at a cell on the slope there: what is a level or more under the ground stays.
+function Builder:lean(vertices, first, x, z, area)
+    local cell = self.stage.cells[Stage.key(x, z)]
+    if not cell.rises or not cell.rises[area] then return end
+    for index = first, #vertices do
+        local vertex = vertices[index]
+        local part = math.max(0, math.min(1, 1 + vertex[2] - area.level))
+        vertex[2] = vertex[2] + part * StageSlopes.rise(cell, area, vertex[1] - x, vertex[3] - z)
+    end
+end
+
 -- The sides of a drop, east and west, seen only while the camera leans: the same rock, a strip to each row of its stones so
 -- that it meets the relief of the faces beside it.
 function Builder:side_faces(x, z, cell)
     local stage = self.stage
     if self.castles[Stage.key(x, z)] then return end
     for side = -1, 1, 2 do
-        local own, beside = stage:half(x, z, side * 0.5, 0), stage:half(x + side, z, side * -0.5, 0)
-        local bottom = beside and beside.level or stage.walls[1] and own.level or self.block_bottom
+        local own, beside = stage:half(x, z, side * 0.5, 0), stage:half_beyond(x + side, z, side * -0.5, 0)
+        local bottom = beside and self:foot(x, z, own, x + side, z, beside) or stage.walls[1] and own.level or self.block_bottom
         if own.kind ~= "water" and own.level > bottom then
             local edge, courses = side < 0 and x or x + 1, math.ceil(own.level - bottom)
             for course = 1, courses do
@@ -331,7 +355,7 @@ function Builder:side_rims(x, z, cell)
     local stage, full = self.stage, { 1, 1, 1 }
     if cell.area.kind == "water" or self.huts[Stage.key(x, z)] then return end
     for side = -1, 1, 2 do
-        local own, beside = stage:half(x, z, side * 0.5, 0), stage:half(x + side, z, side * -0.5, 0)
+        local own, beside = stage:half(x, z, side * 0.5, 0), stage:half_beyond(x + side, z, side * -0.5, 0)
         if beside and own.level - beside.level > 0.5 then
             local edge = side < 0 and x or x + 1
             local y, id = own.level + OUTLINE_LIFT, self:brink(own)
@@ -351,7 +375,7 @@ function Builder:back_rim(x, z, cell)
         corner(x0, z0); corner(x1, z1); corner(x1, z1 + OUTLINE); corner(x0, z0); corner(x1, z1 + OUTLINE); corner(x0, z0 + OUTLINE)
     end
     if self.huts[Stage.key(x, z)] then return end
-    line(self.stage:half(x, z, 0, -0.5), self.stage:half(x, z - 1, 0, 0.5), x, z, x + 1, z)
+    line(self.stage:half(x, z, 0, -0.5), self.stage:half_beyond(x, z - 1, 0, 0.5), x, z, x + 1, z)
     if cell.corner then
         local cut_south = cell.corner:sub(1, 1) == "s"
         local rising = cell.corner == "se" or cell.corner == "nw"
@@ -367,12 +391,21 @@ function Builder:outline(area, x0, z0, x1, z1)
     corner(x0, z0); corner(x1, z1 - OUTLINE); corner(x0, z0 - OUTLINE)
 end
 
+-- Over the edge of the round overworld the ground goes on a hair lower (love/world/round_world.lua): its last row hangs down that far.
+function Builder:hem(x, z, area)
+    local id, light = self.atlas.light_slots[area.top] or area.top, self:light(x + 0.5, area.level, z - 0.01)
+    local function corner(along, y) self:vertex(id, x + along, y, z, along * 0.98 + 0.01, 0.97, light) end
+    local high, low = area.level, area.level - HEM
+    corner(0, high); corner(1, high); corner(1, low); corner(0, high); corner(1, low); corner(0, low)
+end
+
 function Builder:cell_faces(x, z, cell)
     local stage = self.stage
     local own = stage:half(x, z, 0, 0.5)
-    local below = stage:half(x, z + 1, 0, -0.5)
-    local bottom = below and below.level or stage.walls[1] and own.level - StageRoom.SOLE or self.block_bottom
+    local below = stage:half_beyond(x, z + 1, 0, -0.5)
+    local bottom = below and self:foot(x, z, own, x, z + 1, below) or stage.walls[1] and own.level - StageRoom.SOLE or self.block_bottom
     local at = Stage.key(x, z)
+    if bottom == own.level and stage:cell_beyond(x, z + 1) ~= stage.cells[Stage.key(x, z + 1)] then self:hem(x, z + 1, own) end
     if own.level > bottom then
         if self.fall_faces[at] then
             self.water_falls[#self.water_falls + 1] = { x = x, z0 = z + 1, z1 = z + 1, top = own.level, bottom = bottom }
@@ -393,7 +426,7 @@ function Builder:cell_faces(x, z, cell)
                 self.water_falls[#self.water_falls + 1] = { x = x, z0 = z0, z1 = z1, top = north.level, bottom = south.level }
             else
                 self:outline(north, x, z0, x + 1, z1)
-                self:face(north, x, z0, x + 1, z1, north.level, south.level, { shade = rising })
+                self:face(north, x, z0, x + 1, z1, north.level, south.level - (cell.rises and cell.rises[south] and StageSlopes.MOST or 0), { shade = rising })
             end
         end
     end
@@ -436,12 +469,21 @@ function Builder:plant(plant, vertices)
     error("nothing models a " .. plant.kind)
 end
 
+-- Lifts a thing that stands on a slope to the ground under its middle.
+function Builder:stand_on(vertices, first, x, z)
+    local rise = self.stage:rise(x, z)
+    if rise == 0 then return end
+    for index = first, #vertices do vertices[index][2] = vertices[index][2] + rise end
+end
+
 function Builder:dressing(art)
     local vertices = {}
     for _, plant in ipairs(self.plants) do
         local tile = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row)
         if not tile or tile == (plant.tile or self.stage.drawn[plant.kind] or PICTURES[plant.kind]) then
+            local first = #vertices + 1
             self:plant(plant, vertices)
+            self:stand_on(vertices, first, plant.x + 0.5, plant.z + 0.5)
         end
     end
     if art.base then
@@ -455,7 +497,9 @@ function Builder:dressing(art)
                     self:vertex(self.own + tile, x + along, area.level + 1 / 128, z + down, along, down,
                         self:light(x + 0.5, area.level, z + 0.5), vertices)
                 end
+                local first = #vertices + 1
                 corner(0, 0); corner(1, 0); corner(1, 1); corner(0, 0); corner(1, 1); corner(0, 1)
+                self:lean(vertices, first, x, z, area)
             end
         end)
     end
@@ -603,6 +647,7 @@ local function draw_cell(chunk, x, z, cell)
     end
     chunk:top(x, z, cell, cell.area)
     if cell.corner then chunk:top(x, z, cell, cell.cut) end
+    local first = #chunk.solid + 1
     chunk:cell_faces(x, z, cell)
     chunk:side_rims(x, z, cell)
     chunk:side_faces(x, z, cell)
@@ -616,6 +661,8 @@ local function draw_cell(chunk, x, z, cell)
     if grow then grow(chunk, x, z, cell.area.level) end
     StageFringe.edge(chunk, x, z, cell)
     if cell.area.top == StageSnow.GROUND and not cell.corner then StageSnow.ground(chunk, x, z, cell.area.level) end
+    -- The faces of an angled cell are those of its higher half.
+    chunk:lean(chunk.solid, first, x, z, cell.cut and cell.cut.level > cell.area.level and cell.cut or cell.area)
 end
 
 -- Fills a chunk: its solid vertices, water_tops and water_falls. `pause` is called between cells, for a
@@ -629,7 +676,11 @@ function StageGeometry.build(chunk, pause)
         if pause then pause() end
     end
     for _, standing in ipairs(chunk.standing) do
-        standing.model(chunk, standing.thing)
+        local thing, first = standing.thing, #chunk.solid + 1
+        standing.model(chunk, thing)
+        if thing.x and thing.z and not thing.x1 then
+            chunk:stand_on(chunk.solid, first, math.floor(thing.x) + 0.5, math.floor(thing.z) + 0.5)
+        end
         if pause then pause() end
     end
     return chunk

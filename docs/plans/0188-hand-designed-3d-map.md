@@ -15,7 +15,7 @@ agent after judging that the October one could not do it. Reworded:
   colours on every surface, seen as a miniature diorama (tilt-shift, raised three-quarter camera, ~58°).
 - Colour is a switch between Game Boy shades and palettes authored by hand. DX is inspiration only; its
   palettes are never extracted or patched in.
-- Cliffs are vertical; there are no ramps.
+- Cliffs are vertical. Walked ground is level wherever it can be; where two heights must meet it is an even slope, never low steps, and stairs stand only where FFA has them (the user, issue 0223).
 - The map is tile blocks, one simple shape per (x, layer, z) cell: a cube, a low cube, a wedge cut
   corner to corner (an angled cliff), and a slope from a top edge to the opposite bottom edge (a roof).
   They are geometry carrying FFA's pictures, not voxels. A hut is one wall block and a roof block.

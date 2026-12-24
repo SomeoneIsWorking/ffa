@@ -29,7 +29,7 @@ workers at once and will look at it when it is done, so nothing waits for approv
 - Shape and brightness serve the place: no wide pale empty surface, no two surfaces that meet in the same picture (they read as two walls or as none),
   no thick thing turned into a thin line. The lit place is what is looked at.
 - FFA's look on its own scale: pixel art and palettes, chunky, hand-coloured; Game Boy shades must work as well as colour. DX palettes are not used.
-- Nothing is taken or measured from Adventures of Mana. Cliffs are vertical, no ramps. Rock has a body: a top, a foot, more than one height.
+- Nothing is taken or measured from Adventures of Mana. Cliffs are vertical; heights that must meet meet in a slope (issue 0223). Rock has a body: a top, a foot, more than one height.
 - What FFA leaves out is invented: land goes on past a map's edge, water runs somewhere, a cliff has something above it. Where FFA's rooms
   contradict each other, invent the land between. Places that join on foot are one place; those reached by a door or stair are places of their own (`apart=1`).
 - Look at what an entrance's touch trigger leads to before building it (`scratch/ref/maproute.lua`).
@@ -102,5 +102,5 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
 
 `tools/play_story.lua` plays the story from New Game by pressing keys (`tools/story/chapters.lua` is its route), counts every healing and
 every coin it is given, and stops where the game does. On 2026-12-24 it
-reached The End (161 minutes of play; healed 684 times and given 845 gold, played on from its own saves). It has found issues 0205 to 0222;
+reached The End (161 minutes of play; healed 684 times and given 845 gold, played on from its own saves). It has found issues 0205 to 0222 and 0224;
 one of its own shortcuts (the mine cart without its oil) is closed too.

@@ -10,7 +10,7 @@ outdoor place of its own, as a town is (`0e-topple.stage`).
 - `x` east, `z` south, levels up, one cell = one FFA tile. A plan is the view from straight above.
 - FFA's picture has columns and rows (0..159, 0..127 on map $00). Actors keep those coordinates. A walked area's `row` says
   where its ground lies: world `z` = picture row + `row`. For ground read by FFA's own rule, `row` = level.
-- Walked ground that touches must share level and `row`, or be joined by a climb or a bridge. Of one `row`, it may differ by up to half a level.
+- Walked ground that touches must share level and `row`, or be joined by a climb or a bridge. Of one `row`, it may differ by up to half a level, which is drawn as a slope.
 - Stairs of more than two levels need `depth=1`, or the cliff's stones cover them; the ground on top then has a `row` one less.
 - A vine, stair or fall N tiles long in the picture is a drop of exactly N.
 - The camera looks north and down: only tops, south faces and south-west and south-east diagonals are seen. High ground hides
@@ -69,7 +69,7 @@ Letters belong to one file. Area names belong to the world: the same name in two
 - Read the picture first, whole, and say what each thing is; check what an entrance's touch trigger leads to. Then draw.
 - Rock is a mountain, a ridge or a cliff with a body: a top, a foot, more than one height. It is not a flat slab
   with FFA's outline. Rock below high ground is that ground's cliff.
-- Cliffs are vertical. There are no ramps. Nothing is converted from FFA's picture by a rule.
+- Cliffs are vertical. Walked ground is level where it can be; half steps between walked areas are drawn as an even slope (`love/world/stage_slopes.lua`). Stairs stand only where FFA has them. Nothing is converted from FFA's picture by a rule.
 - Each thing is modelled as the real object it is, never as FFA's picture stood upright or stretched.
 - Where FFA's heights disagree, invent the land between: a stream, a wood, a step, a bridge that climbs.
 - Water may be pretty, and runs somewhere: a river comes from a spring, a lake or a fall and reaches the sea.
