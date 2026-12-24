@@ -5,6 +5,7 @@ local Scripts = require("love.assets.room_scripts")
 local Activation = require("love.app.room_story_activation_selftest")
 local RoomSession = require("love.app.room_session")
 local ObjectTouch = require("love.app.object_touch")
+local PlayerForm = require("love.game.player_form")
 local ScriptedChest = require("love.app.scripted_chest")
 local RoomFlow = require("love.app.room_flow")
 
@@ -171,7 +172,30 @@ local function assert_reward_chest(filesystem, rom, area, flags)
     return app.chest_scripts[1]
 end
 
+-- In a doorway at the picture's edge the 8 px grid's nearest place is outside the room: the touch still faces the two off.
+local function assert_doorway_touch()
+    local function source(position) return { x = position.x * 16, y = position.z * 16 } end
+    local world = {
+        room_position = function() return { x = 0, z = 0 } end,
+        source_pixel_position = function(_, position) return source(position) end,
+        position_from_source = function(_, _, at)
+            return at.x < 160 and { x = at.x / 16, y = 0, z = at.y / 16 } or nil
+        end,
+    }
+    local target = { object_id = 7, active = true, collision_flags = 0x80, direction = 1,
+        position = { x = 142 / 16, y = 0, z = 4 } }
+    local idle = { is_active = function() return false end }
+    local app = { world = world, room_session = { runner = idle },
+        room_npc_lifecycle = { collision_targets = function() return { target } end },
+        simulation = { form = PlayerForm.NORMAL, facing = "west", position = { x = 156 / 16, y = 0, z = 4 },
+            place = function() error("the player was placed outside its room") end } }
+    local touched = ObjectTouch.after_move(app, { x = 157 / 16, y = 0, z = 4 }, true)
+    assert(touched.ok and touched.touched, touched.error or "the doorway's step does not touch")
+    assert(target.position.x * 16 == 144 and target.direction == 1, "the object does not face the player in the doorway")
+end
+
 function Selftest.run(filesystem, rom)
+    assert_doorway_touch()
     local music67 = assert_exit(filesystem, rom, { x = 6, z = 7 }, { x = 6, z = 6 }, false)
     assert_exit(filesystem, rom, { x = 6, z = 7 }, { x = 6, z = 6 }, true)
     local music73 = assert_exit(filesystem, rom, { x = 7, z = 3 }, { x = 7, z = 4 }, false)

@@ -5,7 +5,7 @@ local Reach = require("love.game.navigation_reach")
 local Route = {}
 
 local KEY_DOOR = 5
--- A wall or a shut door whose other side is a way: the Mattock breaks it (love/app/npc_death_script.lua), or beating the
+-- A wall or a shut door whose other side is a way: a Mattock or the Morning Star breaks it (love/app/npc_death_script.lua), or beating the
 -- room's enemies opens it.
 local WON, OTHER_SIDE = { [2] = true, [9] = true }, { 2, 1, 4, 3 }
 local STEPS = { { 1, 0 }, { -1, 0 }, { 0, -1 }, { 0, 1 } }
@@ -129,7 +129,7 @@ function Route:ways(map, x, z, here)
             local cost = byte == KEY_DOOR and (self:has("Key") and 8 or 1000) or 1
             ways[#ways + 1] = { to = { map, nx, nz }, cost = cost, side = bytes and index }
         elseif beyond and (back == 0 or back == 1) then
-            ways[#ways + 1] = { to = { map, nx, nz }, cost = (byte == 9 or self:has("Mattok")) and 8 or 60, side = index, won = true }
+            ways[#ways + 1] = { to = { map, nx, nz }, cost = (byte == 9 or self:breaker()) and 8 or 60, side = index, won = true }
         end
     end
     for _, touch in ipairs(record.touch_scripts or {}) do
@@ -202,7 +202,7 @@ function Route:plan(map, x, z, struck)
     return first, start
 end
 
--- Opens a side that looks shut: beats the room's enemies, then takes the Mattock to the wall.
+-- Opens a side that looks shut: beats the room's enemies, then breaks the wall.
 function Route:win_door(index)
     local here, side = self:here().room, self:side(index)
     local function open() return math.floor(self.app.room_session.doors.states / 2 ^ (index - 1)) % 2 == 1 end
@@ -211,7 +211,9 @@ function Route:win_door(index)
         if open() then self:say("a hidden way opens") return true end
         self:walk({ x = here.x * 10 + side.x, z = here.z * 8 + side.z + (side.dx ~= 0 and (try % 2) * 0.5 - 0.5 or 0) }, 0.3)
         for _ = 1, 20 do self:tick(side.key) end
-        self:tick(side.key, "s")
+        local button, weapon = self:breaker()
+        if weapon then self:equip(weapon) end
+        self:tick(side.key, button)
         for _ = 1, 90 do self:tick() end
         if self:busy() then self:settle() end
         if #self:enemies() > 0 then self:clear() end
@@ -257,6 +259,11 @@ function Route:go(map, x, z)
         elseif way.won and not self:win_door(way.side) or not self:cross(self:side(way.side)) then
             struck[at .. way.side] = true
             self:say("door %d of %s stays shut", way.side, at)
+        elseif not self:at(way.to[1], way.to[2], way.to[3]) then
+            -- The floor carried the hero elsewhere: a door that does so again leads there.
+            local mark = at .. way.side
+            taken[mark] = (taken[mark] or 0) + 1
+            if taken[mark] > 1 then struck[mark] = true end
         end
     end
     self:fail("lost on the way to %s", name(map, x, z))

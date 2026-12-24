@@ -293,7 +293,9 @@ function NpcAction.dispatch(action, direction, phase, position, floor_query, con
             return failure("projectile action requires the decoded NPC projectile type")
         end
         return { ok = true, action = action, action_result = 0, complete = true,
-            direction = direction, position = position, projectile_spawn_request = true,
+            direction = direction, position = position,
+            -- spawnProjectile 09:4239 makes nothing of type $FF, which most creatures have.
+            projectile_spawn_request = context.projectile_type ~= 0xFF or nil,
             projectile_type = context.projectile_type, owner_object_id = context.owner_object_id }
     end
     if action == NpcAction.STEP_FORWARD or action == NpcAction.STEP_BACKWARD then

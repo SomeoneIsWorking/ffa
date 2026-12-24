@@ -42,7 +42,7 @@ local last, saves, first = math.min(tonumber(arg[1]) or #chapters, #chapters), a
 io.stdout:setvbuf("no")
 
 -- What the player itself counts and remembers from chapter to chapter.
-local KEPT = { "ticks", "helped", "given_gold" }
+local KEPT = { "ticks", "helped", "given_gold", "magic_given" }
 
 local function save(index)
     local captured = SessionSnapshot.capture(app, SaveResume.capture(app))
@@ -89,5 +89,5 @@ for index = first, last do
     end
     if saves then save(index) end
 end
-print(string.format("played %d chapters in %d ticks (%.0f minutes of play); healed %d times, given %d gold", last, player.ticks,
-    player.ticks / 59.7 / 60, player.helped, player.given_gold or 0))
+print(string.format("played %d chapters in %d ticks (%.0f minutes of play); healed %d times, given %d gold, magic filled %d times",
+    last, player.ticks, player.ticks / 59.7 / 60, player.helped, player.given_gold or 0, player.magic_given or 0))

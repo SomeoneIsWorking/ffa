@@ -64,10 +64,9 @@ local function face_off(app, room, target, before, side, stepped)
     local placed = Touch.face_off(before, Playfield.source_of(app.world, target.position),
         FACING_BITS[app.simulation.facing])
     if not placed.ok then return placed end
+    -- In a doorway the grid's nearest place may be past the room's edge: the player then stays where it stands.
     local player = app.world:position_from_source(room, placed.player_source)
-    if not player or not app.simulation:place(player) then
-        return failure("script-on-touch player snap has no authored floor")
-    end
+    if player then assert(app.simulation:place(player)) end
     place(app, room, target, placed.object_source)
     target.direction = placed.object_facing
     if not stepped then return { ok = true, touched = true, started = false } end

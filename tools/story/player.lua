@@ -60,7 +60,7 @@ local PATIENCE = 15000
 -- Whether the next blow could kill: the touch of an enemy in the room, the hardest blow taken in it so far, or what no one has shown yet.
 function Player:in_danger(vitals)
     local app, blow = self.app, 0
-    for _, target in ipairs(app.targets or {}) do
+    for _, target in ipairs(BossFight.objects(app)) do
         blow = math.max(blow, (target.active and target.stats and target.stats.touch_damage or 0) - app.player_combat.total_dp + 1)
     end
     return vitals.current_hp < vitals.max_hp
@@ -167,12 +167,12 @@ local BUTTON = { north = "up", south = "down", west = "left", east = "right" }
 -- Where a floor that carries what stands on it leaves the hero, or nil when it goes round for ever.
 function Player:ride(probe, direction)
     local world = self.app.world
-    for _ = 1, 80 do
+    for _ = 1, 240 do
         local source, room = world:source_pixel_position(probe.position), world:room_position(probe.position)
         local way = source and room and Slide.way(source, nil, direction, LiveTiles.words(self.app, room))
         if not way then return probe.position end
         direction = BUTTON[way] or way
-        for _ = 1, Reach.LATTICE_TICKS do
+        for _ = 1, Reach.LATTICE_TICKS / probe.speed do
             if not probe:tick({ [direction] = true }) then return probe.position end
         end
     end
@@ -190,9 +190,9 @@ function Player:step_from(position, direction)
     local at = key(position) .. direction
     if walked[at] == nil then
         local probe = Simulation.new(position, app.world, app.prop_collision)
-        probe.form = app.simulation.form
+        probe.form, probe.speed, probe.water = app.simulation.form, app.simulation.speed, app.simulation.water
         walked[at] = probe.position
-        for _ = 1, Reach.LATTICE_TICKS do
+        for _ = 1, Reach.LATTICE_TICKS / probe.speed do
             if not probe:tick({ [direction] = true }) then walked[at] = false break end
         end
         if walked[at] then
@@ -280,6 +280,7 @@ end
 -- The live enemies of the room and the parts of its boss. One that blinks from a blow is of class 1 for that while.
 function Player:enemies()
     local app, found = self.app, {}
+    if app.simulation.form ~= "normal" then return found end -- a rider neither strikes nor is struck
     for _, object in ipairs(BossFight.objects(app, true)) do
         local boss = object.boss
         local class = object.collision_flags and math.floor(object.collision_flags / 16)
@@ -419,7 +420,7 @@ end
 -- One half-cell step; false when it led nowhere.
 function Player:step(direction)
     local start = self.app.simulation.position
-    for _ = 1, Reach.LATTICE_TICKS do
+    for _ = 1, Reach.LATTICE_TICKS / self.app.simulation.speed do
         self:tick(direction)
         if self:busy() then return false end
     end
@@ -542,18 +543,22 @@ function Player:leave(x, z, tile_x, tile_y, expected)
     self:say("through %02X(%d,%d) tile (%d,%d)", from.map, x, z, tile_x, tile_y)
 end
 
--- Fights the room's boss to its end and through the story that follows.
-function Player:beat(name)
+-- Fights the room's boss to its end and through the story that follows. An open door lets the player be driven out, even by a
+-- dying one: then it is all to do again.
+function Player:beat(name, tries)
     self:settle()
     for _ = 1, 300 do if self.app.boss_fight then break end self:tick() end
-    local fight = self.app.boss_fight
+    local fight, at = self.app.boss_fight, self:here()
     if not fight then self:fail("no %s here", name) end
-    local hp, helped = fight.runtime.hp, self.helped
-    if not self:fight(30000, function() return not self.app.boss_fight end) then
-        self:fail("%s still has %d of %d HP", name, fight.runtime.hp, hp)
-    end
+    local boss, helped, map, room = fight.runtime, self.helped, at.map, at.room
+    local hp = boss.hp
+    if not self:fight(30000, function() return self.app.boss_fight ~= fight end) then self:fail("%s still has %d of %d HP", name, boss.hp, hp) end
     self:settle()
-    self:say("%s (%d HP) is beaten, healed %d times", name, hp, self.helped - helped)
+    if boss.gone then return self:say("%s (%d HP) is beaten, healed %d times", name, hp, self.helped - helped) end
+    if tries == 0 then self:fail("%s drives the player out again and again", name) end
+    self:say("driven out by %s, which had %d of %d HP left", name, boss.hp, hp)
+    self:go(map, room.x, room.z)
+    return self:beat(name, (tries or 8) - 1)
 end
 
 -- FFA's story flags as the disassembly names them, wScriptFlagsBB.b.
@@ -627,70 +632,9 @@ function Player:persuade(byte, bit, what)
     self:expect(byte, bit, what)
 end
 
--- The four ways out of a castle's or a cave's room, in the order of its door bytes: where the player stands before the doorway.
-local SIDES = {
-    { key = "right", dx = 1, dz = 0, x = 8.5, z = 4 }, { key = "left", dx = -1, dz = 0, x = 1.5, z = 4 },
-    { key = "up", dx = 0, dz = -1, x = 5, z = 1.5 }, { key = "down", dx = 0, dz = 1, x = 5, z = 7 },
-}
-for index, side in ipairs(SIDES) do side.index = index end
-
-function Player:side(index) return SIDES[index] end
-
-function Player:door_bytes(_, x, z)
-    if x < 0 or z < 0 or not self:authored(x, z) then return nil end
-    local record = self.app.room_session:record({ x = x, z = z })
-    return record and record.doors and record.doors.bytes
-end
-
-function Player:authored(x, z)
-    return self.app.room_session:authors({ map = self:here().map, room = { x = x, z = z } })
-end
-
--- FFA's door bytes: 2 and 12 lead to no room, 9 waits for the story to open it.
-local SHUT, WALL = 9, { [2] = true, [12] = true }
-
-function Player:passable(x, z, index, byte)
-    local here = self:here().room
-    if here.x == x and here.z == z and math.floor(self.app.room_session.doors.states / 2 ^ (index - 1)) % 2 == 1 then
-        return not WALL[byte]
-    end
-    return not WALL[byte] and byte ~= SHUT
-end
-
--- Through a side of the room, pressing its door open; false when it does not give way.
-function Player:cross(side)
-    local from = self:here()
-    local x, z = from.room.x, from.room.z
-    local function through() return not self:at(from.map, x, z) end
-    local before = { x = x * 10 + side.x, z = z * 8 + side.z }
-    for _ = 1, 3 do
-        local off = self:walk(before, 0.3)
-        if through() or not off or off <= 0.3 or not self:break_rock(before) then break end
-    end
-    for tick = 1, 240 do
-        if through() then break end
-        if self:busy() then self:settle() end
-        if through() then break end
-        local at = self.app.simulation.position
-        local dx, dz = x * 10 + side.x - at.x, z * 8 + side.z - at.z
-        local off = side.dx ~= 0 and dz or dx
-        if math.abs(off) > 0.1 then
-            self:tick(side.dx ~= 0 and (off > 0 and "down" or "up") or (off > 0 and "right" or "left"))
-        else self:tick(side.key) end
-    end
-    if self:busy() then self:settle() end
-    return through()
-end
-
--- Out of a house by the way out in its near wall.
-function Player:go_out(map, x, z)
-    local from = self:where()
-    if not self:cross(SIDES[4]) then self:fail("the way out is shut") end
-    if not self:at(map, x, z) then self:fail("%s's way out does not lead to %02X(%d,%d)", from, map, x, z) end
-    self:say("out of %s", from)
-end
-
 require("tools.story.skills")(Player)
 require("tools.story.route")(Player)
+require("tools.story.voyage")(Player)
+require("tools.story.doors")(Player)
 
 return Player

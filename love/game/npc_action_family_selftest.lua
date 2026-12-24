@@ -249,6 +249,9 @@ local function check_ported_family_transitions()
     assert(projectile.ok and projectile.projectile_spawn_request and projectile.projectile_type == 3
         and projectile.owner_object_id == 5 and projectile.complete,
         "the projectile action did not request the decoded projectile")
+    local nothing = dispatch(0x02, 0, { projectile_type = 0xFF, owner_object_id = 5 })
+    assert(nothing.ok and nothing.complete and not nothing.projectile_spawn_request,
+        "projectile type $FF, which is none, was asked for")
 
     -- npcStep ($4f07/$4f1d) moves one step and completes on the grid.
     local step = dispatch(0x04, 0)
