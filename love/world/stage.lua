@@ -23,6 +23,9 @@ local TRAIL_STEP = 1.5
 local GANGWAY_STAIR, GANGWAY_SLACK = 4 / 6, 0.2
 -- How far from FFA's picture a stage may draw its water, in cells.
 local WATER_REACH = 6
+-- How far off a flyer looks for ground, in cells, and how far inside it.
+local FLIGHT_REACH, EDGE = 10, 1 / 64
+local SIDES = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
 local CORNERS, key = StageRecords.CORNERS, StageRecords.key
 Stage.CORNERS, Stage.key = CORNERS, key
 -- The records that lay the ground out; the rest stand on it, whichever sheet drew it.
@@ -378,6 +381,38 @@ end
 
 function Stage:covers(position)
     return self:has_room(math.floor(position.x / ROOM_WIDTH), math.floor(position.z / ROOM_HEIGHT))
+end
+
+-- What flies where nobody walks, the hero on the chain over a chasm say: between the ground on either side in FFA's picture, each
+-- side moved from the picture as its ground is, the nearer counting more. Ground at the flyer's own height comes before any other.
+-- Nil where none is near.
+function Stage:over(position)
+    return self:_between(position, true) or self:_between(position, false)
+end
+
+function Stage:_between(position, level)
+    local column, row = math.floor(position.x), math.ceil(position.z) - 1
+    local weights, high, away = 0, 0, 0
+    for _, side in ipairs(SIDES) do
+        for far = 1, FLIGHT_REACH do
+            local at = { x = column + side[1] * far, z = row + side[2] * far }
+            local walked = self.walk[key(at.x, at.z)]
+            if walked and self:covers(at) and (not level or walked.level == position.y) then
+                at.x = math.max(at.x + EDGE, math.min(at.x + 1 - EDGE, position.x))
+                at.z = math.max(at.z + EDGE, math.min(at.z + 1 - EDGE, position.z))
+                at.y = walked.level
+                local ground = self:lift(at)
+                if ground and not ground.climbing then
+                    local weight = 1 / (math.abs(at.x - position.x) + math.abs(at.z - position.z))
+                    weights = weights + weight
+                    high, away = high + weight * ground.y, away + weight * (ground.z - at.z)
+                end
+                break
+            end
+        end
+    end
+    if weights == 0 then return nil end
+    return { x = position.x, y = high / weights, z = position.z + away / weights, flying = true }
 end
 
 -- Where a picture position (x, row in `z`, terrain level in `y`) stands in the 3D world. Feet on a row

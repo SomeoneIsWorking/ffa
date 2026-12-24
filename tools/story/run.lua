@@ -3,6 +3,7 @@
 local Player = require("tools.story.player")
 local Saves = require("tools.story.saves")
 local chapters = require("tools.story.chapters")
+local Diorama = require("love.render.diorama")
 
 local Run = { TRIES = 4, chapters = chapters }
 
@@ -15,11 +16,30 @@ local function counts_of(player)
     return counts
 end
 
+-- A place the picture has no room for the hero in ends the drawn game (issues 0239, 0241); a run draws nothing, so it asks each tick
+-- and names every such place once.
+local function ask_the_picture(player, app)
+    local tick, named = player.tick, {}
+    function player.tick(self, ...)
+        tick(self, ...)
+        local hero, session = app.simulation, app.room_session
+        if not hero or not session or session:offstage() or not app.room_art_runtime then return end
+        if Diorama.jump_anchors(app.world, hero, app.world:stage_at(hero.position), app.room_art_runtime:current()) then return end
+        local at = string.format("%.4f %.4f %.4f up %s form %s", hero.position.x, hero.position.y, hero.position.z,
+            tostring(hero.jump_height), tostring(hero.form))
+        if not named[at] then
+            named[at] = true
+            self:say("NOT IN THE PICTURE on map %02X at %s", app.world_map, at)
+        end
+    end
+    return player
+end
+
 -- `run`: path(index) of a chapter's save, or no path; first and last chapter; and what the caller wants to know of:
 -- meet(player) for each new player, begin(player, index), done(player, index), stuck(player, index, problem).
 function Run.play(app, run)
     local function meet(counts)
-        local player = Player.new(app)
+        local player = ask_the_picture(Player.new(app), app)
         for at, name in ipairs(KEPT) do player[name] = counts and counts[at] or player[name] or 0 end
         if run.meet then run.meet(player) end
         return player

@@ -58,7 +58,7 @@ end
 -- anchor is its bottom centre (love/render/sprite_geometry.lua), as FFA's object Y/X is.
 -- In a hand-designed stage that is its 3D place, nil for what stands outside the stage.
 function Diorama.sprite_anchor(world, position, stage)
-    if stage then return stage:covers(position) and stage:lift(position) or nil end
+    if stage then return stage:covers(position) and (stage:lift(position) or stage:over(position)) or nil end
     local projected = world:project_position(position) or position
     return { x = projected.x, y = projected.y, z = projected.z }
 end
@@ -81,12 +81,12 @@ function Diorama.jump_anchors(world, item, stage, art)
     local outdoors = art and stage and not stage.indoors
     if height == 0 then
         local anchor = Diorama.sprite_anchor(world, position, stage)
-        if anchor and outdoors then anchor = OutdoorPlace.anchor(stage, position, anchor) end
+        if anchor and outdoors and not anchor.flying then anchor = OutdoorPlace.anchor(stage, position, anchor) end
         return anchor and anchor.on_vine and before_leaves(anchor) or anchor, anchor
     end
     local ground = Diorama.sprite_anchor(world, { x = position.x, y = position.y, z = position.z + height }, stage)
     if not ground then return nil end
-    if outdoors then
+    if outdoors and not ground.flying then
         ground = OutdoorPlace.anchor(stage, { x = position.x, y = position.y, z = position.z + height }, ground)
     end
     return { x = ground.x, y = ground.y + height * Projection.UPRIGHT, z = ground.z, climbing = ground.climbing }, ground
@@ -97,7 +97,7 @@ local function draw_sprites(world, list, projection, colors, anchors, stage, art
         if item.active ~= false and not item.out_of_view then
             local anchor, ground = Diorama.jump_anchors(world, item, stage, art)
             if anchor then
-                if anchors and not ground.climbing then anchors[#anchors + 1] = ground end
+                if anchors and not ground.climbing and not ground.flying then anchors[#anchors + 1] = ground end
                 sprite_gpu:draw(item, item.pose, anchor, projection, colors)
             end
         end
@@ -203,7 +203,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
         sprite_gpu:begin_frame()
         local anchors = {}
-        if not player_ground.climbing then anchors[1] = player_ground end
+        if not player_ground.climbing and not player_ground.flying then anchors[1] = player_ground end
         local standing = {}
         draw_sprites(world, actors, projection, npc_colors, standing, stage, art)
         draw_sprites(world, chests, projection, npc_colors, standing, stage, art)

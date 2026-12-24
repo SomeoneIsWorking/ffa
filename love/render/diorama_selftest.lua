@@ -76,6 +76,20 @@ local function assert_before_leaves()
     assert(drawn.z - 4 > 9 / 16, "a climber hangs behind the vine's leaves")
 end
 
+-- The chain carries the hero over a chasm three cells wide, between ground drawn five rows down (issue 0241).
+local function assert_over_a_chasm()
+    local Stage = require("love.world.stage")
+    local stage = setmetatable({ walk = {}, rooms = { [Stage.key(0, 0)] = true }, waters = {}, cells = {}, raised = {}, landings = {} }, Stage)
+    for _, column in ipairs({ 1, 2, 6, 7 }) do
+        stage.walk[Stage.key(column, 3)] = { level = 2, z = 8, area = { row = 5 } }
+    end
+    stage.walk[Stage.key(4, 5)] = { level = 0, z = 10, area = { row = 5 } }
+    for x = 1.5, 7.5, 0.25 do
+        local at = Diorama.sprite_anchor(nil, { x = x, y = 2, z = 3.5 }, stage)
+        assert(at and at.x == x and at.y == 2 and at.z == 8.5 and (at.flying or false) == (x >= 3 and x < 6), "the flight over a chasm sags or ends")
+    end
+end
+
 function Selftest.run()
     assert_clear_of_walls()
     assert_boss_camera()
@@ -232,6 +246,7 @@ function Selftest.run()
         "a sprite stands on its feet: FFA's object x is its centre and y its feet line, with no cell offset")
     assert_beside_walls()
     assert_before_leaves()
+    assert_over_a_chasm()
     return true
 end
 
