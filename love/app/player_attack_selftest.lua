@@ -267,6 +267,7 @@ local function assert_snowman(app, home)
     assert(math.abs(snowman.position.x - app.simulation.position.x - 1) <= 1 / 16
         and snowman.position.z == home.z, "the player is not right behind the snowman")
     step(app, 300)
+    assert(app.simulation.position.x * 16 % 8 == 0, "the hero ends a push between two lines of the grid (issue 0231)")
     app.input:keypressed("right")
     step(app, 400)
     app.input:keyreleased("right")
@@ -278,6 +279,14 @@ local function assert_snowman(app, home)
     step(app, 20)
     app.input:keyreleased("left")
     assert(app.simulation.position.x < x - 0.5, "a snowman that cannot move holds the hero fast")
+    -- A floor carries the hero against it, whichever way they look (issue 0231).
+    local before = { x = snowman.position.x - 1, y = home.y, z = home.z }
+    for _, facing in ipairs({ "north", "west", "east" }) do
+        stand(app, { x = before.x + 1 / 8, y = home.y, z = home.z }, facing)
+        app.simulation.slide = "east"
+        assert(PushObject.after_move(app, before, true) and app.simulation.position == before and not app.simulation.slide,
+            "a floor carries the hero through a snowman")
+    end
 end
 
 -- The river of map $00 (8,10) is as wide as the chain is long, from its very brink.

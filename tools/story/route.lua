@@ -248,7 +248,8 @@ function Route:go(map, x, z)
                 and not (self:at(unpack(room)) and self:break_rock(self:spot(room[2], room[3], way.touch.x, way.touch.y))
                     and self:take(room[2], room[3], way.touch.x, way.touch.y))
                 and not (self:step_on_plates(unpack(room)) and self:take(room[2], room[3], way.touch.x, way.touch.y)) then
-                struck[name(unpack(room)) .. way.mark] = true
+                -- A fight or a talk on the way may have kept the hero from it once.
+                if taken[mark] > 1 then struck[name(unpack(room)) .. way.mark] = true end
                 self:say("(%d,%d) of %s leads nowhere", way.touch.x, way.touch.y, name(unpack(room)))
             else
                 -- A door may lead elsewhere at another time of the story; a blow on the way may have thrown the hero onto other stairs.

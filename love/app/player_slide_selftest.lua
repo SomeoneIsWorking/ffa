@@ -36,6 +36,14 @@ local function assert_stride(app)
         assert(simulation.position[axis] * 16 % 8 == 0 and not simulation.stride, "a tap ends on the grid")
     end
     assert(math.abs(simulation.position.x - before.x) <= 0.5, "a tap is one step of eight pixels")
+    -- A ride begun a pixel past a line would run on over floor that carries nobody (issue 0231).
+    local on, north = simulation.position, function() return 0x6530 end
+    simulation:settle_slide(false, north)
+    assert(simulation.slide == "north", "a floor takes the hero who stands on it")
+    simulation.slide, simulation.position = nil, { x = on.x, y = on.y, z = on.z + 1 / 16 }
+    simulation:settle_slide(false, north)
+    assert(not simulation.slide, "a ride begins between two lines of the grid")
+    simulation.position = on
 end
 
 local function assert_whirl(app)
@@ -55,6 +63,7 @@ end
 -- An NPC set down where the whirl carried the player goes the same round at the same two pixels a tick.
 local function assert_carried_npc(app)
     local simulation = app.simulation
+    while simulation.position.x * 16 % 8 ~= 0 or simulation.position.z * 16 % 8 ~= 0 do app:update(App.FIXED_STEP_SECONDS) end
     local entry = { position = simulation.position, y = simulation.position.y, collision_flags = 0x81, direction = 8 }
     local words, ways, ticks = LiveTiles.words(app), {}, 0
     simulation.slide = nil

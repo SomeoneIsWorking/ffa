@@ -43,7 +43,16 @@ local function push(app, target, facing)
     return true
 end
 
--- `before` is the player's position before this tick's move, `stepped` whether the move went ahead.
+-- The way a move went, or `facing` of none.
+local function heading(from, to, facing)
+    local dx, dz = to.x - from.x, to.z - from.z
+    if dx == 0 and dz == 0 then return facing end
+    if math.abs(dx) > math.abs(dz) then return dx > 0 and "east" or "west" end
+    return dz > 0 and "south" or "north"
+end
+
+-- `before` is the player's position before this tick's move, `stepped` whether the move went ahead. Answers true when something
+-- that cannot be pushed holds the player up.
 function PushObject.after_move(app, before, stepped)
     if not stepped or app.simulation.form ~= PlayerForm.NORMAL or RoomFlow.script_running(app) then return end
     local world, position = app.world, app.simulation.position
@@ -53,13 +62,20 @@ function PushObject.after_move(app, before, stepped)
         local source = PushObject.is_pushable(target) and Playfield.source_of(world, target.position)
         if source and ScriptTouch.overlaps(at, source) then
             local side = CollisionDirection.between(before, target.position, 0)
-            local facing = PlayerHurt.facing_of(side)
-            -- An object made on top of the player lets it walk off.
-            if facing ~= app.simulation.facing then return end
-            -- Before what gives no way the step begun is over, or it would go on against it for ever.
-            if not push(app, target, facing) then app.simulation.stride = nil end
+            local facing, way = PlayerHurt.facing_of(side), heading(before, position, app.simulation.facing)
+            -- An object made on top of the player lets it walk off. A floor may carry the player another way than it faces.
+            if facing ~= way then return end
             app.simulation.position = before
-            return
+            if push(app, target, facing) then
+                -- Set back between two lines of the grid, the hero still walks the step begun to its end.
+                local from = world:source_pixel_position(before)
+                local along = (way == "east" or way == "west") and from.x or from.y
+                if not app.simulation.slide and along % 8 ~= 0 then app.simulation.stride = way end
+                return
+            end
+            -- Before what gives no way the step begun is over, or it would go on against it for ever; a floor lets the pad try too.
+            app.simulation.stride, app.simulation.slide = nil, nil
+            return true
         end
     end
 end

@@ -191,7 +191,9 @@ function Simulation:settle_slide(moved, word_at)
         local along = (self.slide == "east" or self.slide == "west") and source.x or source.y
         if along % 8 ~= 0 then return end
     end
-    self.slide = Slide.way(source, moved and self.slide or nil, self.facing, word_at)
+    -- Two pixels a tick from between two lines would never meet the next one, and the ride would not end (00:09C5).
+    local way = Slide.way(source, moved and self.slide or nil, self.facing, word_at)
+    self.slide = way and ((way == "east" or way == "west") and source.x or source.y) % 8 == 0 and way or nil
 end
 
 -- One tick of the pad: `speed` pixels, stopped by the first refused one. Answers whether it moved.

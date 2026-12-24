@@ -320,12 +320,14 @@ end
 
 local function kind_of(enemy) return enemy.actor_id or enemy.boss and "boss " .. enemy.boss.definition.id end
 
--- Takes the strongest weapon of the pack in hand, but for those `seen` to do nothing.
+-- Takes the strongest weapon of the pack in hand, but for those `seen` to do nothing. The Chain, which throws the hero at posts, is the last.
 function Player:arm(seen)
-    local inventory, best, own = self.app.inventory, nil, nil
+    local inventory, best, own, most = self.app.inventory, nil, nil, nil
     for _, id in ipairs(inventory.equipment_slots) do
         local weapon = inventory.equipment_definitions[id]
-        if weapon and weapon.category_flags % 2 == 1 and (seen[id] or 0) < PROOF_AFTER and (not best or weapon.power > best.power) then best, own = weapon, id end
+        local strikes = weapon and weapon.category_flags % 2 == 1 and (seen[id] or 0) < PROOF_AFTER
+        local worth = strikes and weapon.power - (weapon.name:find("^Chain") and 0x100 or 0)
+        if strikes and (not best or worth > most) then best, own, most = weapon, id, worth end
     end
     if best then self:equip((best.name:gsub("%s+$", "")), own) end
     return best ~= nil

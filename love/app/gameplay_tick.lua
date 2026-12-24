@@ -68,7 +68,7 @@ local function move_player(app, movement)
     local stepped = not thrown and app.simulation:walk(door.started and {} or movement, pad)
     local touched = ObjectTouch.after_move(app, before_move, stepped)
     assert(touched.ok, touched.error)
-    PushObject.after_move(app, before_move, stepped)
+    local held_up = PushObject.after_move(app, before_move, stepped)
     -- checkNpcsForCollisions runs from moveObject, so the pass follows the move and precedes
     -- activation; the owner keeps the direction byte's $40 pushed bit across the facing change.
     local followed = ShieldContactSession.follow(app.player_object, app.simulation.position, app.simulation.facing)
@@ -76,7 +76,7 @@ local function move_player(app, movement)
     PlayerContact.resolve_bodies(app)
     local spiked = PlayerContact.spikes(app, before_move)
     assert(spiked.ok, spiked.error)
-    app.simulation:settle_slide(stepped, LiveTiles.words(app))
+    if not held_up then app.simulation:settle_slide(stepped, LiveTiles.words(app)) end
     local activated = RoomFlow.activate(app, false)
     assert(activated.ok, activated.error)
     local probed = RoomTouch.after_move(app, before_move)

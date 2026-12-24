@@ -256,6 +256,7 @@ local chapters = {
             player:push(2, 6, 1, 1)
             player:go(0x08, 2, 5)
             player:hold_down(2, 5, 1, 1, { player:spot(2, 5, 4, 2), player:spot(2, 5, 4, 5) })
+                if not player:door_open(3) then player:fail("the plate of (2,5) is lost") end
         end, function() player:go(0x08, 1, 3) player:go(0x08, 2, 6) end) -- far enough for the room to fill again
         player:go(0x08, 2, 4)
         player:go(0x01, 3, 0)

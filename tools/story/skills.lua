@@ -344,7 +344,7 @@ end
 function Skills:freeze(count, spare, wanted)
     self:equip("Ice")
     local casts, rounds = {}, 0
-    for _ = 1, 8000 do
+    for tick = 1, 8000 do
         if self:busy() then self:settle() end
         local stand = 0
         for _, target in ipairs(self.app.targets) do
@@ -358,7 +358,11 @@ function Skills:freeze(count, spare, wanted)
             rounds = rounds + 1
             self:walk(spare[rounds % #spare + 1])
             for _ = 1, 60 do self:tick() end
-        elseif not enemy then self:fail("nobody is left to freeze") end
+        elseif not enemy then self:fail("nobody is left to freeze")
+        elseif spare and tick % 900 == 0 then
+            -- A moving floor may run against the straight way to it.
+            self:walk(spare[tick / 900 % #spare + 1])
+        end
         if enemy then self:cast_toward(enemy, casts, wanted) end
     end
     self:fail("the spell freezes nobody")
@@ -470,6 +474,12 @@ function Skills:hold_down(x, z, tile_x, tile_y, places)
     self.gentle = true
     for _ = 1, 6 do
         local things = self:loose(goal)
+        -- One may have been frozen right there.
+        local first = things[1] and things[1].position
+        if first and math.abs(first.x - goal.x) < 0.1 and math.abs(first.z - goal.z) < 0.1 then
+            self.placed[things[1]] = true
+            return self:say("frozen on (%d,%d)", tile_x, tile_y)
+        end
         for _, thing in ipairs(things) do
             if Boxes.next_push(self, thing, goal, room) and self:push(x, z, tile_x, tile_y, true) then return end
         end
@@ -603,7 +613,8 @@ function Skills:chain(x, z, tile_x, tile_y, button)
             at = { x = now.x, z = now.z }
         end
         local way = Boxes.STEPS[button]
-        if pulled and (at.x - from.x) * way[1] + (at.z - from.z) * way[2] > 0.8 then
+        -- One tile is a chain that let go before the gap.
+        if pulled and (at.x - from.x) * way[1] + (at.z - from.z) * way[2] > 1.3 then
             self:forget()
             self:say("the chain pulls the hero over")
             -- In a fight it would throw itself at posts.
