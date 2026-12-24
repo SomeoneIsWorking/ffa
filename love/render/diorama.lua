@@ -194,9 +194,9 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view, presentation.lean)
     local copies = stage and world.round and not stage.indoors and RoundWorld.copies(player.position) or nil
     local function draw_world()
-        -- A room is a lit place in the dark; a land lies on its table.
-        local round = base_ramp[stage and stage.indoors and 4 or 2]
-        local dim = stage and stage.indoors and 0.55 or 1
+        -- A room is a lit place in the dark, and so are drains under the ground; a land lies on its table.
+        local buried = stage and (stage.indoors or stage.gloom)
+        local round, dim = base_ramp[buried and 4 or 2], buried and 0.55 or 1
         love.graphics.clear(round[1] * dim, round[2] * dim, round[3] * dim, 1, true, 1)
         scene:draw(projection, scheme, background_shades, copies)
         if leaving then leaving.scene:draw(projection, scheme, background_shades) end

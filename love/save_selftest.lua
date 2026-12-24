@@ -121,8 +121,8 @@ do
     local bag_menu = NativeMenu.new(bag)
     bag_menu.open, bag_menu.page = true, NativeMenu.EQUIPMENT
     local rows = bag_menu:view({}, {}, bag.equipment_definitions).options
-    assert(#rows == 2 and rows[1].label:find("Chain", 1, true) and rows[1].label:find("in use", 1, true)
-        and rows[2].label:find("Broad", 1, true) and not rows[2].label:find("in use", 1, true))
+    assert(#rows == 2 and rows[1].label:find("Chain", 1, true) and rows[1].value == "in use"
+        and rows[2].label:find("Broad", 1, true) and not rows[2].value)
     assert(bag:equip_equipment(1) and bag.equipped_weapon_id == 1 and bag:contains_equipment(4))
 end
 

@@ -143,14 +143,14 @@ function NativeMenu:view(item_definitions, spell_definitions, equipment_definiti
             equipped = self.inventory.equipped_item_id == entry.stored_id
         elseif self.page == NativeMenu.MAGIC then
             local spell = spell_definitions[entry.id]
-            label = string.format("%-8s %d MP", name_of(spell_definitions, entry.id), spell and spell.mana_cost or 0)
+            label = string.format("%-8s %2d MP", name_of(spell_definitions, entry.id), spell and spell.mana_cost or 0)
             equipped = self.inventory.equipped_magic_id == entry.id
         elseif self.page == NativeMenu.EQUIPMENT then
-            label = string.format("%-8s %-7s %d", name_of(equipment_definitions, entry.id),
+            label = string.format("%-8s %-7s %3d", name_of(equipment_definitions, entry.id),
                 kind_of(equipment_definitions[entry.id]), entry.amount or 0)
             equipped = entry.worn == true
         end
-        labels[#labels + 1] = { label = equipped and label .. "   in use" or label, selected = index == self.cursor }
+        labels[#labels + 1] = { label = label, value = equipped and "in use" or nil, selected = index == self.cursor }
     end
     return { open = self.open, page = self.page, pages = NativeMenu.PAGES, page_title = NativeMenu.PAGES[self.page],
         options = labels, message = self.message, note = "" }

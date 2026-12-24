@@ -42,7 +42,7 @@ area b castle-front         2     $98 -   rock face=$55
 area o castle-outside       0     $00 -1  walk
 area W castle-mound         0     $00 -   rock growth=bracken
 area r castle-crag          0     $41 -   rock
-area k castle-outcrop       1.4   $41 -   rock
+area k castle-outcrop       1.4   $41 -   rock growth=crags
 area n castle-garden-wall   0.8   $58 -   rock face=$55
 area ~ castle-moat          -0.4  $17 -   water
 area s castle-sky           -3.9  $e4 -   rock growth=sky
