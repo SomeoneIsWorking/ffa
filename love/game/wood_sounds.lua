@@ -1,4 +1,4 @@
--- The sounds of an axe in a tree. FFA has none, so these are our own, made the way its machine would: a square wave and shifted
+-- The sounds of an axe in a tree and of a sickle in leaves. FFA has none, so these are our own, made the way its machine would: a square wave and shifted
 -- noise, sixteen steps of loudness. Only the chop is no machine's: a square wave blips where wood should knock.
 local WoodSounds = {}
 
@@ -68,6 +68,26 @@ function WoodSounds.crash()
         local hit = after < 0 and 0 or math.exp(-after * 16)
         return boughs(after < 0 and 7000 + 30000 * at or 9000 - 7000 * math.min(1, after)) * 0.3 * step(rush)
             + thud(900) * 0.28 * step(hit) + trunk(46 + 60 * hit) * 0.34 * step(hit)
+    end)
+end
+
+-- The blade sweeps through, light and quick, and the stalks part one after another.
+local STALKS = { 0.052, 0.063, 0.071, 0.086, 0.099, 0.121, 0.150 }
+function WoodSounds.swish()
+    local air, stalk = noise(false), noise(false)
+    local low, body, crisp = 0, 0, 0
+    return sound(0.24, function(at)
+        -- Air between two filters: what is left moves up as the blade speeds by and down again.
+        local passing = math.exp(-((at - 0.03) / 0.02) ^ 2)
+        local hiss = air(22050)
+        body = body + (hiss - body) * (0.16 + 0.34 * passing)
+        low = low + (body - low) * 0.12
+        local parting = 0
+        for index, when in ipairs(STALKS) do
+            if at >= when then parting = math.max(parting, math.exp(-(at - when) * 170) * (1 - index * 0.08)) end
+        end
+        crisp = crisp + (stalk(12000) - crisp) * 0.6
+        return ((body - low) * 0.6 * passing + crisp * 0.6 * parting) * math.min(1, (0.24 - at) / 0.03)
     end)
 end
 

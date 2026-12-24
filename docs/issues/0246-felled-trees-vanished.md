@@ -22,3 +22,7 @@ Seen in the scene `felling-104-100-east-TICKS`; tested by `love/game/tree_fellin
 
 The user on the sounds: "Tree falling sound is ok but chopping isnt". The chop's sliding square wave blipped. It is now a crack without
 hiss, a short knock of the trunk (tones that form no chord) and a few splinters; the crash is unchanged.
+
+The user next: "Also like cutting bushes with the sickle, animation and sound". The only picture a sickle cuts in FFA is `$45`, the marsh's big
+leaves (115 of them). The plant now comes apart into its own leaves, which fly, lie and wither among shreds, with a swish and the tearing of
+stalks; short stubble stays on the marsh's ground instead of a square of FFA's grass.

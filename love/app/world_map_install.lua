@@ -11,12 +11,13 @@ local Walkability = require("love.world.walkability")
 
 local WorldMapInstall = {}
 
--- What an axe has just cleared falls and sounds.
+-- What an axe or a sickle has just cleared falls and sounds.
 local function fell(app, entry, room, command, mutation)
-    if not TreeFelling.felled(entry.collision.metatile_attributes[mutation.previous + 1]) then return end
+    local kind = TreeFelling.felled(entry.collision.metatile_attributes[mutation.previous + 1])
+    if not kind then return end
     app.tree_felling = app.tree_felling or TreeFelling.new(function(name) app.audio_session:sample(name) end)
     app.tree_felling:strike(entry.map, room.x * 10 + command.x, room.z * 8 + command.y, app.simulation and app.simulation.facing,
-        not entry.world:kit_at(room.x * 10 + command.x, room.z * 8 + command.y))
+        not entry.world:kit_at(room.x * 10 + command.x, room.z * 8 + command.y), kind)
 end
 
 function WorldMapInstall.install(app, entry)

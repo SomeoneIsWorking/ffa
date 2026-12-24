@@ -154,7 +154,7 @@ function StageGpu:draw(projection, scheme, shades, copies)
     self:work_ahead(ahead)
 end
 
--- The trees falling now (love/game/tree_felling.lua).
+-- The trees and leaves falling now (love/game/tree_felling.lua).
 function StageGpu:fell(trees) self.trees = trees end
 
 function StageGpu:draw_falling(chunk, image, projection)
@@ -173,8 +173,13 @@ function StageGpu:draw_falling(chunk, image, projection)
                 chunk:plant(plant, tree.vertices)
                 chunk:stand_on(tree.vertices, 1, plant.x + 0.5, plant.z + 0.5)
             end
-            draw(tree.vertices, StageFelling.projection(projection, tree, plant))
-            draw(StageFelling.litter(chunk, tree, plant), projection)
+            if tree.kind == "leaves" then
+                draw(StageFelling.leaves(tree.vertices, tree, plant), projection)
+                draw(StageFelling.shreds(chunk, tree, plant), projection)
+            else
+                draw(tree.vertices, StageFelling.projection(projection, tree, plant))
+                draw(StageFelling.litter(chunk, tree, plant), projection)
+            end
         end
     end
 end

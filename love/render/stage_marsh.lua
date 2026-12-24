@@ -160,6 +160,8 @@ end
 -- FFA's big plant of the marsh: broad leaves curling up and over from one root, the outer ones lying on the ground, the
 -- inner ones rolled round the heart, each with a pale edge and a dark rib.
 local LEAVES = { { 7, 0.6, 0.24, 0.25, 0.1 }, { 5, 0.42, 0.52, 0.23, 0.5 }, { 3, 0.2, 0.74, 0.18, 0.2 } }
+StageMarsh.LEAF_COUNT = 0
+for _, ring in ipairs(LEAVES) do StageMarsh.LEAF_COUNT = StageMarsh.LEAF_COUNT + ring[1] end
 -- Along a leaf: { part of its reach, part of its height, part of its half width }.
 local SPINE = { { 0.06, 0, 0.25 }, { 0.38, 0.72, 0.85 }, { 0.75, 1, 1 }, { 1, 0.7, 0.62 }, { 1.06, 0.42, 0.08 } }
 

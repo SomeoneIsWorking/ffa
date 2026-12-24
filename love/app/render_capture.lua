@@ -267,12 +267,12 @@ RenderCapture.SCENES = {
     end,
 }
 
--- The axe swung from a picture cell of the overworld, `ticks` after the button.
-local function felling(cell_x, cell_row, facing, ticks)
+-- The axe, or the sickle, swung from a picture cell of the overworld, `ticks` after the button.
+local function felling(cell_x, cell_row, facing, ticks, weapon)
     return function(rom)
-        local app, AXE = visit(0, cell_x, cell_row)(rom), 2
+        local app = visit(0, cell_x, cell_row)(rom)
         app.simulation.facing = facing
-        app.player_combat.weapon_id = AXE
+        app.player_combat.weapon_id = weapon
         app.input:keypressed("z")
         for _ = 1, ticks do app:update(app.FIXED_STEP_SECONDS) end
         return app
@@ -284,7 +284,8 @@ end
 -- `place-MAP-X-ROW-WIDTH` do the same on another guest map; `dungeon-NAME` and `dungeon-NAME-PAGE` show a dungeon's
 -- rooms side by side; `boss-ID-TICKS` is a boss that long into its fight and
 -- `attack-WEAPON-TICKS` a swing that long after the button, or a spell for 100 and its number; `ride-FORM-X-ROW` is
--- the player on a mount; `ending-TICKS` is the ending that far in; `felling-X-ROW-FACING-TICKS` is a tree under the axe.
+-- the player on a mount; `ending-TICKS` is the ending that far in; `felling-X-ROW-FACING-TICKS` is a tree under the axe
+-- and `cutting-…` a plant under the sickle.
 function RenderCapture.scene(name)
     if RenderCapture.SCENES[name] or name:match("^dungeon%-") then return RenderCapture.SCENES[name] or new_game end
     local map, at_x, at_row, across = name:match("^place%-(%x%x)%-(%d+)%-(%d+)%-?(%d*)$")
@@ -295,8 +296,9 @@ function RenderCapture.scene(name)
     if attack_id then return attack(tonumber(attack_id), tonumber(attack_ticks)) end
     local ending_ticks = name:match("^ending%-(%d+)$")
     if ending_ticks then return ending(tonumber(ending_ticks)) end
-    local fell_x, fell_row, facing, fell_ticks = name:match("^felling%-(%d+)%-(%d+)%-(%l+)%-(%d+)$")
-    if fell_x then return felling(tonumber(fell_x), tonumber(fell_row), facing, tonumber(fell_ticks)) end
+    local blade, fell_x, fell_row, facing, fell_ticks = name:match("^(%l+)%-(%d+)%-(%d+)%-(%l+)%-(%d+)$")
+    local weapon = ({ felling = 2, cutting = 3 })[blade]
+    if weapon then return felling(tonumber(fell_x), tonumber(fell_row), facing, tonumber(fell_ticks), weapon) end
     local form, ride_x, ride_row = name:match("^ride%-(%l+)%-(%d+)%-(%d+)$")
     if form then return riding(form, tonumber(ride_x), tonumber(ride_row)) end
     local x, row = name:match("^cell%-(%d+)%-(%d+)$")
