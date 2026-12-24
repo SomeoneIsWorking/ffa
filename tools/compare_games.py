@@ -111,11 +111,21 @@ def thinned(pairs: list[tuple[Moment, Moment]]) -> list[list]:
     return points
 
 
+def for_browsers(film: Path) -> Path:
+    """The film in a form every browser shows: a Chromium without H.264 keeps an MP4 black."""
+    shown = film.with_suffix(".webm")
+    if not shown.exists() or shown.stat().st_mtime < film.stat().st_mtime:
+        part = film.with_suffix(".part.webm")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), "-c:v", "libvpx-vp9", "-deadline", "realtime",
+                        "-cpu-used", "7", "-row-mt", "1", "-threads", "3", "-crf", "31", "-b:v", "0", "-g", "30", str(part)], check=True)
+        part.rename(shown)
+    return shown
+
+
 def join(films: list[Path], out: Path) -> None:
     listing = out.with_suffix(".txt")
     listing.write_text("".join(f"file '{film}'\n" for film in films))
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy",
-                    "-movflags", "+faststart", str(out)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(out)], check=True)
     listing.unlink()
 
 
@@ -137,7 +147,7 @@ def clip(points: list[list], minute: float, long: float, out: Path) -> None:
         shown, index = shown + whole, index + 1
     command, graph = ["ffmpeg", "-v", "error", "-y"], []
     for at, (point, spans, whole) in enumerate(parts):
-        for side, film in enumerate(("original/film.mp4", "ours.mp4")):
+        for side, film in enumerate(("original/film.mp4", "ours.webm")):
             command += ["-ss", f"{point[side]:.2f}", "-t", f"{max(spans[side], 0.1):.2f}", "-i", str(FOLDER / film)]
             size = "500:450:flags=neighbor" if side == 0 else "800:450"
             graph.append(f"[{at * 2 + side}:v]fps=15,scale={size},setsar=1,tpad=stop_mode=clone:stop_duration={whole:.2f},"
@@ -156,8 +166,8 @@ def main() -> int:
     original = seconds(read_log(FOLDER / "original" / "film.log"))
     ours, films = our_story(FOLDER / "ours")
     points = thinned(match(shared_kinds(original), shared_kinds(ours)))
-    join(films, FOLDER / "ours.mp4")
-    points.append([length(FOLDER / "original" / "film.mp4"), length(FOLDER / "ours.mp4"), "The End"])
+    join([for_browsers(film) for film in films], FOLDER / "ours.webm")
+    points.append([length(for_browsers(FOLDER / "original" / "film.mp4")), length(FOLDER / "ours.webm"), "The End"])
     story = {
         "points": points,
         "chapters": [[round(at, 2), what.split(" ", 1)[1]] for at, kind, what in ours if kind == "chapter"],
