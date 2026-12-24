@@ -26,3 +26,6 @@ hiss, a short knock of the trunk (tones that form no chord) and a few splinters;
 The user next: "Also like cutting bushes with the sickle, animation and sound". The only picture a sickle cuts in FFA is `$45`, the marsh's big
 leaves (115 of them). The plant now comes apart into its own leaves, which fly, lie and wither among shreds, with a swish and the tearing of
 stalks; short stubble stays on the marsh's ground instead of a square of FFA's grass.
+"Animation is good but again the sound" (a swish of filtered noise hisses), then of a run of short ringing snaps: "It's like nut cracking sound
+not leaves being cut". Leaves are too many small tears for a made-up voice, so these are recordings: three takes of a plant being cut, public
+domain (`data/sounds/README.md`), one after the other.

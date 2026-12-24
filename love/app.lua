@@ -141,7 +141,7 @@ function App:load(rom_bytes)
     self.rom_ready = rom ~= nil
     -- The playback owner exists for the whole session, ROM or not: the source owners call its
     -- request boundary unconditionally, so it must always answer.
-    self.audio_session = AudioSession.new({ rom = rom })
+    self.audio_session = AudioSession.new({ rom = rom, filesystem = self.filesystem })
     if rom then self.title_screen:attach_rom(rom) end
     -- A decoder that raises is as much a provisioning failure as one that refuses, and both must land on
     -- the error panel rather than tearing down the callback: the decoders index the ROM directly.

@@ -71,24 +71,27 @@ function WoodSounds.crash()
     end)
 end
 
--- The blade sweeps through, light and quick, and the stalks part one after another.
-local STALKS = { 0.052, 0.063, 0.071, 0.086, 0.099, 0.121, 0.150 }
-function WoodSounds.swish()
-    local air, stalk = noise(false), noise(false)
-    local low, body, crisp = 0, 0, 0
-    return sound(0.24, function(at)
-        -- Air between two filters: what is left moves up as the blade speeds by and down again.
-        local passing = math.exp(-((at - 0.03) / 0.02) ^ 2)
-        local hiss = air(22050)
-        body = body + (hiss - body) * (0.16 + 0.34 * passing)
-        low = low + (body - low) * 0.12
-        local parting = 0
-        for index, when in ipairs(STALKS) do
-            if at >= when then parting = math.max(parting, math.exp(-(at - when) * 170) * (1 - index * 0.08)) end
-        end
-        crisp = crisp + (stalk(12000) - crisp) * 0.6
-        return ((body - low) * 0.6 * passing + crisp * 0.6 * parting) * math.min(1, (0.24 - at) / 0.03)
-    end)
+-- The takes of a plant being cut are recorded (data/sounds/README.md): no made-up voice sounded like leaves.
+WoodSounds.LEAVES = { "leaves-1", "leaves-2", "leaves-3" }
+
+-- A recording's samples: a plain WAV of 16 bits, one channel, at RATE.
+function WoodSounds.recorded(filesystem, name)
+    local bytes = assert(filesystem:read("data/sounds/" .. name .. ".wav"))
+    local function number(at, size)
+        local value = 0
+        for index = size - 1, 0, -1 do value = value * 0x100 + bytes:byte(at + index) end
+        return value
+    end
+    assert(bytes:sub(1, 4) == "RIFF" and bytes:sub(9, 16) == "WAVEfmt " and number(23, 2) == 1 and number(25, 4) == WoodSounds.RATE
+        and number(35, 2) == 16, name .. " is no plain recording")
+    local at = 13
+    while bytes:sub(at, at + 3) ~= "data" do at = at + 8 + number(at + 4, 4) end
+    local samples = {}
+    for index = 0, math.min(number(at + 4, 4), #bytes - at - 7) / 2 - 1 do
+        local value = number(at + 8 + index * 2, 2)
+        samples[index + 1] = (value < 0x8000 and value or value - 0x10000) / 0x8000
+    end
+    return samples
 end
 
 return WoodSounds

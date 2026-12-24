@@ -2,6 +2,13 @@
 local TreeFelling = require("love.game.tree_felling")
 local WoodSounds = require("love.game.wood_sounds")
 
+local FILES = { read = function(_, path)
+    local file = assert(io.open(path, "rb"))
+    local bytes = file:read("*a")
+    file:close()
+    return bytes
+end }
+
 local Selftest = {}
 
 function Selftest.run()
@@ -17,9 +24,9 @@ function Selftest.run()
     assert(#felling.falling == 0, "a felled tree never goes")
     felling:strike(0, 5, 6, "east", true, "leaves")
     for _ = 1, TreeFelling.CLEARED do felling:tick() end
-    assert(#felling.falling == 0 and table.concat(heard, " ") == "chop crash swish", "cut leaves only swish: " .. table.concat(heard, " "))
-    for _, name in ipairs({ "chop", "crash", "swish" }) do
-        local loudest, samples = 0, WoodSounds[name]()
+    assert(#felling.falling == 0 and table.concat(heard, " ") == "chop crash shear", "cut leaves only shear: " .. table.concat(heard, " "))
+    for _, name in ipairs({ "chop", "crash", "leaves-1", "leaves-2", "leaves-3" }) do
+        local loudest, samples = 0, WoodSounds[name] and WoodSounds[name]() or WoodSounds.recorded(FILES, name)
         for _, sample in ipairs(samples) do loudest = math.max(loudest, math.abs(sample)) end
         assert(loudest > 0.3 and loudest <= 1 and math.abs(samples[#samples]) < 0.1, name .. " is silent, or ends in a click")
     end

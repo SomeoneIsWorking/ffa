@@ -11,10 +11,10 @@ TreeFelling.STROKE, TreeFelling.LANDED, TreeFelling.GOING, TreeFelling.GONE = 9,
 TreeFelling.SETTLED, TreeFelling.CLEARED = 44, 66
 -- An axe's own classes, a tree that leaves a stump and one that leaves none, and the sickle's.
 local CLASSES = { [4] = "tree", [5] = "tree", [6] = "leaves" }
-local SOUNDS, LASTS = { tree = "chop", leaves = "swish" }, { tree = TreeFelling.GONE, leaves = TreeFelling.CLEARED }
+local SOUNDS, LASTS = { tree = "chop", leaves = "shear" }, { tree = TreeFelling.GONE, leaves = TreeFelling.CLEARED }
 local WAYS = { east = { 1, 0 }, west = { -1, 0 }, north = { 0, -1 }, south = { 0, 1 } }
 
--- `play(name)` sounds "chop", "crash" and "swish".
+-- `play(name)` sounds "chop", "crash" and "shear".
 function TreeFelling.new(play)
     return setmetatable({ play = play, falling = {}, since = {} }, TreeFelling)
 end

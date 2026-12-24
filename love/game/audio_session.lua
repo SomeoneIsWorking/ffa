@@ -87,6 +87,7 @@ function Session.new(options)
         sink = options.sink or AudioSink.new(),
         sound = nil,
         sound_reason = "",
+        filesystem = options.filesystem,
         music_target = nil,
         requests = {},
         sound_effect_requests = 0,
@@ -150,7 +151,11 @@ end
 -- One of our own sounds, which no channel of the game's machine plays (love/game/wood_sounds.lua).
 function Session:sample(name)
     self.own = self.own or {}
-    self.own[name] = self.own[name] or WoodSounds[name]()
+    if name == "shear" then -- another take each time
+        self.take = (self.take or 0) % #WoodSounds.LEAVES + 1
+        name = WoodSounds.LEAVES[self.take]
+    end
+    self.own[name] = self.own[name] or (WoodSounds[name] and WoodSounds[name]() or WoodSounds.recorded(self.filesystem, name))
     self:_record("sample", name)
     return self.sink:one_shot(self.own[name], WoodSounds.RATE)
 end
