@@ -217,6 +217,16 @@ local function assert_slep(app, home)
     alone(app)
 end
 
+-- What refreshes sparkles on the player: an enemy on the very same pixel is not struck by it (issue 0217).
+local function assert_sparkle_strikes_nobody(app, home)
+    stand(app, home, "west")
+    local enemy = add_enemy(app, { x = home.x, y = home.y, z = home.z })
+    local runtime = app.attack_runtime
+    runtime.spell_attack, runtime.last_hit_target, runtime.attack_animation_frame = nil, -1, 0x38 -- the sparkle's last frame
+    runtime:_strike({ object_id = 0, collision_flags = 0x50, range_pixels = 0, position = enemy.position })
+    assert(runtime.last_error == nil and runtime.last_hit_target == -1, "a sparkle struck an enemy")
+end
+
 -- A row of the room with nothing in the way for `length` units.
 local function clear_row(app, room, length)
     for z = room.z * 8 + 2, room.z * 8 + 7 do
@@ -271,18 +281,23 @@ local function assert_chain_over_river(filesystem, rom)
     local loaded = RoomLoad.place(app, { map = 0x00, room_x = 8, room_y = 10, tile_x = 2, tile_y = 8 })
     assert(loaded.ok, loaded.error)
     Activation.finish_story(app)
-    alone(app)
-    local home = { x = 81.5, z = 84.5 }
-    home.y = assert(app.world:floor_at(home))
-    stand(app, home, "east")
-    app.player_combat.weapon_id, app.will_charge.charge = 4, 0
-    app.input:keypressed("right")
-    step(app, 12)
-    app.input:keyreleased("right")
-    step(app, 8)
-    press(app, "z")
-    run_out(app, 700)
-    assert(app.simulation.position.x >= 84, "the chain does not reach the post over the river")
+    -- In line with the post, and 14 pixels beside it, where a snap onto the grid would lose it on the way (issue 0218).
+    for _, beside in ipairs({ 0, 14 / 16 }) do
+        alone(app)
+        local home = { x = 81.5, z = 84.5 + beside }
+        home.y = assert(app.world:floor_at(home))
+        stand(app, home, "east")
+        app.player_combat.weapon_id, app.will_charge.charge = 4, 0
+        app.input:keypressed("right")
+        step(app, 12)
+        app.input:keyreleased("right")
+        step(app, 8)
+        press(app, "z")
+        run_out(app, 700)
+        local at = app.simulation.position
+        assert(at.x >= 84 or at.x < 82, "the chain leaves the hero in the river")
+        assert(at.x >= 84, "the chain does not reach the post over the river")
+    end
 end
 
 function Selftest.run(filesystem, rom)
@@ -301,6 +316,7 @@ function Selftest.run(filesystem, rom)
     assert_spells(app, home)
     assert_spell_damage(app, home)
     assert_slep(app, home)
+    assert_sparkle_strikes_nobody(app, home)
     assert_snowman(app, home)
     assert_chain_over_river(filesystem, rom)
     print(string.format("player attacks: %d swings of 16 weapons end by themselves (%d thrown), the sword flies out and "

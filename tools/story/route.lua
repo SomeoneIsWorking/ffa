@@ -251,8 +251,8 @@ function Route:go(map, x, z)
                 struck[name(unpack(room)) .. way.mark] = true
                 self:say("(%d,%d) of %s leads nowhere", way.touch.x, way.touch.y, name(unpack(room)))
             else
-                -- A door may lead elsewhere at another time of the story.
-                if not self:at(way.to[1], way.to[2], way.to[3]) then struck[name(unpack(room)) .. way.mark] = true end
+                -- A door may lead elsewhere at another time of the story; a blow on the way may have thrown the hero onto other stairs.
+                if not self:at(way.to[1], way.to[2], way.to[3]) and taken[mark] > 1 then struck[name(unpack(room)) .. way.mark] = true end
                 self:say("by the stairs of %s at (%d,%d)", name(unpack(room)), way.touch.x, way.touch.y)
             end
         elseif way.walk then self:enter(way.to[2], way.to[3])

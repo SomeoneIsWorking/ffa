@@ -77,6 +77,15 @@ function Selftest.run()
         and obstructed.push.movement == "authored_obstruction" and obstructed.player.direction == 0x01)
     assert(obstructed.target.source.x == 72 and obstructed.target.direction == 0x02)
 
+    -- In the middle of a stride a creature is asked for the wall on both sides of it, and goes on where there is none.
+    local function wall_below(_, to) return to.z <= 4.0 and 0 or nil end
+    local stride = { source = { x = 70, y = 64 }, position = { x = 4.375, z = 4.0 }, object_speed = 2 }
+    local held = react(0x08, target(stride), wall_below)
+    assert(held.ok and not held.push.moved and held.target.position.z == 4.0 and held.player.direction == 0x08,
+        "a shield pushes a striding creature into the wall")
+    local shoved = react(0x08, target(stride))
+    assert(shoved.ok and shoved.push.moved and shoved.target.position.z == 4.125, "a striding creature stands against the shield")
+
     -- A zero object speed moves nothing, which the guest reads as a blocked push.
     local idle = react(0x01, target({ object_speed = 0 }))
     assert(idle.ok and not idle.push.moved and idle.player.direction == 0x01

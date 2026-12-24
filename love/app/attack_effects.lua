@@ -17,11 +17,15 @@ AttackEffects.SNOWMAN_FLAGS = 0xA9
 
 local PULLS = { east = { 1, 0 }, west = { -1, 0 }, north = { 0, -1 }, south = { 0, 1 } }
 
--- attackTileChain 01:5230: 16 px on whatever lies there, then onto the 8 px grid.
-local function pull_player(app)
+-- attackTileChain 01:5230: 16 px on whatever lies there, then onto the 8 px grid. `post` is the 8 px tile the chain caught. FFA's
+-- player is on that grid across the pull already; here it may stand beside it, and is then drawn in line with the post: onto the
+-- grid's other line the next record would miss the post and leave the player over the water (issue 0218).
+local function pull_player(app, post)
     local simulation, world = app.simulation, app.world
     local room, source = world:room_position(simulation.position), world:source_pixel_position(simulation.position)
     local step = PULLS[simulation.facing]
+    local across = step[1] == 0 and "x" or "y"
+    if post and source[across] % 8 ~= 0 then source[across] = math.floor(post[across] / 2) * 16 + 8 end
     local snapped = Collision.snap_position_to_nearest_tile_8px({
         x = math.max(0, math.min(159, source.x + step[1] * AttackTile.PULL_PIXELS)),
         y = math.max(0, math.min(127, source.y + step[2] * AttackTile.PULL_PIXELS)) })
@@ -92,7 +96,7 @@ function AttackEffects.hooks(app)
         player_source = function(position) return player_source(app, position) end,
         heal_player = function(amount) assert(app.player_vitals:restore_health(amount).ok) end,
         strike_projectile = function(position, range) return app.projectile_runtime:strike(position, range) end,
-        pull_player = function() return pull_player(app) end,
+        pull_player = function(post) return pull_player(app, post) end,
         run_script = function(script) return run_script(app, script) end,
         freeze = function(target) return freeze(app, target) end,
         weigh_down = function(snowman) return weigh_down(app, snowman) end,

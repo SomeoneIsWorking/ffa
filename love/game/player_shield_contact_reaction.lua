@@ -25,6 +25,7 @@ Reaction.TARGET_COLLISION_CLASS = 0xB0
 Reaction.TARGET_BEHAVIOR_DELAY = 1
 Reaction.TARGET_DAMAGE_TIMER = 1
 Reaction.PUSH_PHASE = 0
+local GRID = 8
 
 local TARGET_BYTE_FIELDS = {
     "object_id", "direction", "collision_flags", "object_speed", "behavior_delay", "damage_timer",
@@ -108,6 +109,26 @@ local function next_target(target)
     return reacted
 end
 
+-- FFA asks for walls only on the 8px grid (00:0749), so a creature struck in the middle of a stride went across it into the wall,
+-- and stood there for good. Here such a push asks at the two places of the grid the creature is between.
+local function against_wall(target, direction, speed, floor_query)
+    local source, position = target.source, target.position
+    local across, along = "x", "y"
+    if direction % 4 ~= 0 then across, along = "y", "x" end
+    if source[across] % GRID == 0 then return false end
+    local forward = (direction % 2 == 1 or direction == 8) and 1 or -1
+    local line = (forward > 0 and math.floor(source[along] / GRID) or math.ceil(source[along] / GRID)) * GRID
+    for _, beside in ipairs({ math.floor(source[across] / GRID) * GRID, math.ceil(source[across] / GRID) * GRID }) do
+        local moves = { [across] = beside - source[across], [along] = line - source[along] }
+        local from = { x = position.x + moves.x * NpcMotion.VOXEL_SIZE, y = position.y, z = position.z + moves.y * NpcMotion.VOXEL_SIZE }
+        local to = { x = from.x, y = from.y, z = from.z }
+        local axis = along == "x" and "x" or "z"
+        to[axis] = to[axis] + forward * speed * NpcMotion.VOXEL_SIZE
+        if floor_query(from, to) == nil then return true end
+    end
+    return false
+end
+
 -- Applies one contact reaction: the two timers and the collision class, then the push the guest
 -- performs with the player's direction. The target's object direction, source pixels and authored
 -- position move only when the push was not blocked, and the player's pushed bit is set only then.
@@ -128,6 +149,9 @@ function Reaction.apply(input)
     })
     if not step.ok then
         return failure("shield contact push failed: " .. step.error)
+    end
+    if against_wall(target, push_direction % 0x10, reacted.object_speed, input.floor_query) then
+        step.source_pixels, step.position, step.movement = target.source, target.position, "authored_obstruction"
     end
     local moved = step.source_pixels.x ~= target.source.x or step.source_pixels.y ~= target.source.y
     if moved then

@@ -57,7 +57,7 @@ end
 -- Ticks in one room without another line of the story after which something is wrong.
 local PATIENCE = 15000
 
--- Whether the next blow could kill: the touch of an enemy in the room, the hardest blow taken in it so far, or what no one has shown yet.
+-- Whether the next blow could kill: the touch of an enemy in the room, the hardest blow taken on this map so far, or what no one has shown yet.
 function Player:in_danger(vitals)
     local app, blow = self.app, 0
     for _, target in ipairs(BossFight.objects(app)) do
@@ -78,7 +78,13 @@ function Player:watch()
     self.last_hp = vitals.current_hp
     local place = self:where()
     place = place:match("^%S+")
-    if place ~= self.place then self.place, self.arrived, self.blow = place, self.ticks, 0 end
+    if place ~= self.place then
+        -- The next room of the same map holds the same enemies.
+        if not self.place or place:sub(1, 2) ~= self.place:sub(1, 2) then self.blow = 0 end
+        self.place, self.arrived = place, self.ticks
+    end
+    local boss = self.app.boss_fight and self.app.boss_fight.runtime.hp
+    if boss ~= self.boss_hp then self.boss_hp, self.arrived = boss, self.ticks end
     if self.ticks - self.arrived > PATIENCE then
         self.arrived = self.ticks
         self:fail("nothing goes on here any more")
@@ -284,7 +290,11 @@ function Player:enemies()
     for _, object in ipairs(BossFight.objects(app, true)) do
         local boss = object.boss
         local class = object.collision_flags and math.floor(object.collision_flags / 16)
-        if object.position and (boss or class == 0x9 or class == 0x1 or object.hostile) and (object.current_hp or 1) > 0 and not object.dead
+        -- A mimic plays a chest in the middle of the fight.
+        self.fought = self.fought or setmetatable({}, { __mode = "k" })
+        self.fought[object] = self.fought[object] or class == 0x9
+        local mimic = class == 0xB and self.fought[object]
+        if object.position and (boss or class == 0x9 or class == 0x1 or mimic or object.hostile) and (object.current_hp or 1) > 0 and not object.dead
             and not object.out_of_view and not self:is_proof(object) then
             found[#found + 1] = object
         end
@@ -454,18 +464,33 @@ function Player:carried()
     return self:here().map ~= map or math.abs(now.x - at.x) + math.abs(now.z - at.z) > 2.5
 end
 
+-- Onto the half cells the steps are planned on, as far as nothing stands in the way.
+function Player:square()
+    for _, axis in ipairs({ "x", "z" }) do
+        for _ = 1, 8 do
+            local aside = math.floor(self.app.simulation.position[axis] * 2 + 0.5) / 2 - self.app.simulation.position[axis]
+            if math.abs(aside) < 0.03 or self:busy() then break end
+            self:tick(axis == "x" and (aside > 0 and "right" or "left") or axis == "z" and (aside > 0 and "down" or "up"))
+        end
+    end
+    self:forget()
+end
+
 -- Walks as near to `target` as its feet come, fighting what comes close, and says how far off it still is. It stops when the
 -- game takes the player elsewhere: another map, or another place than a step leads to.
 function Player:walk(target, reach)
     reach = reach or 0.3
     local map = self:here().map
     local function far(position) return math.max(math.abs(position.x - target.x), math.abs(position.z - target.z)) end
-    local vain = 0
+    local vain, been = 0, {}
     for _ = 1, 400 do
         if self:busy() then if self:carried() then return nil end self:make_way() end
         if self:here().map ~= map or self:here().offstage then return nil end
         local at = self.app.simulation.position
         if far(at) <= reach then return far(at) end
+        local here = at.x .. " " .. at.z
+        been[here] = (been[here] or 0) + 1
+        if been[here] % 3 == 2 then self:square() end
         local directions, short = self:path(far, reach)
         if #directions == 0 or vain > 8 then return far(at), short or vain > 8 end
         self:follow(directions)
@@ -639,6 +664,7 @@ end
 
 require("tools.story.skills")(Player)
 require("tools.story.route")(Player)
+require("tools.story.trade")(Player)
 require("tools.story.voyage")(Player)
 require("tools.story.doors")(Player)
 

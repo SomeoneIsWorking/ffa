@@ -1,6 +1,8 @@
 -- The water a chocoboat and the fish swim: the navigation of an object in collision mode 5 (checkTileCollision .water 00:1957).
 -- FFA's live tiles say where it goes and the hand-designed stage how high the water lies there. It answers
 -- the walk's own queries (love/world/walkability.lua), so the simulation asks it in the terrain's place.
+local RoundWorld = require("love.world.round_world")
+
 local Water = {}
 Water.__index = Water
 
@@ -18,8 +20,11 @@ function Water.swims(word, tile_y)
     return bits == 3 or bits == (tile_y % 2 == 0 and 2 or 1)
 end
 
--- The attribute word of an 8px tile of the map, or nil off its rooms.
+-- The attribute word of an 8px tile of the map, or nil off its rooms. The sea goes round the world.
 function Water:word(tile_x, tile_y)
+    if self.terrain.round then
+        tile_x, tile_y = tile_x % (RoundWorld.COLUMNS * 2), tile_y % (RoundWorld.ROWS * 2)
+    end
     local room = { x = math.floor(tile_x / ROOM_COLUMNS), z = math.floor(tile_y / ROOM_ROWS) }
     return self.terrain:has_room(self.terrain.map, room) and self.word_at(room, tile_x % ROOM_COLUMNS, tile_y % ROOM_ROWS) or nil
 end
@@ -62,6 +67,10 @@ function Water:floor_for_step(from, destination)
     end
     local place = { x = ahead(destination.x, from.x), z = ahead(destination.z, from.z) }
     return self:open_at(place) and self:floor_at(destination) or nil
+end
+
+function Water:inside(position)
+    return self.terrain:inside(position)
 end
 
 function Water:room_position(position)

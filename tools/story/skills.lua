@@ -2,6 +2,7 @@
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local NativeMenu = require("love.game.native_menu")
 local PushObject = require("love.app.push_object")
+local Boxes = require("tools.story.boxes")
 
 local Skills = {}
 
@@ -97,44 +98,49 @@ function Skills:switch(x, z, tile_x, tile_y, shows_x, shows_y)
     self:fail("the switch (%d,%d) of (%d,%d) does nothing", tile_x, tile_y, x, z)
 end
 
--- Pushes a statue, snowman or empty chest of the room onto a tile, which holds the switch there down; more tiles are
--- the way it takes from there, for it cannot turn everywhere.
-function Skills:push(x, z, tile_x, tile_y, ...)
-    local goal, turned = self:spot(x, z, tile_x, tile_y), false
-    local ways, on = { ... }, 1
-    -- The one nearest to that tile, but for those that hold down another.
+-- The things of the room that can be pushed and hold down nothing yet, the nearest to `goal` first.
+function Skills:loose(goal)
     self.placed = self.placed or {}
-    local thing, least
+    local function far(thing) return math.abs(thing.position.x - goal.x) + math.abs(thing.position.z - goal.z) end
+    local things = {}
     for _, target in ipairs(self.app.targets) do
-        if target.position and PushObject.is_pushable(target) and not self.placed[target] then
-            local far = math.abs(target.position.x - goal.x) + math.abs(target.position.z - goal.z)
-            if not least or far < least then thing, least = target, far end
-        end
+        if target.position and PushObject.is_pushable(target) and not self.placed[target] then things[#things + 1] = target end
     end
+    table.sort(things, function(one, other) return far(one) < far(other) end)
+    return things
+end
+
+-- Pushes a statue, snowman or empty chest of the room onto a tile, which holds the switch there down: the nearest that has a way there.
+-- What rides a moving floor has no way to plan: the nearest is then pushed straight at it, one way and then the other.
+-- With `others` to be had it is left alone instead, and the answer is nil.
+function Skills:push(x, z, tile_x, tile_y, others)
+    local goal, room, thing = self:spot(x, z, tile_x, tile_y), { x = x, z = z }, nil
+    local turned, things = false, self:loose(goal)
+    for _, one in ipairs(things) do
+        if Boxes.next_push(self, one, goal, room) then thing = one break end
+    end
+    thing = thing or things[1]
     local function object()
         if not (thing and thing.position) then self:fail("nothing to push here") end
         return thing
     end
-    for _ = 1, 24 + 12 * #ways do
+    for _ = 1, 40 do
         local at = object().position
-        local dx, dz = goal.x - at.x, goal.z - at.z
-        if math.abs(dx) < 0.1 and math.abs(dz) < 0.1 then
+        if math.abs(goal.x - at.x) < 0.1 and math.abs(goal.z - at.z) < 0.1 then
+            self.placed[thing] = true
             self:forget()
-            tile_x, tile_y, on = ways[on], ways[on + 1], on + 2
-            if not tile_x then
-                self.placed[thing] = true
-                return self:say("pushed onto (%g,%g)", goal.x % 10 - 0.5, goal.z % 8 - 0.5)
-            end
-            goal, turned = self:spot(x, z, tile_x, tile_y), false
-            dx, dz = goal.x - at.x, goal.z - at.z
+            self:say("pushed onto (%d,%d)", tile_x, tile_y)
+            return true
         end
-        local across = math.abs(dx) >= 0.1 and (not turned or math.abs(dz) < 0.1)
-        local way = across and { dx > 0 and 1 or -1, 0, dx > 0 and "right" or "left" } or { 0, dz > 0 and 1 or -1, dz > 0 and "down" or "up" }
+        local way = Boxes.next_push(self, thing, goal, room)
+        if not way and others then return nil end
+        way = way or Boxes.straight(thing, goal, turned)
+        local across, ends = way[1] ~= 0, way[4]
         self:walk({ x = at.x - way[1] * 1.3, z = at.z - way[2] * 1.3 }, 0.4)
         local still = 0
         for _ = 1, 400 do
             local pushed, me = object().position, self.app.simulation.position
-            local off = across and goal.x - pushed.x or goal.z - pushed.z
+            local off = across and ends.x - pushed.x or ends.z - pushed.z
             if math.abs(off) < 0.05 or still > 40 or self:busy() then break end
             local aside = across and pushed.z - me.z or pushed.x - me.x
             if math.abs(aside) > 0.3 then self:tick(across and (aside > 0 and "down" or "up") or (aside > 0 and "right" or "left"))
@@ -277,23 +283,25 @@ function Skills:drink_magic()
     self:say("magic back to %d", mana.current_mana)
 end
 
--- One tick of getting in line with an enemy and casting at it; `casts` counts the spells each has had.
-function Skills:cast_toward(enemy, casts)
+-- One tick of getting in line with an enemy and casting at it; `casts` counts the spells each has had. The spell waits until the
+-- enemy stands where it is `wanted`.
+function Skills:cast_toward(enemy, casts, wanted)
     local at = self.app.simulation.position
     local dx, dz = enemy.position.x - at.x, enemy.position.z - at.z
     local across, down = dx > 0 and "right" or "left", dz > 0 and "down" or "up"
     local far, near = across, down
     if math.abs(dz) > math.abs(dx) then dx, dz, far, near = dz, dx, down, across end
     if math.abs(dz) > 0.4 then self:tick(near)
-    elseif math.abs(dx) > 5 then self:tick(far)
+    elseif math.abs(dx) > 3 then self:tick(far)
     else
         self:tick(far)
         self:drink_magic()
-        if self.app.simulation.facing == FACING[far] and (self.cast_at or 0) + 45 < self.ticks then
+        if self.app.simulation.facing == FACING[far] and (self.cast_at or 0) + 45 < self.ticks
+            and (not wanted or wanted(enemy)) then
             self.cast_at = self.ticks
-            -- One that three casts leave as it is stands behind something.
+            -- One that four casts leave as it is stands behind something.
             casts[enemy] = (casts[enemy] or 0) + 1
-            if casts[enemy] % 3 == 0 then self.beyond = self.beyond or {} self.beyond[enemy] = self.ticks + 1500 end
+            if casts[enemy] % 4 == 0 then self.beyond = self.beyond or {} self.beyond[enemy] = self.ticks + 300 end
             self:tick("v")
         else self:tick() end
     end
@@ -301,10 +309,10 @@ end
 
 -- Turns an enemy into a snowman, which can be pushed, and beats the others unless it is to `spare` them, going to and
 -- fro between those places for more: one pushed into an enemy goes with it.
-function Skills:freeze(count, spare)
+function Skills:freeze(count, spare, wanted)
     self:equip("Ice")
     local casts, rounds = {}, 0
-    for _ = 1, 4000 do
+    for _ = 1, 8000 do
         if self:busy() then self:settle() end
         local stand = 0
         for _, target in ipairs(self.app.targets) do
@@ -312,15 +320,70 @@ function Skills:freeze(count, spare)
         end
         if stand >= (count or 1) then self:say("%d frozen", stand) return spare or self:fight(3000) end
         local enemy = self:threat(20)
-        for _ = 1, 90 do if enemy then break end self:tick() enemy = self:threat(20) end
+        for _ = 1, 320 do if enemy then break end self:tick() enemy = self:threat(20) end
         if not enemy and spare and rounds < 6 then
             -- Others come where the player is far from.
             rounds = rounds + 1
             self:walk(spare[rounds % #spare + 1])
+            for _ = 1, 60 do self:tick() end
         elseif not enemy then self:fail("nobody is left to freeze") end
-        if enemy then self:cast_toward(enemy, casts) end
+        if enemy then self:cast_toward(enemy, casts, wanted) end
     end
     self:fail("the spell freezes nobody")
+end
+
+-- Does something in a room until it is done with the player still there: a blow can throw a hero back onto the stairs he came by.
+-- `enter` leads there when the rooms before it have to be set up for it.
+function Skills:within(map, x, z, deed, enter)
+    for _ = 1, 6 do
+        if enter and not self:at(map, x, z) then enter() else self:go(map, x, z) end
+        deed()
+        if self:at(map, x, z) then return end
+    end
+    self:fail("%02X(%d,%d) never lets the player finish", map, x, z)
+end
+
+-- Breaks what stands on a tile, coming at it in this direction.
+function Skills:shatter(x, z, tile_x, tile_y, direction)
+    local step, at = Boxes.STEPS[direction], self:spot(x, z, tile_x, tile_y)
+    self:equip("Star")
+    for _ = 1, 6 do
+        self:walk({ x = at.x - step[1] * 1.2, z = at.z - step[2] * 1.2 }, 0.3)
+        self:tick(direction)
+        self:tick(direction, "z")
+        for _ = 1, 60 do self:tick() end
+        self:forget()
+        local whole = false
+        for _, thing in ipairs(self.app.targets) do
+            whole = whole or thing.position and PushObject.is_pushable(thing)
+                and math.abs(thing.position.x - at.x) + math.abs(thing.position.z - at.z) < 0.6
+        end
+        if not whole then return self:say("(%d,%d) is free again", tile_x, tile_y) end
+    end
+    self:fail("what stands on (%d,%d) does not break", tile_x, tile_y)
+end
+
+-- Makes snowmen, going to and fro between `places`, until one can be pushed onto the tile, and pushes it there.
+function Skills:hold_down(x, z, tile_x, tile_y, places)
+    local goal, room = self:spot(x, z, tile_x, tile_y), { x = x, z = z }
+    self.gentle = true
+    for _ = 1, 6 do
+        local things = self:loose(goal)
+        for _, thing in ipairs(things) do
+            if Boxes.next_push(self, thing, goal, room) and self:push(x, z, tile_x, tile_y, true) then return end
+        end
+        self.gentle = nil
+        local stand = #things
+        for _ in pairs(self.placed) do stand = stand + 1 end
+        local asked = {}
+        self:freeze(stand + 1, places, function(enemy)
+            local at = Boxes.key(enemy.position)
+            if asked[at] == nil then asked[at] = Boxes.next_push(self, { position = enemy.position }, goal, room) ~= nil end
+            return asked[at]
+        end)
+        self.gentle = true
+    end
+    self:fail("nothing can be pushed onto (%d,%d)", tile_x, tile_y)
 end
 
 -- A puzzle that can go wrong, tried again after `leave` has taken the player out of its room.
@@ -406,7 +469,8 @@ function Skills:chain(x, z, tile_x, tile_y, button)
         self:tick(button, "z")
         for _ = 1, 90 do self:tick() end
         local at = self.app.simulation.position
-        if math.abs(at.x - from.x) + math.abs(at.z - from.z) > 0.8 then
+        local way = Boxes.STEPS[button]
+        if (at.x - from.x) * way[1] + (at.z - from.z) * way[2] > 0.8 then
             self:forget()
             self:say("the chain pulls the hero over")
             -- In a fight it would throw itself at posts.
@@ -429,15 +493,6 @@ function Skills:open_chest(what, kind)
     self:say("found %s", what or "something")
 end
 
--- Gold that a price asks for and the purse lacks is given, and counted.
-function Skills:afford(price)
-    local progression = self.app.progression
-    if progression.money < price then
-        self.given_gold = (self.given_gold or 0) + price - progression.money
-        progression.money = price
-    end
-end
-
 -- Carried round by a floor, throws the chain toward `button` on passing the tile, and is pulled off to the post there.
 function Skills:chain_in_passing(x, z, tile_x, tile_y, button)
     self:equip("Chain")
@@ -455,31 +510,5 @@ function Skills:chain_in_passing(x, z, tile_x, tile_y, button)
     self:fail("the floor never brings the hero past (%d,%d)", tile_x, tile_y)
 end
 
--- Buys from the salesman here, `wanted` as { name, count, price }, the price for things of one name. What he offers first is taken: yes is the answer to everything.
-function Skills:buy(...)
-    local window = self.app.shop_window
-    for _, want in ipairs({ ... }) do
-        for _ = 1, want[2] do
-            self:walk_into(self:person(1), function() return self:busy() ~= nil end)
-            for _ = 1, 3000 do
-                if window:is_open() then break end
-                press(self, "z")
-                for _ = 1, 8 do self:tick() end
-            end
-            if not window:is_open() then self:fail("no shop opens") end
-            local row, entry
-            for index, candidate in ipairs(window.stock) do
-                if candidate.name and candidate.name:gsub("%s+$", "") == want[1] and (not want[3] or candidate.price == want[3]) then row, entry = index, candidate end
-            end
-            if not row then self:fail("%s is not sold here", want[1]) end
-            self:afford(entry.price)
-            press(self, "z")
-            while window.cursor ~= row do press(self, "down") end
-            press(self, "z")
-            self:settle()
-        end
-        self:say("bought %d %s", want[2], want[1])
-    end
-end
-
+-- Trade is tools/story/trade.lua.
 return function(Player) for name, skill in pairs(Skills) do Player[name] = skill end end

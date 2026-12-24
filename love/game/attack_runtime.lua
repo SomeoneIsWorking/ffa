@@ -462,7 +462,7 @@ function AttackRuntime:_placement_verdict(slot, candidate)
         return { allowed = false, error = "attack record collision preflight returned an invalid result" }
     end
     if collision.pull and self.hooks.pull_player then
-        self:_place_player(self.hooks.pull_player(), self.player.facing)
+        self:_place_player(self.hooks.pull_player(collision.source_tile), self.player.facing)
     end
     if collision.script and self.hooks.run_script then self.hooks.run_script(collision.script) end
     return collision
@@ -522,6 +522,9 @@ end
 function AttackRuntime:_strike(attack)
     self.last_error = nil
     self.collision_scans = self.collision_scans + 1
+    -- What heals or refreshes sparkles on the player and strikes nobody. FFA lets it strike whoever stands on the very same pixel,
+    -- and then reads a frame past the end of its table.
+    if object_class(attack.collision_flags) == AttackRuntime.SPELL_CLASS and not self.spell_attack then return end
     local ice = attack.collision_flags == AttackRuntime.ICE_CLASS
     local targets = self.targets
     if ice then
