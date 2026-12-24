@@ -171,7 +171,7 @@ local chapters = {
         player:chain(9, 13, 3, 4, "down")
         player:go(0x00, 10, 15)
         player:leave(10, 15, 2, 2, { 0x02, 0, 0 })
-        player:buy({ "Oil", 1, 500 }, { "Mattok", 2, 60 }, { "Key", 4 })
+        player:buy({ "Oil", 1, 500 }, { "Mattok", 4, 60 }, { "Key", 4 })
         player:go_out(0x00, 10, 15)
         player:chain(10, 14, 5, 6, "up")
         -- Out of the wood north to the dwarfs' cave.

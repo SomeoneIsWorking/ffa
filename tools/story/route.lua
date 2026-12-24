@@ -206,7 +206,8 @@ end
 function Route:win_door(index)
     local here, side = self:here().room, self:side(index)
     local function open() return math.floor(self.app.room_session.doors.states / 2 ^ (index - 1)) % 2 == 1 end
-    self:clear()
+    -- One out of reach need not keep a secret wall shut.
+    self:fight(6000)
     for try = 1, 8 do
         if open() then self:say("a hidden way opens") return true end
         self:walk({ x = here.x * 10 + side.x, z = here.z * 8 + side.z + (side.dx ~= 0 and (try % 2) * 0.5 - 0.5 or 0) }, 0.3)
@@ -216,7 +217,7 @@ function Route:win_door(index)
         self:tick(side.key, button)
         for _ = 1, 90 do self:tick() end
         if self:busy() then self:settle() end
-        if #self:enemies() > 0 then self:clear() end
+        if self:threat(2) then self:fight(600) end
     end
     return open()
 end

@@ -66,16 +66,26 @@ end
 
 -- A tile script that something other than the player set off, run once the tick is over: the first one of the tick
 -- (runScriptByIndex 00:31AD drops the rest).
-function RoomTouch.queue(app, story, trigger)
+-- `lasting`: happens once only, like a death, and waits for a script that comes in between.
+function RoomTouch.queue(app, story, trigger, lasting)
     if not app.queued_story and not RoomFlow.script_running(app) then
-        app.queued_story = { story = story, trigger = trigger }
+        app.queued_story = { story = story, trigger = trigger, room = lasting and app.room_session.current }
     end
+end
+
+-- Before the move, what has waited since an earlier tick: a shut door the hero leans on takes every tick it can get (issue 0234).
+function RoomTouch.start_waiting(app)
+    if app.queued_story and app.queued_story.waited then RoomTouch.start_queued(app) end
 end
 
 function RoomTouch.start_queued(app)
     local queued = app.queued_story
     app.queued_story = nil
-    if not queued or RoomFlow.script_running(app) then return end
+    if not queued or queued.waited and queued.room ~= app.room_session.current then return end
+    if RoomFlow.script_running(app) then
+        if queued.room then queued.waited, app.queued_story = true, queued end
+        return
+    end
     local started = RoomFlow.start_story(app, app.room_session.current, queued.story, queued.trigger)
     assert(started.ok, started.error)
 end

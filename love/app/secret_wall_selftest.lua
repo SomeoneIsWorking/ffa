@@ -50,6 +50,23 @@ local function assert_leaning_keeps_it(filesystem, rom)
     end
 end
 
+-- The door's script runs on every other tick while the hero leans on the wall; a press opens it on either (issues 0233, 0234).
+local function assert_press_while_leaning(filesystem, rom)
+    for lean = 60, 61 do
+        local app = Activation.new_session(filesystem, rom)
+        Activation.finish_story(app)
+        assert(RoomLoad.place(app, { map = 0x09, room_x = 3, room_y = 2, tile_x = 4, tile_y = 7 }).ok)
+        assert(RoomFlow.activate(app, true).ok)
+        Activation.finish_story(app)
+        send_monsters_away(app)
+        app.inventory:give_item(MATTOCK)
+        app.input:keypressed("left"); step(app, lean)
+        app.input:keypressed("s"); step(app); app.input:keyreleased("s")
+        for _ = 1, 300 do if open(app) then break end step(app) end
+        assert(open(app), "a Mattock swung while leaning on the wall leaves it shut")
+    end
+end
+
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     Activation.finish_story(app)
@@ -81,6 +98,7 @@ function Selftest.run(filesystem, rom)
     room = app.world:room_position(app.simulation.position)
     assert(room.x == 3 and room.z == 2, "and comes back past the new keeper")
     assert_leaning_keeps_it(filesystem, rom)
+    assert_press_while_leaning(filesystem, rom)
     return true
 end
 

@@ -8,7 +8,8 @@ local NpcDeathScript = {}
 
 local ENEMY, STRUCK = 0x90, 0x10
 
--- `deaths` are NpcRuntime:tick's. A script that starts while one runs is dropped, as runScriptByIndex 00:31AD does.
+-- `deaths` are NpcRuntime:tick's. A script that starts while one runs is dropped, as runScriptByIndex 00:31AD does;
+-- one that starts in the same tick only holds it up.
 function NpcDeathScript.queue(app, deaths)
     for _, death in ipairs(deaths) do
         local class = death.collision_flags - death.collision_flags % 0x10
@@ -16,7 +17,7 @@ function NpcDeathScript.queue(app, deaths)
             local story, story_error = Scripts.story_for_index(app.rom_bytes, death.script_index)
             assert(story, story_error)
             if Scripts.runs_story(story) then
-                RoomTouch.queue(app, story, { player_facing = death.direction % 0x10, collision_flags = death.collision_flags })
+                RoomTouch.queue(app, story, { player_facing = death.direction % 0x10, collision_flags = death.collision_flags }, true)
             end
         end
     end

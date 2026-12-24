@@ -43,7 +43,9 @@ function Input:keypressed(key)
     local bit = KEY_BITS[key]
     if bit and not self:is_held(bit) then
         self.held_buttons = self.held_buttons + bit
-        self.newly_pressed_buttons = self.newly_pressed_buttons + bit
+        if math.floor(self.newly_pressed_buttons / bit) % 2 == 0 then
+            self.newly_pressed_buttons = self.newly_pressed_buttons + bit
+        end
     end
 end
 
@@ -107,6 +109,11 @@ function Input:consume_frame()
     }
     self.newly_pressed_buttons = 0
     return frame
+end
+
+-- Leaves the presses of a frame nobody could use to the next one.
+function Input:give_back(frame)
+    self.newly_pressed_buttons = frame.newly_pressed_buttons
 end
 
 return Input

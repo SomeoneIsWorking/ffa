@@ -80,7 +80,10 @@ end
 
 -- Returns whether any rung holds this tick. An open menu, the level-up and the status rungs are not gated on the story.
 function ModalLadder.advance(app, frame)
+    local session = app.room_story_session
+    local begun = session and session ~= app.last_story_session
     local story_active = RoomFlow.advance_story(app)
+    app.last_story_session = session
     local chest_active = not story_active and RoomFlow.advance_chest(app)
     local message_active = not story_active and not chest_active and ModalLadder.advance_message(app)
     local menu_active = not chest_active and not message_active and ModalLadder.advance_player_menu(app, frame, story_active)
@@ -89,6 +92,11 @@ function ModalLadder.advance(app, frame)
         and ModalLadder.advance_level_up(app, frame)
     local status_active = not chest_active and not message_active and not menu_active and not level_up_active
         and PlayerStatusFlow.advance_window(app, app.input.held_buttons)
+    -- A shut door runs its script again and again while the hero leans on it, each time for one tick: a button pressed on such a
+    -- tick is not lost (issue 0233).
+    if begun and story_active and not menu_active and not level_up_active and not status_active and not session:is_active() then
+        app.input:give_back(frame)
+    end
     return story_active or chest_active or message_active or menu_active or level_up_active or status_active
 end
 

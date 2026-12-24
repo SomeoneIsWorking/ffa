@@ -562,8 +562,8 @@ function Skills:ride_to(x, z, weapon, levers)
     local map, before = self:here().map, {}
     for index, lever in ipairs(levers) do before[index] = tile_word(self, lever[1], lever[2], lever[5], lever[6]) end
     self:equip(weapon)
-    local swung, passes = {}, {}
-    for _ = 1, 12000 do
+    local swung, passes, still, last = {}, {}, 0, nil
+    for _ = 1, 40000 do
         if self:busy() then self:settle() end
         if self:here().map ~= map or self:at(map, x, z) and not self.app.simulation.slide then self:say("off the cart") return end
         -- A blow knocks the hero off the rail.
@@ -585,6 +585,11 @@ function Skills:ride_to(x, z, weapon, levers)
                 swung[index] = nil
             end
         end
+        -- Caught between two rails the hero goes the way they face.
+        local at = self.app.simulation.position
+        still = last and last.x == at.x and last.z == at.z and still + 1 or 0
+        last = at
+        if still > 30 then button = ({ "left", "right", "up", "down" })[math.floor(still / 20) % 4 + 1] end
         self:tick(button, swing and "z" or nil)
     end
     self:fail("the cart never comes to (%d,%d)", x, z)
