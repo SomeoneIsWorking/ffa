@@ -139,6 +139,8 @@ return {
         end, function() end)
     end },
     { name = "Kary", play = function(player)
+        player:go(0x0A, 4, 3)
+        player:over_the_belts()
         player:go(0x0A, 1, 4)
         player:chain(1, 4, 6, 4, "left")
         player:chain(1, 4, 2, 1, "right")

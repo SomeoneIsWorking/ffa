@@ -202,12 +202,12 @@ function Route:plan(map, x, z, struck)
     return first, start
 end
 
--- Opens a side that looks shut: beats the room's enemies, then breaks the wall.
-function Route:win_door(index)
+-- Opens a side that looks shut: beats the room's enemies, unless the hero is to go `straight` on, then breaks the wall.
+function Route:win_door(index, straight)
     local here, side = self:here().room, self:side(index)
     local function open() return math.floor(self.app.room_session.doors.states / 2 ^ (index - 1)) % 2 == 1 end
     -- One out of reach need not keep a secret wall shut.
-    self:fight(6000)
+    if not straight then self:fight(6000) end
     for try = 1, 8 do
         if open() then self:say("a hidden way opens") return true end
         self:walk({ x = here.x * 10 + side.x, z = here.z * 8 + side.z + (side.dx ~= 0 and (try % 2) * 0.5 - 0.5 or 0) }, 0.3)
@@ -217,7 +217,7 @@ function Route:win_door(index)
         self:tick(side.key, button)
         for _ = 1, 90 do self:tick() end
         if self:busy() then self:settle() end
-        if self:threat(2) then self:fight(600) end
+        if not straight and self:threat(2) then self:fight(600) end
     end
     return open()
 end

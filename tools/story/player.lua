@@ -128,7 +128,7 @@ end
 
 -- Reads and waits until the player can walk again, or the game is over.
 function Player:settle(limit)
-    local free = 0
+    local free, loose = 0, 0 -- a floor pressing the hero on a shut door starts its empty script every other tick
     if self:busy() then
         self.stories = (self.stories or 0) + 1
         self:forget()
@@ -136,8 +136,8 @@ function Player:settle(limit)
     for tick = 1, limit or self.patience or 12000 do
         if self:ended() then return true end
         local busy = self:busy()
-        free = busy and 0 or free + 1
-        if free > 4 then return true end
+        free, loose = busy and 0 or free + 1, loose + (busy and 0 or 1)
+        if free > 4 or loose > 60 then return true end
         if busy == "names" then
             if tick % 40 == 20 then self:tick("z") elseif tick % 40 == 0 then self:tick("m") else self:tick() end
         elseif busy == "shop" then

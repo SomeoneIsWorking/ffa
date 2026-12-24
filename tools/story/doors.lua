@@ -116,6 +116,47 @@ function Doors:cross(side)
     return false
 end
 
+-- The running floors of Kary's cave, 0A(4,3) to the wall between 0A(2,4) and 0A(1,4), as the makers meant them (seen in a recording
+-- of the original): each room has a post, and the chain pulls the hero off the belt to it.
+function Doors:over_the_belts()
+    for _ = 1, 6 do
+        if self:at(0x0A, 4, 4) or self:press_through(SIDES[4]) then break end
+    end
+    if self:at(0x0A, 4, 4) then
+        self:drift()
+        if self:at(0x0A, 4, 4) and self.app.simulation.position.x % 10 > 4.9 then self:chain(4, 4, 6, 1, "left", true) end
+    end
+    for try = 0, 15 do
+        self:go(0x0A, 3, 4)
+        self:equip("Chain")
+        if self:win_door(2) then
+            self:equip("Chain")
+            if self:press_through(SIDES[2]) and self:off_the_ring(6.5 - try % 9 * 0.25)
+                and self:win_door(2, true) and self:press_through(SIDES[2]) then return end
+        end
+    end
+    self:fail("the belts carry the hero back")
+end
+
+-- The belt round the idols of 0A(2,4) runs west below them: a throw from there at `from`, in cells from the room's west.
+function Doors:off_the_ring(from)
+    local simulation = self.app.simulation
+    for _ = 1, 200 do
+        if not self:at(0x0A, 2, 4) then return false end
+        local at = simulation.position
+        if simulation.slide == "west" and at.z % 8 > 5.2 and at.x % 10 <= from then
+            self:tick("left", "z")
+            for _ = 1, 90 do self:tick() end
+            break
+        end
+        self:tick("left") -- a ride turns nobody
+    end
+    if not self:at(0x0A, 2, 4) or simulation.slide or simulation.position.x % 10 > 3 then return false end
+    self:forget()
+    self:say("the chain pulls the hero off the belt")
+    return true
+end
+
 -- Out of a house by the way out in its near wall.
 function Doors:go_out(map, x, z)
     local from = self:where()
