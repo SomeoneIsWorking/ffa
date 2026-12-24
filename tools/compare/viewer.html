@@ -12,10 +12,12 @@
   figure { margin: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .screen { position: relative; flex: 1; min-height: 0; background: #000; }
   video, img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-  #ours, #picture1 { image-rendering: auto; }
+  #ours, #picture1, #picture2 { image-rendering: auto; }
   .none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); background: #000; }
   [hidden] { display: none !important; }
   .scenes main { grid-template-columns: 1fr 1fr; }
+  .scenes.pictures main { grid-template-columns: 1fr 1fr 1fr; }
+  body:not(.pictures) #adventures { display: none; }
   figcaption { display: flex; gap: 12px; padding: 6px 2px 0; }
   figcaption span { color: var(--dim); font-variant-numeric: tabular-nums; }
   .waits { color: var(--mark) !important; margin-left: auto; visibility: hidden; }
@@ -29,7 +31,8 @@
   #marks i { position: absolute; width: 2px; height: 8px; background: var(--dim); }
   #clock, #count { font-variant-numeric: tabular-nums; margin-left: auto; color: var(--dim); }
   select { max-width: 60vw; }
-  @media (orientation: portrait) { main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
+  @media (orientation: portrait) { main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+    .scenes.pictures main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr 1fr; } }
 </style>
 <main>
   <figure><div class="screen"><video id="original" src="original/film.webm" muted playsinline preload="auto"></video>
@@ -38,6 +41,8 @@
   <figure><div class="screen"><video id="ours" src="ours.webm" muted playsinline preload="auto"></video>
       <img id="picture1" alt="The room in our game" hidden><div class="none" id="none1" hidden></div></div>
     <figcaption>Ours <span id="room1"></span><span id="help"></span><span class="waits" id="waits1">waits for the original</span></figcaption></figure>
+  <figure id="adventures"><div class="screen"><img id="picture2" alt="The room in Adventures of Mana"><div class="none" id="none2"></div></div>
+    <figcaption>Adventures of Mana, 2016 <span>from our camera's angle</span></figcaption></figure>
 </main>
 <footer>
   <div id="marks"></div>
@@ -98,7 +103,7 @@ function clock(value) {
   const s = Math.floor(value), two = n => String(n).padStart(2, "0");
   return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
 }
-// Scene by scene: a room's two pictures, or both visits to it from the moment each hero comes in, again and again.
+// Scene by scene: a room's three pictures, or both visits to it from the moment each hero comes in, again and again.
 let scene = 0, scenic = false, gone = 0;
 function sceneSpans() { return story.scenes[scene].visits.map(visit => visit ? visit[1] - visit[0] : 0); }
 function scenePlaces() {
@@ -125,6 +130,11 @@ function goTo(index) {
     $("none" + side).textContent = "This room is missing here.";
     $("room" + side).textContent = "room " + one.room + (films && !one.visits[side] ? " (its player never comes here)" : "");
   });
+  if (one.pictures[2]) $("picture2").src = one.pictures[2];
+  $("picture2").hidden = !one.pictures[2];
+  $("none2").hidden = Boolean(one.pictures[2]);
+  $("none2").textContent = "Adventures of Mana has no room known to match this one.";
+  document.body.classList.toggle("pictures", scenic && !films);
   // The next scene's pictures are fetched ahead.
   for (const picture of story.scenes[scene + 1]?.pictures ?? []) if (picture) new Image().src = picture;
 }

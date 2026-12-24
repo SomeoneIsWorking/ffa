@@ -1,4 +1,4 @@
-"""The scenes of the comparison: every room, with both games' pictures of it and, where both players came by, both films of it."""
+"""The scenes of the comparison: every room, with the pictures of it and, where both players came by, both films of it."""
 
 from __future__ import annotations
 
@@ -7,6 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PLACES = {"00": "the land", "01": "gardens, caves and heights", "0E": "towns and ruins", "0F": "the coast, the tower and the castle"}
+
+# Our two games, and Adventures of Mana for a third opinion.
+PICTURED = ("original", "ours", "aom")
 
 Moment = tuple[float, str, str]
 Visit = tuple[float, float]
@@ -49,7 +52,7 @@ def best(room: str, sides: list[dict[str, list[Visit]]], pairs: list[tuple[Momen
 
 def scenes(folder: Path, sides: list[dict[str, list[Visit]]], pairs: list[tuple[Moment, Moment]]) -> list[dict]:
     """Every room of our game or of either film, in the order of our story, those nobody enters last."""
-    pictures = [{path.stem for path in (folder / "rooms" / side).glob("*.png")} for side in ("original", "ours")]
+    pictures = [{path.stem for path in (folder / "rooms" / side).glob("*.png")} for side in PICTURED]
     names, found = dungeon_names(), []
     rooms = {re.sub(r"(\w+)-(\d+)-(\d+)", r"\1(\2,\3)", stem) for stem in pictures[1]} | set(sides[0]) | set(sides[1])
     for room in rooms:
@@ -59,7 +62,7 @@ def scenes(folder: Path, sides: list[dict[str, list[Visit]]], pairs: list[tuple[
             continue
         found.append({"room": room, "place": names.get(room) or PLACES.get(room[:2], "elsewhere"),
                       "pictures": [f"rooms/{side}/{stem}.png" if stem in have else None
-                                   for side, have in zip(("original", "ours"), pictures)],
+                                   for side, have in zip(PICTURED, pictures)],
                       "visits": best(room, sides, pairs)})
 
     def order(scene: dict) -> tuple:

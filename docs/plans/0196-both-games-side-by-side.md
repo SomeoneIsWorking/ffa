@@ -31,9 +31,13 @@ The user (the same day): "The reason I asked for a side by side player is to com
 4. **The viewer** is a page (`env-assets/compare/index.html`, opened in a browser): original left, ours right, one slider over the whole
    game with its chapters marked, play, pause, 1x to 8x, last and next moment, a list of chapters, and waiting or stretching time.
 
-5. **Scene by scene**: every room of our game, in our story's order and then those neither player enters, as two pictures (the
+5. **Scene by scene**: every room of our game, in our story's order and then those neither player enters, as pictures (the
    original's drawn from the ROM, ours by the shipping App standing in the room, `tools/compare_rooms.py`) or as both films of that room,
    from the moment each hero comes in, over and over.
+6. **Adventures of Mana as the third picture** of a scene (the user: "lay all 3 games side by side on all parts and compare"), for what a thing is and
+   how high it lies. `tools/compare_rooms.py --aom APK` reads the user's own copy as data (`tools/compare/aom_archive.py`: rooms, what stands in
+   them, textures, two of them blended on the ground) and draws each room from our camera's angle (`tools/compare/aom_draw.py`). Which of its rooms
+   remakes which of FFA's is in `tools/compare/aom_rooms.txt`: all of map `$00`, 340 of the others. Nothing of it goes into the game or into git.
 
 ## Limits
 

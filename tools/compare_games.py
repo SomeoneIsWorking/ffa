@@ -184,7 +184,8 @@ def main() -> int:
     (FOLDER / "index.html").write_text(page)
     print(f"{len(points)} shared moments over {points[-1][0] / 60:.0f} and {points[-1][1] / 60:.0f} minutes, "
           f"{len(films)} chapters: {(FOLDER / 'index.html').relative_to(ROOT)}")
-    print(f"{len(listed)} scenes: {sum(all(one['pictures']) for one in listed)} with both pictures, "
+    print(f"{len(listed)} scenes: {sum(all(one['pictures'][:2]) for one in listed)} with both games' pictures, "
+          f"{sum(bool(one['pictures'][2]) for one in listed)} with Adventures of Mana's, "
           f"{sum(all(one['visits']) for one in listed)} with both films")
     if args.clip:
         minute, long = args.clip.split(":")
