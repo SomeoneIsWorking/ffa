@@ -21,7 +21,7 @@
 #   1 at x 151-156; sea from x 157. The rock is the southern half of two ridges that FFA begins at rows 84-86. The next sheet ends with z 86;
 #   the marsh and plain north of it are -1, so the ridges' northern edge there should be 0 to 1. x 129 is the south-eastern sheet's (3).
 # - West, x 90: hill 1 to 2 at z 94-96, wood, river at z 108, rock 1 to 2 at z 109-116, 3 at z 119-121, sand, sea from z 123.
-# - South: sea to z 132, the edge of the world, with a range at x 134-157. East: sea to x 169.
+# - South: sea to z 132, where the land goes on at the north of the map (the world is round, issue 0214), with a range at x 140-157. East: sea to x 169.
 stage farsoutheast map=00 rooms=9,12:15,15+13,11:15,11 origin=90,87 colours=hillside
 
 colour castle $55 $54 $09 $0a $58 $79 $1f $23
@@ -46,6 +46,9 @@ area k farsoutheast-knoll-2 0 $00 -1 walk
 area l farsoutheast-knoll-3 0.5 $00 -1 walk
 area m farsoutheast-knoll-4 1 $00 -1 walk
 # Wendel's quay, and the yard behind its front.
+area 4 farsoutheast-rise-1 -0.5 $00 -1 walk
+area 5 farsoutheast-rise-2 0 $00 -1 walk
+area 6 farsoutheast-rise-3 0.5 $00 -1 walk
 area i farsoutheast-quay 0 $00 -1 walk face=$23
 area u farsoutheast-court 0 $58 - rock face=$23
 area v farsoutheast-yard -1 $00 - rock
@@ -97,13 +100,13 @@ plan 120  33311p12222vvv1ss~~~~~~sssss23332sssss~~~~~~vvv33331ppp~ppxxxpppppp~~~
 plan 121  331ppppp222ppppss~~~~~~~sssssssssssss~~~~~~ppppp333pppp~pppppppppp~~~~~~~~~~~~~~
 plan 122  11ssspppppppppsss~~~~~~~~sssssssssss~~~~~~ppppppppppppp~~~~~~~~~~~~~~~~~~~~~~~~~
 plan 123  ~~ssssssssssssss~~~~~~~~~~sssssss~~~~~~~~~0ppppppppppppppppppppppp~~~~~~~~~~~~~~
-plan 124  ~~~~~ssssssssss~~~~~~~~~~~~~~~~~~~~~~~~~~~00ppppppppppppppppppppppp~~~~~~~~~~~~~
-plan 125  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~0pppppp0000pppp0000ppppp~~~~~~~~~~~~~
-plan 126  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ppppp0bbbb0000bbbb000000~~~~~~~~~~~~
-plan 127  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ccccc12222ddd2222dddd221~~~~~~~~~~~~
-plan 128  ~~~~~~~~~~~~~~~~~~~~~~~~~~~0cc0~~~~~~~~~~~~~~01112333322222333322221~~~~~~~~~~~~
-plan 129  ~~~~~~~~~~~~~~~~~~~~~~~~~~0ccc0~~~~~~~~~~~~~~~0112333322222333322221~~~~~~~~~~~~
-plan 130  ~~~~~~~~~~~~~~~~~~~~~~~~~~~000~~~~~~~~~~~~~~~~~~~~~11111111~~011~~~~~~~~~~~~~~~~
+plan 124  ~~~~~ssssssssss~~~~~~~~~~~~~~~~~~~~~~~~~~~00444444ppppppppppppppppp~~~~~~~~~~~~~
+plan 125  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~05555550000pppp0000ppppp~~~~~~~~~~~~~
+plan 126  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~666660bbbb0000bbbb000000~~~~~~~~~~~~
+plan 127  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 128  ~~~~~~~~~~~~~~~~~~~~~~~~~~~0cc0~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 129  ~~~~~~~~~~~~~~~~~~~~~~~~~~0ccc0~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 130  ~~~~~~~~~~~~~~~~~~~~~~~~~~~000~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan 131  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan 132  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -257,23 +260,13 @@ wedge 140 125 nw p
 wedge 143 125 ne p
 wedge 148 125 nw p
 wedge 151 125 ne p
-wedge 134 127 sw ~
 wedge 157 126 ne ~
-wedge 157 127 se ~
-wedge 157 129 se ~
-wedge 139 129 sw 1
-wedge 135 128 sw ~
-wedge 136 129 sw ~
-wedge 141 130 sw ~
-wedge 148 130 se ~
-wedge 151 130 sw ~
 wedge 117 128 nw ~
 wedge 120 128 ne ~
 wedge 116 129 sw ~
 wedge 120 129 se ~
 wedge 117 130 sw ~
 wedge 119 130 se ~
-wedge 153 130 se ~
 # The corners of the wood's banks.
 wedge 105 95 nw p
 wedge 121 95 ne p
@@ -334,13 +327,13 @@ grown 106 110 0.8  101 101 0.7  95 101 0.7  93 102 0.75  131 104 0.75  137 104 0
 
 # Invented: firs, shrubs and stones on the hills' green shelves, palms toward the sand, and flowers in the glades.
 tree 97 95  99 95  93 95  98 109   99 119  136 87  138 87  143 93  143 102  135 110  138 110
-tree 145 127  152 127  137 127  129 110  141 126
-bush 97 110  97 109  100 119  130 110  136 110  144 102  95 95  90 113  90 115  98 95  144 127  153 127  136 127  150 126  137 87
+tree 129 110  141 126
+bush 97 110  97 109  100 119  130 110  136 110  144 102  95 95  90 113  90 115  98 95  150 126  137 87
 palm 120 117  120 118  118 129  119 128
 stone 142.6 94.5 0.6  149.5 95.6 0.7  150.6 96.4 0.45  154.4 95.5 0.4  143.5 103.6 0.7  145.4 103.5 0.4  149.6 106.4 0.6  149.5 110.4 0.7  150.5 118.5 0.5
 stone 129.6 112.4 0.6  131.4 111.6 0.5  139.5 112.5 0.7  137.4 112.4 0.4  136.5 119.6 0.6  139.4 120.4 0.7  120.4 119.6 0.6  123.5 119.5 0.4  97.4 112.3 0.5  100.5 112.5 0.7
-stone 90.6 119.6 0.7  92.5 120.4 0.4  100.6 97.4 0.6  97.6 96.4 0.5  141.5 128.6 0.8  142.6 129.3 0.5  151.4 128.6 0.7  146.5 128.5 0.5  155.4 128.6 0.6  131.4 88.6 0.7
-stone 110.5 121.6 0.6  111.2 122.2 0.4  129.6 119.5 0.6  104.6 127.4 0.6  124.4 128.5 0.5  159.4 97.5 0.7  160.3 98.2 0.45  158.6 110.5 0.6  161.5 121.5 0.7  137.4 130.6 0.6  158.8 128.4 0.6
+stone 90.6 119.6 0.7  92.5 120.4 0.4  100.6 97.4 0.6  97.6 96.4 0.5  131.4 88.6 0.7
+stone 110.5 121.6 0.6  111.2 122.2 0.4  129.6 119.5 0.6  104.6 127.4 0.6  124.4 128.5 0.5  159.4 97.5 0.7  160.3 98.2 0.45  158.6 110.5 0.6  161.5 121.5 0.7
 ivy 143 104 2.8 0.6
 ivy 136 112 1.9 0
 flowers 104 107  105 107  107 107  105 106  103 107  117 96  118 97  124 99  125 99  125 100  124 100  122 98  112 112  113 112  97 99  98 98  104 117  132 107  131 107

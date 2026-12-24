@@ -1,3 +1,4 @@
+local CollisionDirection = require("love.game.collision_direction")
 local NpcProjectile = {}
 NpcProjectile.__index = NpcProjectile
 
@@ -194,11 +195,10 @@ function NpcProjectile:_tick_melee(floor_query, player_position, owner_state)
         return { ok = true, phase = "expired" }
     end
     local owner_position = owner_state.position
-    local owner_direction = owner_state.direction
-    if not is_position(owner_position) or (owner_direction ~= 1 and owner_direction ~= 2
-        and owner_direction ~= 4 and owner_direction ~= 8) then
+    if not is_position(owner_position) or not is_byte(owner_state.direction) then
         return failure("melee projectile owner state is malformed")
     end
+    local owner_direction = CollisionDirection.leading(owner_state.direction)
     local vector = rotated_vector(self.melee_records[self.melee_step].vector, owner_direction)
     local destination = {
         x = owner_position.x + vector.x * NpcProjectile.VOXEL_SIZE,

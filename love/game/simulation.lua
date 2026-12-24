@@ -216,7 +216,7 @@ function Simulation:_step(direction)
         return false
     end
     destination.y = floor
-    self.position = destination
+    self.position = self.navigation.inside and self.navigation:inside(destination) or destination
     self.walking = true
     return true
 end

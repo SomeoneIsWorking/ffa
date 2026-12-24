@@ -51,6 +51,16 @@ function Projection.new(camera, width, height, depth_extent, view, lean)
         toward = { -forward[1], -forward[2], -forward[3] } }, Projection)
 end
 
+-- The same frame for a land moved by `shift`.
+function Projection:moved(shift)
+    local matrix = {}
+    for index, row in ipairs(self.matrix) do
+        matrix[index] = { row[1], row[2], row[3], row[4] + row[1] * shift.x + row[2] * shift.y + row[3] * shift.z }
+    end
+    return setmetatable({ width = self.width, height = self.height, scale = self.scale, matrix = matrix,
+        toward = self.toward }, Projection)
+end
+
 function Projection:screen(position)
     local x, y, z = position.x, position.y, position.z
     local row_x, row_y = self.matrix[1], self.matrix[2]

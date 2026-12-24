@@ -58,6 +58,8 @@ end
 function Transaction:_tile_for_spawn(actor_id, column, spawn_index, player_tile, placement_query)
     if spawn_index < #column.locations then return { ok = true, source_tile = column.locations[spawn_index + 1] } end
     if not column.random_location then return { ok = false, error = "room spawn count exceeds fixed source locations" } end
+    -- On a narrow path no place may be far enough from the player, and FFA would search for ever: then the farthest will do.
+    local farthest, apart
     for _ = 1, Transaction.MAX_RANDOM_ATTEMPTS do
         local x = self.random:next_byte()
         while x % 16 == 15 do x = self.random:next_byte() end
@@ -66,7 +68,12 @@ function Transaction:_tile_for_spawn(actor_id, column, spawn_index, player_tile,
         local tile = { x = x % 16 + 2, y = y % 16 + 2 }
         local placement = placement_query(actor_id, tile, player_tile)
         if placement.ok and placement.allowed then return { ok = true, source_tile = tile } end
+        if placement.ok and placement.reason == "player_proximity" then
+            local distance = math.max(math.abs(tile.x - player_tile.x), math.abs(tile.y - player_tile.y))
+            if not farthest or distance > apart then farthest, apart = tile, distance end
+        end
     end
+    if farthest then return { ok = true, source_tile = farthest } end
     return { ok = false, error = string.format("room random placement exceeded %d attempts", Transaction.MAX_RANDOM_ATTEMPTS) }
 end
 

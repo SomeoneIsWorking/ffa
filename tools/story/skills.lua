@@ -97,9 +97,11 @@ function Skills:switch(x, z, tile_x, tile_y, shows_x, shows_y)
     self:fail("the switch (%d,%d) of (%d,%d) does nothing", tile_x, tile_y, x, z)
 end
 
--- Pushes a statue, snowman or empty chest of the room onto a tile, which holds the switch there down.
-function Skills:push(x, z, tile_x, tile_y)
+-- Pushes a statue, snowman or empty chest of the room onto a tile, which holds the switch there down; more tiles are
+-- the way it takes from there, for it cannot turn everywhere.
+function Skills:push(x, z, tile_x, tile_y, ...)
     local goal, turned = self:spot(x, z, tile_x, tile_y), false
+    local ways, on = { ... }, 1
     -- The one nearest to that tile, but for those that hold down another.
     self.placed = self.placed or {}
     local thing, least
@@ -113,13 +115,18 @@ function Skills:push(x, z, tile_x, tile_y)
         if not (thing and thing.position) then self:fail("nothing to push here") end
         return thing
     end
-    for _ = 1, 24 do
+    for _ = 1, 24 + 12 * #ways do
         local at = object().position
         local dx, dz = goal.x - at.x, goal.z - at.z
         if math.abs(dx) < 0.1 and math.abs(dz) < 0.1 then
-            self.placed[thing] = true
             self:forget()
-            return self:say("pushed onto (%d,%d)", tile_x, tile_y)
+            tile_x, tile_y, on = ways[on], ways[on + 1], on + 2
+            if not tile_x then
+                self.placed[thing] = true
+                return self:say("pushed onto (%g,%g)", goal.x % 10 - 0.5, goal.z % 8 - 0.5)
+            end
+            goal, turned = self:spot(x, z, tile_x, tile_y), false
+            dx, dz = goal.x - at.x, goal.z - at.z
         end
         local across = math.abs(dx) >= 0.1 and (not turned or math.abs(dz) < 0.1)
         local way = across and { dx > 0 and 1 or -1, 0, dx > 0 and "right" or "left" } or { 0, dz > 0 and 1 or -1, dz > 0 and "down" or "up" }
@@ -270,39 +277,63 @@ function Skills:drink_magic()
     self:say("magic back to %d", mana.current_mana)
 end
 
--- Turns an enemy into a snowman, which can be pushed, and beats the others: one pushed into an enemy goes with it.
-function Skills:freeze(count)
+-- One tick of getting in line with an enemy and casting at it; `casts` counts the spells each has had.
+function Skills:cast_toward(enemy, casts)
+    local at = self.app.simulation.position
+    local dx, dz = enemy.position.x - at.x, enemy.position.z - at.z
+    local across, down = dx > 0 and "right" or "left", dz > 0 and "down" or "up"
+    local far, near = across, down
+    if math.abs(dz) > math.abs(dx) then dx, dz, far, near = dz, dx, down, across end
+    if math.abs(dz) > 0.4 then self:tick(near)
+    elseif math.abs(dx) > 5 then self:tick(far)
+    else
+        self:tick(far)
+        self:drink_magic()
+        if self.app.simulation.facing == FACING[far] and (self.cast_at or 0) + 45 < self.ticks then
+            self.cast_at = self.ticks
+            -- One that three casts leave as it is stands behind something.
+            casts[enemy] = (casts[enemy] or 0) + 1
+            if casts[enemy] % 3 == 0 then self.beyond = self.beyond or {} self.beyond[enemy] = self.ticks + 1500 end
+            self:tick("v")
+        else self:tick() end
+    end
+end
+
+-- Turns an enemy into a snowman, which can be pushed, and beats the others unless it is to `spare` them, going to and
+-- fro between those places for more: one pushed into an enemy goes with it.
+function Skills:freeze(count, spare)
     self:equip("Ice")
-    local casts = {}
+    local casts, rounds = {}, 0
     for _ = 1, 4000 do
         if self:busy() then self:settle() end
         local stand = 0
         for _, target in ipairs(self.app.targets) do
             if target.position and PushObject.is_pushable(target) then stand = stand + 1 end
         end
-        if stand >= (count or 1) then self:say("%d frozen", stand) return self:fight(3000) end
-        local enemy, at = self:threat(20), self.app.simulation.position
+        if stand >= (count or 1) then self:say("%d frozen", stand) return spare or self:fight(3000) end
+        local enemy = self:threat(20)
         for _ = 1, 90 do if enemy then break end self:tick() enemy = self:threat(20) end
-        if not enemy then self:fail("nobody is left to freeze") end
-        local dx, dz = enemy.position.x - at.x, enemy.position.z - at.z
-        local across, down = dx > 0 and "right" or "left", dz > 0 and "down" or "up"
-        local far, near = across, down
-        if math.abs(dz) > math.abs(dx) then dx, dz, far, near = dz, dx, down, across end
-        if math.abs(dz) > 0.4 then self:tick(near)
-        elseif math.abs(dx) > 5 then self:tick(far)
-        else
-            self:tick(far)
-            self:drink_magic()
-            if self.app.simulation.facing == FACING[far] and (self.cast_at or 0) + 45 < self.ticks then
-                self.cast_at = self.ticks
-                -- One that three casts leave as it is stands behind something.
-                casts[enemy] = (casts[enemy] or 0) + 1
-                if casts[enemy] % 3 == 0 then self.beyond = self.beyond or {} self.beyond[enemy] = self.ticks + 1500 end
-                self:tick("v")
-            else self:tick() end
-        end
+        if not enemy and spare and rounds < 6 then
+            -- Others come where the player is far from.
+            rounds = rounds + 1
+            self:walk(spare[rounds % #spare + 1])
+        elseif not enemy then self:fail("nobody is left to freeze") end
+        if enemy then self:cast_toward(enemy, casts) end
     end
     self:fail("the spell freezes nobody")
+end
+
+-- A puzzle that can go wrong, tried again after `leave` has taken the player out of its room.
+function Skills:tries(count, puzzle, leave)
+    for try = 1, count do
+        self.placed = nil
+        local solved, problem = pcall(puzzle)
+        self.gentle = nil
+        if solved then return end
+        if try == count or not tostring(problem):find("STUCK") then error(problem, 0) end
+        self:say("once more: %s", problem)
+        leave()
+    end
 end
 
 -- Steps on a floor plate until it has set or cleared a flag.
@@ -375,7 +406,13 @@ function Skills:chain(x, z, tile_x, tile_y, button)
         self:tick(button, "z")
         for _ = 1, 90 do self:tick() end
         local at = self.app.simulation.position
-        if math.abs(at.x - from.x) + math.abs(at.z - from.z) > 0.8 then self:forget() self:say("the chain pulls the hero over") return end
+        if math.abs(at.x - from.x) + math.abs(at.z - from.z) > 0.8 then
+            self:forget()
+            self:say("the chain pulls the hero over")
+            -- In a fight it would throw itself at posts.
+            if self:has("Star") then self:equip("Star") end
+            return
+        end
     end
     self:fail("the chain finds no hold from (%d,%d) of (%d,%d)", tile_x, tile_y, x, z)
 end

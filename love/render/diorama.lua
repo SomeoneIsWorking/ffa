@@ -7,6 +7,7 @@ local IndoorPlace = require("love.render.indoor_place")
 local PlayerRender = require("love.render.player")
 local Projection = require("love.render.projection")
 local StaticSceneGpu = require("love.render.static_scene_gpu")
+local RoundWorld = require("love.world.round_world")
 local SpriteGpu = require("love.render.sprite_gpu")
 local StageGpu = require("love.render.stage_gpu")
 local StatusPalette = require("love.render.status_palette")
@@ -180,12 +181,13 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     leaving = not presentation.view and leaving and stage_scenes[leaving] or nil
     local projection = Projection.new(presentation.view or focus, width, height,
         scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view, presentation.lean)
+    local copies = stage and world.round and not stage.indoors and RoundWorld.copies(player.position) or nil
     local function draw_world()
         -- A room is a lit place in the dark; a land lies on its table.
         local round = base_ramp[stage and stage.indoors and 4 or 2]
         local dim = stage and stage.indoors and 0.55 or 1
         love.graphics.clear(round[1] * dim, round[2] * dim, round[3] * dim, 1, true, 1)
-        scene:draw(projection, scheme, background_shades)
+        scene:draw(projection, scheme, background_shades, copies)
         if leaving then leaving.scene:draw(projection, scheme, background_shades) end
         if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
         sprite_gpu:begin_frame()

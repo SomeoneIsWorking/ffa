@@ -25,6 +25,15 @@ function CollisionDirection.between(source_position, target_position, same_posit
     return x_distance > z_distance and horizontal or vertical
 end
 
+-- The one way a direction byte is read as, by the order FFA tests its bits in (getBitNumber 00:2982, rotateVector 09:41AD):
+-- a creature struck at a slant faces two ways while it reels.
+function CollisionDirection.leading(direction)
+    for _, way in ipairs({ CollisionDirection.EAST, CollisionDirection.WEST, CollisionDirection.NORTH }) do
+        if math.floor(direction / way) % 2 == 1 then return way end
+    end
+    return CollisionDirection.SOUTH
+end
+
 function CollisionDirection.reverse(direction)
     local reversed = direction % 16
     local function xor_mask(value, mask)

@@ -53,4 +53,20 @@ function Voyage:shore(x, z, tile_x, tile_y)
     self:fail("the %s never comes to the shore of (%d,%d)", form, x, z)
 end
 
+-- Off the edge of the map and in again at its far side: FFA's overworld is round.
+function Voyage:over_the_edge(button)
+    local from = self:here().room
+    for _ = 1, 120 do
+        self:tick(button)
+        if self:busy() then self:settle() end
+        local room = self:here().room
+        if room.x ~= from.x or room.z ~= from.z then
+            for _ = 1, 8 do self:tick(button) end
+            self:say("over the edge of the map to (%d,%d)", room.x, room.z)
+            return
+        end
+    end
+    self:fail("the map ends here")
+end
+
 return function(Player) for name, skill in pairs(Voyage) do Player[name] = skill end end

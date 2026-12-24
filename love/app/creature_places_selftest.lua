@@ -65,6 +65,9 @@ function Selftest.run(filesystem, rom)
         end
     end
     assert(rooms > 200 and count[SWIMS] > 20 and count[FLIES] > 40, "too few rooms were seen")
+    -- The hero rides into a path two tiles wide: no place there is as far off as FFA asks.
+    local narrow = session:populate({ x = 10, z = 4 }, { x = 109.875, y = -1, z = 38 })
+    assert(narrow.ok, narrow.error)
     print(string.format("creatures: %d rooms have a place for each; %d fish all in the water, %d flyers", rooms, count[SWIMS], count[FLIES]))
     return true
 end

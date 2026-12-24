@@ -146,10 +146,10 @@ function ProjectileRuntime:tick(player_position, player_facing, targets, untouch
         if NpcProjectile.path(projectile.definition) == "melee" then
             owner_state = self:_owner_state(targets, projectile.owner_object_id)
         end
-        local result = projectile:tick(Walkability.step_query(self.world, self.obstruction),
+        local result, tick_error = projectile:tick(Walkability.step_query(self.world, self.obstruction),
             not untouchable and not follower_attack and player_position or nil, owner_state)
-        if not result.ok then
-            return failure(string.format("projectile slot %d failed: %s", index - 1, result.error))
+        if not result then
+            return failure(string.format("projectile slot %d failed: %s", index - 1, tick_error))
         end
         results[#results + 1] = result
         if result.phase == "hit_player" then

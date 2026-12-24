@@ -12,6 +12,8 @@ Door.LAND_MODE = 1
 local LAND_BITS, PASSAGE_BIT = 0x30, 0x08
 local HALF_HIGH = 0x20
 local SECOND_METATILE = 0x80
+-- FFA's maps are 16 rooms by 16.
+local LAST_ROOM = 15
 
 -- doorMetatileLocation 00:221D read from +4: (x, y) of each slot's two metatiles; the last four slots
 -- are the cells just outside the room. A slot's direction mask runs S N W E twice.
@@ -48,6 +50,8 @@ end
 -- The door a walk from room `from` into room `to` comes in through: objectReverseDirection of the
 -- move, the bit loadRoomMetaTilesTemplated shifts against each door.
 function Door.entered_through(from, to)
+    -- Over the edge of the round overworld (love/world/round_world.lua) the next room has the number farthest off.
+    if math.abs(to.x - from.x) == LAST_ROOM or math.abs(to.z - from.z) == LAST_ROOM then from, to = to, from end
     if to.x > from.x then return Door.WEST end
     if to.x < from.x then return Door.EAST end
     if to.z > from.z then return Door.NORTH end

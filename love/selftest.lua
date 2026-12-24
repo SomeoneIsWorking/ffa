@@ -466,6 +466,7 @@ assert(require("love.app.boss_fight_selftest").run(real_fs, real_rom))
 assert(require("love.app.follower_selftest").run(real_fs, real_rom))
 assert(require("love.app.mount_selftest").run(real_fs, real_rom))
 assert(require("love.app.creature_places_selftest").run(real_fs, real_rom))
+assert(require("love.app.round_world_selftest").run(real_fs, real_rom))
 assert(require("love.app.map_overview_selftest").run(real_fs, real_rom))
 assert(require("love.app.ending_selftest").run(real_fs, real_rom))
 assert(require("love.app.player_slide_selftest").run(real_fs, real_rom))
@@ -641,6 +642,11 @@ local melee_tick = melee_projectile:tick(function() return 0 end,
     { x = 99, y = 0, z = 99 }, { ok = true, active = true,
         position = { x = 1, y = 0, z = 1 }, direction = 1 })
 assert(melee_tick.ok and melee_tick.phase == "melee_moved")
+-- Its owner reels from a slanting blow, facing two ways: the blade goes with the first of them (rotateVector 09:41AD).
+melee_projectile.movement_delay = 1
+local reeling_tick = melee_projectile:tick(function() return 0 end,
+    { x = 99, y = 0, z = 99 }, { ok = true, active = true, position = { x = 1, y = 0, z = 1 }, direction = 5 })
+assert(reeling_tick and reeling_tick.phase == "melee_moved" and reeling_tick.direction == 1)
 local function put_bytes(data, offset, bytes)
     return data:sub(1, offset) .. bytes .. data:sub(offset + #bytes + 1)
 end

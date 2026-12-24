@@ -432,8 +432,10 @@ function Player:step(direction)
     return math.abs(at.x - start.x) + math.abs(at.z - start.z) >= 0.49
 end
 
--- The nearest enemy within `reach`, but for one lately found to be out of reach.
+-- The nearest enemy within `reach`, but for one lately found to be out of reach. A gentle player leaves them all alone: a blow
+-- would break the snowmen beside them.
 function Player:threat(reach)
+    if self.gentle then return nil end
     local nearest
     for _, enemy in ipairs(self:enemies()) do
         local dx, dz = offset(self.app.simulation.position, enemy.position)
@@ -458,14 +460,17 @@ function Player:walk(target, reach)
     reach = reach or 0.3
     local map = self:here().map
     local function far(position) return math.max(math.abs(position.x - target.x), math.abs(position.z - target.z)) end
+    local vain = 0
     for _ = 1, 400 do
         if self:busy() then if self:carried() then return nil end self:make_way() end
         if self:here().map ~= map or self:here().offstage then return nil end
         local at = self.app.simulation.position
         if far(at) <= reach then return far(at) end
         local directions, short = self:path(far, reach)
-        if #directions == 0 then return far(at), short end
+        if #directions == 0 or vain > 8 then return far(at), short or vain > 8 end
         self:follow(directions)
+        local now = self.app.simulation.position
+        vain = now.x == at.x and now.z == at.z and vain + 1 or 0
     end
     return far(self.app.simulation.position), true
 end

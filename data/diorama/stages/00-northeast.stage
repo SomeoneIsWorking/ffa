@@ -39,6 +39,11 @@ area X beach    -1     $49  -1 walk growth=shells
 area p plain    -1     $00  -1 walk
 area O lake     10.75  $17  -  water
 area I northeast-isle  1  $00  1  walk
+area 1 northeast-rise-1 1.5   $00  1  walk
+area 2 northeast-rise-2 2   $00  1  walk
+area 3 northeast-rise-3 2.5   $00  1  walk
+area 4 northeast-rise-4 3   $00  1  walk
+area 5 northeast-rise-5 3.5   $00  1  walk
 area n northeast-islet -1 $24  -1 walk
 # Snow and rock that is seen and never walked: the coast, the ledges in the gorge, the ridges on the snowfield.
 area s north-shore 11  $25  -  rock face=$42
@@ -76,30 +81,30 @@ plan -10 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan -9  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan -8  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan -7  ~~~~~~~~~~~~~~~oo~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-plan -6  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~u~~~~~~
+plan -6  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan -5  ~~~~oo~~~~~~~~~~~~~~~~~~~~oo~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-plan -4  ~~~~~o~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~FFF~~~~~~FFFF~~~~~~~~~~~~~
-plan -3  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~LLFFFFFhhhhFFFFFhhhhhFF~~~~~~~~~~~
-plan -2  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~u~~LLLFFhhhkkkkhhhhhkkkkkhF~~~~ww~~~~~
-plan -1  ~~~~~~~~~~~~~~~~~~~~~oo~~~~~~~~~~~~LLLFhhhkkqqkkhhhhkqqqkhF~~~~~w~~~~~
-plan 0   ~~oo~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~LLLLFhhhkkqqkhhhhhkqqqkhF~~~~~~~~~~~
-plan 1   ~~~~~~~~~~~~~o~~~~~~~~~~~~~~~~~~~~IIIIIFFFFhhhhFFFFFhkkkhF~~~~~~~~~~~~
-plan 2   ~~~~~~~~~~~~~~~~~~~~~~~~~~oo~~~~~~IIIIIIIIIIFFFFIIIIIFFFFI~~~~~~~~~~~~
-plan 3   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~IIIIIIIIIIIIIIIIIIffffIIIIL~~~~~~~~~
-plan 4   ~~~~sss~~~~~~~ssss~~~~~~~~~~~~~~~~~IIIIIIIIIIIIIIfffFFFFfIIILL~~~~~~~~
-plan 5   sssssssssssssssssssssss~~~~~~~kk~~~~~~~~~IIIIIIIfFFFGGGFFIIfFL~~~~~~~~
-plan 6   sssssSSSSSSSSSSSSSSSSSSs~~~~~~kkhFf~~~~~~~IIIIIIfFFFFFIIIIIFFf~~~~~~~~
-plan 7   SSSSSSSSSSSSSSSSSSSSSSSSs~~~~AkkhhFf~~~~~~~IIIIIIFFIIIIIIIfFFFf~~~~~~~
-plan 8   SSSSSSSSSSSSSSSSSSSSSSSSSSSsAAkkhhFf~~~~~~~IIIIIIfFyyyyyyyFGhFf~~~~~~~
-plan 9   SSSSSSSSSSSSSSSSSSSSSSSSSSSSAAhbbbXX~~~~~~~IIIIIIFGfffffffGhhhFf~~~~~~
-plan 10  SSSSSSSSSSSSSSSSSScccSSSSSSSAAhXXXXX~~~~~~~IIIIIIfFfIIIIIIFGhhFf~~~~~~
-plan 11  e~SSSSSSSSSSSSSSccAAAcccccSSAAhXXXXX~~~~~~~IIIIIIIIIIIIIIIIFFFFL~~~~~~
-plan 12  ~~eSSSSSSSSSSSSSccABBcccccSSAAhXXXXX~~~~~~~~~IIIIIIIIIIIIIIILLLL~~~~~~
-plan 13  ~~~eSSSSSSSSSSSSSSABBAccccSSAAhtXXXX~~~~~~~~~~~~~~~~~~IIIIIILLL~~~~~~~
+plan -4  ~~~~~o~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -3  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -2  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan -1  ~~~~~~~~~~~~~~~~~~~~~oo~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 0   ~~oo~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 1   ~~~~~~~~~~~~~o~~~~~~~~~~~~~~~~~~~~IIIIIyyyyyyyyyyyyyyyyyyy~~~~~~~~~~~~
+plan 2   ~~~~~~~~~~~~~~~~~~~~~~~~~~oo~~~~~~IIIIIIIIIIffffIIIIIffff3~~~~~~~~~~~~
+plan 3   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~IIIIIIIIIIIIIIIIIIffff2345~~~~~~~~~~
+plan 4   ~~~~sss~~~~~~~ssss~~~~~~~~~~~~~~~~~IIIIIIIIIIIIIIfffFFFFf345~~~~~~~~~~
+plan 5   sssssssssssssssssssssss~~~~~~~kk~~~~~~~~~IIIIIIIfFFFGGGFF34F~~~~~~~~~~
+plan 6   sssssSSSSSSSSSSSSSSSSSSs~~~~~~kkhFf~~~~~~~IIIIIIfFFFFFI1234F~~~~~~~~~~
+plan 7   SSSSSSSSSSSSSSSSSSSSSSSSs~~~~AkkhhFf~~~~~~~IIIIIIFFIIII123FF~~~~~~~~~~
+plan 8   SSSSSSSSSSSSSSSSSSSSSSSSSSSsAAkkhhFf~~~~~~~IIIIIIfFyyyyffFFG~~~~~~~~~~
+plan 9   SSSSSSSSSSSSSSSSSSSSSSSSSSSSAAhbbbXX~~~~~~~IIIIIIFGfffffFFGh~~~~~~~~~~
+plan 10  SSSSSSSSSSSSSSSSSScccSSSSSSSAAhXXXXX~~~~~~~IIIIIIfFfIII123FG~~~~~~~~~~
+plan 11  e~SSSSSSSSSSSSSSccAAAcccccSSAAhXXXXX~~~~~~~IIIIIIIIIIII1234F~~~~~~~~~~
+plan 12  ~~eSSSSSSSSSSSSSccABBcccccSSAAhXXXXX~~~~~~~~~IIIIIIIIII12345~~~~~~~~~~
+plan 13  ~~~eSSSSSSSSSSSSSSABBAccccSSAAhtXXXX~~~~~~~~~~~~~~~~~~I12345~~~~~~~~~~
 plan 14  ~~~~SSSSSSSSSSSSSSSAAASSSSSSSChtXXXX~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan 15  ~~~~SSSSSSSSSSSSSSScASSSSSSSSChfXXXX~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan 16  ~~~~SSSSSSSSSSSSSSScASSSSSSSSChfXXXX~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-plan 17  ~~~~SSSSSSccSSSSSScAASSSSSSSSCh~~XX~~~XXXXX~~~~~~~~~~~NN~~~~~~~~u~~~~~
+plan 17  ~~~~SSSSSSccSSSSSScAASSSSSSSSCh~~XX~~~XXXXX~~~~~~~~~~~NN~~~~~~~~~~~~~~
 plan 18  H~~~ee~~~SAAcSSCCCAAAcSSSSSSCAh~~X~~~XXXXXXX~~~~~~~~~nnnnN~~~~~~~~~~~~
 plan 19  Hm~~~~~~~~AACCCCCCABBASSSSSSAAh~~~~~~~XXXXXXX~~~~~~~Nnnnn~~~~~~~~~~~~~
 plan 20  Hm~~~~~~~~AACCCCCCABBASSSSSSAAh~~~~X~~XXXXXXXX~~~~~~Nnnnn~~~~~~~~~~~~~
@@ -274,48 +279,29 @@ wedge 139 1 sw I
 wedge 144 2 sw I
 wedge 147 2 se I
 wedge 153 2 sw I
-wedge 156 2 se I
+wedge 156 2 se 3
 wedge 152 3 nw I
-wedge 155 3 ne I
+wedge 155 3 ne 2
 wedge 149 4 nw I
-wedge 156 4 ne I
+wedge 156 4 ne 3
 wedge 148 5 nw I
-wedge 156 5 se I
-wedge 159 5 nw I
+wedge 156 5 se 3
+wedge 159 5 nw 4
 wedge 148 6 sw I
 wedge 153 6 se I
 wedge 149 7 sw I
-wedge 158 7 nw I
+wedge 158 7 nw 3
 wedge 149 8 nw I
 wedge 151 8 ne I
 wedge 152 8 nw I
 wedge 153 8 ne I
 wedge 154 8 nw I
-wedge 155 8 ne I
-wedge 156 8 nw I
+wedge 155 8 ne 2
+wedge 156 8 nw 1
 wedge 149 10 sw I
 wedge 151 10 se I
-wedge 158 10 sw I
-wedge 159 11 sw I
-wedge 160 3 ne ~
-wedge 161 4 ne ~
-wedge 161 6 ne ~
-wedge 162 7 ne ~
-wedge 163 9 ne ~
-wedge 163 12 se ~
-wedge 162 13 se ~
-wedge 144 -4 nw ~
-wedge 146 -4 ne ~
-wedge 153 -4 nw ~
-wedge 156 -4 ne ~
-wedge 136 -3 nw ~
-wedge 158 -3 ne ~
-wedge 142 0 sw h
-wedge 146 0 se h
-wedge 143 -2 nw h
-wedge 146 -2 ne h
-wedge 152 -2 nw h
-wedge 156 -2 ne h
+wedge 158 10 sw 3
+wedge 159 11 sw 4
 wedge 154 17 nw ~
 wedge 155 17 ne ~
 wedge 157 18 ne ~
@@ -337,8 +323,6 @@ wedge 102 0 nw ~
 wedge 103 0 se ~
 wedge 126 2 sw ~
 wedge 127 2 ne ~
-wedge 163 -2 nw ~
-wedge 164 -1 se ~
 wedge 163 25 sw ~
 wedge 164 25 ne ~
 
@@ -363,7 +347,7 @@ flowers 143 33  144 33  145 33  146 33  142 34  147 34  142 35  147 35  142 36  
 snowpine 104 18  102 12  112 20  113 20  115 19  117 11  123 12  124 12  119 12  120 13  119 20  120 19  119 27  120 27  125 27  129 23
 snowpine 110 23  110 25  110 27  111 27  129 15  129 17  128 27  130 25  130 27  131 28  139 30  139 32  139 34  139 37
 snowpine 105 4  115 4  100 5  108 5  119 5  139 38  130 32  131 26
-tree 103 24  132 25  133 25  138 25  134 22  139 22  142 38  147 38  148 38  152 38  136 -1  134 0  135 0  135 -2  161 12  160 12  163 11
+tree 103 24  132 25  133 25  138 25  134 22  139 22  142 38  147 38  148 38  152 38
 # Boulders: x z size. Those round the spring stand in its edge, those at x 142 before the island's landing.
 stone 119.5 11.5 0.7  120.4 13.4 0.6  111.4 18.5 0.6  119.6 20.5 0.6  120.5 16.4 0.45  110.4 25.4 0.6  129.5 21.4 0.6  129.4 26.5 0.7
 stone 100.4 19.6 0.5  101.4 20.5 0.45  100.5 21.6 0.4  102.6 14.5 0.5  103.4 20.6 0.45  105.6 20.5 0.4  108.6 19.6 0.45
@@ -372,7 +356,7 @@ stone 134.4 23.5 0.5  137.6 23.4 0.4  140.4 23.5 0.5  133.5 24.6 0.45  135.4 26.
 stone 134.5 30.4 0.7  141.6 30.5 0.5  148.5 31.4 0.5  150.6 31.5 0.6  142.5 32.4 0.6  145.5 32.5 0.5  149.5 35.5 0.6  150.4 36.4 0.45  140.5 35.4 0.6
 stone 143.35 34.5 0.3  143.3 35.4 0.24  143.7 34.2 0.26  144.4 34.15 0.3  145.1 34.12 0.24  145.8 34.2 0.3  146.65 34.6 0.26  146.7 35.5 0.3
 stone 143.4 36.3 0.26  144.3 36.75 0.22  145.6 36.78 0.24  146.5 36.4 0.24
-stone 141.4 0.5 0.6  145.4 -0.5 0.8  154.5 -0.6 0.9  151.5 0.5 0.6  146.5 1.5 0.5  152.5 5.5 0.5  150.4 9.5 0.6  159.5 9.5 0.7  154.6 9.6 0.5
+stone 146.5 1.5 0.5  152.5 5.5 0.5  150.4 9.5 0.6  159.5 9.5 0.7  154.6 9.6 0.5
 stone 142.4 8.3 0.55  142.5 9.2 0.45  141.6 8.8 0.35  140.6 7.2 0.5  148.5 13.4 0.6  151.6 13.5 0.4  135.5 6.4 0.5
 stone 140.6 15.6 0.5  147.4 20.6 0.6  148.3 21.4 0.35  152.5 17.6 0.4  157.4 18.4 0.5  152.4 20.7 0.35  155.5 21.4 0.4  158.5 31.4 0.5  157.4 36.5 0.45
 # Where the walked ground leaves FFA's collision on purpose.

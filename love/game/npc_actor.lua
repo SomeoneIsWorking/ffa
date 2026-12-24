@@ -129,17 +129,13 @@ function NpcActor:consume_pose_override()
     return refreshed
 end
 
-local FACING_ORDER = { CollisionDirection.EAST, CollisionDirection.WEST, CollisionDirection.NORTH, CollisionDirection.SOUTH }
-
 -- processHitNpc 03:4A43: the running behaviour is over and the NPC stands on the grid. A diagonal blow pushes the way
 -- the movement tests a direction byte's bits.
 function NpcActor:_begin_recoil()
     local entry = self.entry
     entry.recoil_began = nil
     self.current_action, self.action_phase, entry.jump_height = -1, 0, nil
-    for _, bit in ipairs(FACING_ORDER) do
-        if math.floor(entry.direction / bit) % 2 == 1 then entry.direction = bit break end
-    end
+    entry.direction = CollisionDirection.leading(entry.direction)
     local snapped = DeathChestPosition.nearest_authored(self.world, entry.position)
     if snapped.ok and not snapped.floorless then entry.position, entry.y = snapped.position, snapped.position.y end
 end

@@ -1,5 +1,6 @@
 local Terrain = {}
 Terrain.__index = Terrain
+local RoundWorld = require("love.world.round_world")
 local SupportGeometry = require("love.world.support_geometry")
 -- One guest map's connected world: its rooms are <map>-<room x>-<room y>.terrain and its map-space
 -- supports <map>-map.terrain, all hex. love/world/world_maps.lua holds one Terrain per authored map.
@@ -78,7 +79,7 @@ local function distance_to_segment(point_x, point_z, start_x, start_z, end_x, en
 end
 
 function Terrain.new(map)
-    return setmetatable({ map = map, rooms = {}, blocked = {}, closed = {}, cells = {}, climbs = {}, stages = {},
+    return setmetatable({ map = map, round = map == RoundWorld.MAP, rooms = {}, blocked = {}, closed = {}, cells = {}, climbs = {}, stages = {},
         supports = {}, support_caps = {}, support_sides = {} }, Terrain)
 end
 
@@ -231,6 +232,7 @@ end
 
 -- The hand-designed stage a position is in, or nil.
 function Terrain:stage_at(position)
+    position = self:inside(position)
     for _, stage in ipairs(self.stages) do
         if stage:covers(position) then return stage end
     end
@@ -334,12 +336,23 @@ end
 
 -- A map cell's authored level and whether it is authored ground; nil where it has no floor.
 function Terrain:_cell(cell_x, cell_z)
+    if self.round then cell_x, cell_z = RoundWorld.cell(cell_x, cell_z) end
     local room_x, room_z = math.floor(cell_x / ROOM_WIDTH), math.floor(cell_z / ROOM_HEIGHT)
     local key = room_key(room_x, room_z)
     local rows = self.rooms[key]
     local x, z = cell_x - room_x * ROOM_WIDTH + 1, cell_z - room_z * ROOM_HEIGHT + 1
     if not rows or rows[z][x] == nil then return nil, false end
     return rows[z][x], not self.blocked[key][z][x]
+end
+
+function Terrain:_is_closed(cell_x, cell_z)
+    if self.round then cell_x, cell_z = RoundWorld.cell(cell_x, cell_z) end
+    return self.closed[cell_x .. "," .. cell_z]
+end
+
+-- A position past the edge of the round overworld, as the place it is.
+function Terrain:inside(position)
+    return self.round and RoundWorld.inside(position) or position
 end
 
 -- The authored cells under a feet point, each with its level and whether it is ground now: a position
@@ -352,7 +365,7 @@ function Terrain:feet_cells(position)
         local level, ground = self:_cell(cell.x, cell.z)
         if level ~= nil and math.floor(cell.z / ROOM_HEIGHT) == room_z then
             cells[#cells + 1] = { x = cell.x, z = cell.z, level = level,
-                ground = ground and not self.closed[cell.x .. "," .. cell.z] }
+                ground = ground and not self:_is_closed(cell.x, cell.z) }
         end
     end
     return cells
@@ -447,6 +460,8 @@ function Terrain:project_position(position)
 end
 
 function Terrain:room_position(position)
+    if self.round and type(position) == "table" and type(position.x) == "number" and type(position.z) == "number"
+        and position.x == position.x and position.z == position.z then position = RoundWorld.inside(position) end
     if type(position) ~= "table" or type(position.x) ~= "number" or type(position.z) ~= "number"
         or position.x < 0 or position.z < 0 or position.x ~= position.x or position.z ~= position.z then
         return nil

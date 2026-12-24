@@ -132,19 +132,30 @@ function StageGpu:work_ahead(ahead)
     end
 end
 
-function StageGpu:draw(projection, scheme, shades)
-    local visible, ahead, waters = {}, {}, {}
+-- `copies` are the shifts at which the land shows a second time, over the edge of the round overworld.
+function StageGpu:draw(projection, scheme, shades, copies)
+    local views, ahead = { { projection = projection, chunks = {} } }, {}
+    for _, shift in ipairs(copies or {}) do views[#views + 1] = { projection = projection:moved(shift), chunks = {} } end
     for _, chunk in ipairs(self.chunks) do
-        local away = distance(chunk, projection)
-        if away <= FRAME then
-            visible[#visible + 1] = chunk
-        elseif away <= AHEAD then
+        local away = math.huge
+        for _, view in ipairs(views) do
+            local off = distance(chunk, view.projection)
+            if off <= FRAME then view.chunks[#view.chunks + 1] = chunk end
+            away = math.min(away, off)
+        end
+        if away > FRAME and away <= AHEAD then
             ahead[#ahead + 1] = { chunk = chunk, distance = away }
         elseif away > DROPPED and chunk.built then
             drop(chunk)
         end
     end
-    for _, chunk in ipairs(visible) do
+    for _, view in ipairs(views) do self:draw_view(view, scheme, shades) end
+    self:work_ahead(ahead)
+end
+
+function StageGpu:draw_view(view, scheme, shades)
+    local projection, waters = view.projection, {}
+    for _, chunk in ipairs(view.chunks) do
         if self.work and self.work.chunk == chunk then self.work = nil end
         -- A dungeon room is built of its live tiles and built anew when one of them changes.
         if chunk.kit and chunk.built and chunk.kit_key ~= Kit.key(chunk, self.art) then drop(chunk) end
@@ -166,7 +177,6 @@ function StageGpu:draw(projection, scheme, shades)
         for number = 0, 3 do ramp[number + 1] = StatusPalette.resolve(colors, number) end
         self.water:draw(waters, projection, ramp, love.timer.getTime())
     end
-    self:work_ahead(ahead)
 end
 
 function StageGpu:release()
