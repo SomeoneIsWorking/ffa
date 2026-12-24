@@ -33,6 +33,7 @@ local function pull_player(app, post)
     local scale = AttackPlacement.VOXEL_SCALE
     local position = { x = room.x * 10 + snapped.position.x * scale, z = room.z * 8 + snapped.position.y * scale }
     position.y = world:floor_at(position) or simulation.position.y
+    app.chain_pull = app.chain_pull or { from = simulation.position, step = step }
     simulation.position = position
     return position
 end

@@ -594,10 +594,16 @@ function Skills:chain(x, z, tile_x, tile_y, button)
         local from = self.app.simulation.position
         from = { x = from.x, z = from.z }
         self:tick(button, "z")
-        for _ = 1, 90 do self:tick() end
-        local at = self.app.simulation.position
+        -- The chain pulls by whole tiles; a step begun is only walked to its end.
+        local at, pulled = from, false
+        for _ = 1, 90 do
+            self:tick()
+            local now = self.app.simulation.position
+            pulled = pulled or math.abs(now.x - at.x) + math.abs(now.z - at.z) > 0.5
+            at = { x = now.x, z = now.z }
+        end
         local way = Boxes.STEPS[button]
-        if (at.x - from.x) * way[1] + (at.z - from.z) * way[2] > 0.8 then
+        if pulled and (at.x - from.x) * way[1] + (at.z - from.z) * way[2] > 0.8 then
             self:forget()
             self:say("the chain pulls the hero over")
             -- In a fight it would throw itself at posts.

@@ -306,6 +306,31 @@ local function assert_chain_over_river(filesystem, rom)
     end
 end
 
+-- At 00(9,9) a swing from some pixels behind the brink catches the post only once. The hero ends on one bank or the other, never
+-- in between (issue 0228).
+local function assert_chain_lands(filesystem, rom)
+    local app = Activation.unharmed(Activation.new_session(filesystem, rom))
+    Activation.finish_story(app)
+    assert(RoomLoad.place(app, { map = 0x00, room_x = 9, room_y = 9, tile_x = 10, tile_y = 11 }).ok)
+    Activation.finish_story(app)
+    local crossed = 0
+    for pixel = 0, 24 do
+        alone(app)
+        local home = { x = 95, z = 78 - pixel / 16 }
+        home.y = app.world:ground_at(home)
+        if home.y then
+            stand(app, home, "north")
+            app.player_combat.weapon_id, app.will_charge.charge = 4, 0
+            press(app, "z")
+            run_out(app, 700)
+            local at = app.simulation.position
+            assert(app.world:ground_at(at), string.format("a chain from %.4f leaves the hero over the river", home.z))
+            if at.z < 76 then crossed = crossed + 1 end
+        end
+    end
+    assert(crossed > 0, "no chain crosses the river of 00(9,9)")
+end
+
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     Activation.finish_story(app)
@@ -325,6 +350,7 @@ function Selftest.run(filesystem, rom)
     assert_sparkle_strikes_nobody(app, home)
     assert_snowman(app, home)
     assert_chain_over_river(filesystem, rom)
+    assert_chain_lands(filesystem, rom)
     print(string.format("player attacks: %d swings of 16 weapons end by themselves (%d thrown), the sword flies out and "
         .. "back, the spin lasts while A is held, eight spells play, three of them spend their damage at the "
         .. "impact's end, and Ice leaves a snowman to push", attacks, thrown))

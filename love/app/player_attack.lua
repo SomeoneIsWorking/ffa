@@ -4,6 +4,7 @@
 local Attack = require("love.game.attack")
 local AttackLaunch = require("love.app.attack_launch")
 local BossFight = require("love.app.boss_fight")
+local ChainLanding = require("love.app.chain_landing")
 local CollisionDirection = require("love.game.collision_direction")
 local Input = require("love.input")
 local MattockButton = require("love.app.mattock_button")
@@ -34,7 +35,7 @@ end
 -- Back to walking, with nothing of the attack left (playerAttackDestroy 01:5D82).
 function PlayerAttack.stop(app)
     app.attack_runtime:destroy_all()
-    app.sword_origin = nil
+    app.sword_origin, app.chain_pull = nil, nil
     app.attack.state, app.attack.dispatch_requested = Attack.NORMAL, false
     if app.player_combat then app.player_combat.main_game_state = Attack.NORMAL end
     if app.simulation then app.simulation.attack_pose, app.simulation.attack_facing = nil, nil end
@@ -134,6 +135,7 @@ local function attack(app, frame)
     if survivors == 0 then
         set_state(app, Attack.NORMAL)
         app.simulation.attack_pose = nil
+        ChainLanding.settle(app)
     end
 end
 
