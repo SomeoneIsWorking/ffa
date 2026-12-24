@@ -94,6 +94,7 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
   FFA's own vine, also liked, is the other choice (options menu, setting `ffa_vines`): its tile pixel for pixel, the stem round and
   the leaves lifting off the rock (`love/render/stage_ffa_vine.lua`). It is one skin whose pixels share their corners: built of
   blocks it showed lit steps and cracks when the camera leaned.
+- Fire burns, at the user's wish (`love/render/stage_fire.lua`, issue 0252); the drawn flames are the other choice (options menu, setting `drawn_fire`).
 - Rock tops in a ruled black frame read as dark squares ("don't bring me joy"). Rough rock now ends in its own broken dark pixels under loose stones, turf in dark leaf; only dressed stone keeps the line (`Builder:brink`, `love/render/stage_crag.lua`).
 - Rock had been laid over the lower part of four stairs, so the way looked blocked; a stage that
   does so no longer loads (`love/world/stage_records.lua`), and no peak leans over stairs or a path beside it.

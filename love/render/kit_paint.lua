@@ -185,8 +185,17 @@ function Paint.bar(builder, role, shade, light, ax, ay, az, bx, by, bz, thick, f
     end
 end
 
--- A tongue of fire, three colours deep, its tip in the draught.
+-- Lights a real fire, `high` and `half` as wide to either side; false where drawn ones are asked for.
+function Paint.burns(builder, x, y, z, high, half)
+    if builder.drawn_fire then return false end
+    builder.flames[#builder.flames + 1] = { x, y, z, high, half }
+    return true
+end
+
+-- A fire with its foot at a point: a burning one (love/render/stage_fire.lua), or, where the field asks for `drawn_fire`, a
+-- tongue three colours deep, its tip in the draught.
 function Paint.flame(builder, x, y, z, size)
+    if Paint.burns(builder, x, y + 0.08 * size, z + 0.06 * size, 0.78 * size, 0.2 * size) then return end
     local bright = { 1, 1, 1 }
     for tongue = -1, 1 do
         local at_x, at_z = x + tongue * 0.13 * size, z + (tongue == 0 and 0.05 or 0)

@@ -59,13 +59,15 @@ def hidden_fork() -> Path:
 
 
 def capture(fork: Path, scene: str, rom: Path, output: Path, colour_mode: str = "gb",
-            lean: str | None = None, vines: str = "custom", layout: list[str] | None = None) -> Path:
+            lean: str | None = None, vines: str = "custom", fire: str = "burning", layout: list[str] | None = None) -> Path:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.unlink(missing_ok=True)
     command = [str(fork), "--hidden", str(ROOT), "--capture-scene", scene, "--capture-colour", colour_mode,
                "--capture-rom", str(rom), "--capture-output", str(output)]
     if vines == "ffa":
         command += ["--capture-vines", vines]
+    if fire == "drawn":
+        command += ["--capture-fire", fire]
     command += layout or []
     if lean:
         command += ["--capture-lean", lean]
@@ -102,6 +104,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--colour", choices=(*COLOUR_MODES, "both"), default="gb",
                         help="Game Boy shades, the authored colour palettes (adds -colour to the name), or both")
     parser.add_argument("--vines", choices=("custom", "ffa"), default="custom", help="the twining vines or FFA's own")
+    parser.add_argument("--fire", choices=("burning", "drawn"), default="burning", help="burning fires or the drawn ones")
+    parser.add_argument("--moments", type=int, default=1, help="with --sheet and one scene: so many pictures of it, 1/30 s apart")
     parser.add_argument("--lean", metavar="YAW,PITCH", help="degrees the camera leans off its place, e.g. --lean=6,-3")
     parser.add_argument("--size", metavar="WxH", help="pixels of each picture, e.g. --size=960x540; a view shows its WIDTH cells across it")
     parser.add_argument("--sheet", metavar="NAME", help="lay all the scenes on one picture of this name")
@@ -130,11 +134,15 @@ def main(argv: list[str] | None = None) -> int:
         size = args.size or ("960x720" if args.sheet else None)
         layout = ["--capture-size", size] if size else []
         if args.sheet:
-            layout += ["--capture-columns", str(min(args.columns, len(args.scenes)))]
+            layout += ["--capture-columns", str(min(args.columns, max(args.moments, len(args.scenes))))]
+        if args.moments > 1:
+            if not args.sheet or len(args.scenes) != 1:
+                parser.error("--moments needs --sheet and one scene")
+            layout += ["--capture-moments", str(args.moments)]
         for scene in ["+".join(args.scenes)] if args.sheet else args.scenes or SCENES:
             for mode in modes:
                 name = f"{args.sheet or scene}{args.suffix}{'' if mode == 'gb' else '-colour'}.png"
-                written = capture(fork, scene, rom, OUTPUT_DIRECTORY / name, mode, args.lean, args.vines, layout)
+                written = capture(fork, scene, rom, OUTPUT_DIRECTORY / name, mode, args.lean, args.vines, args.fire, layout)
                 print(f"{scene} ({mode}): {written.relative_to(ROOT)}")
     except CaptureError as error:
         print(f"error: {error}", file=sys.stderr)

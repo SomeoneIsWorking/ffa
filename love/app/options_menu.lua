@@ -9,6 +9,7 @@ OptionsMenu.__index = OptionsMenu
 OptionsMenu.ROWS = {
     { key = "colour_mode", label = "Colours", names = { gb = "Game Boy", colour = "Full colour" } },
     { key = "ffa_vines", label = "Vines", names = { [false] = "Twining", [true] = "FFA's own" } },
+    { key = "drawn_fire", label = "Fire", names = { [false] = "Burning", [true] = "Drawn" } },
     { key = "tilt_shift", label = "Miniature blur" },
     { key = "contact_shadows", label = "Shadows" },
     { key = "camera_lean", label = "Camera leans" },

@@ -29,6 +29,7 @@ function Selftest.run()
         "the toggle switches and persists the tilt-shift blur")
     assert(reloaded:toggle("ffa_vines") == true and Settings.load(store):get("ffa_vines"),
         "the toggle switches and persists FFA's own vines")
+    assert(reloaded:toggle("drawn_fire") == true and Settings.load(store):get("drawn_fire"), "the toggle switches and persists the drawn fires")
 
     assert(not pcall(Settings.load, Settings.memory_store("colour_mode sepia\n")), "an unknown mode is refused")
     assert(not pcall(Settings.load, Settings.memory_store("brightness 3\n")), "an unknown setting is refused")

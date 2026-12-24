@@ -5,6 +5,7 @@ local Projection = require("love.render.projection")
 local StageArt = require("love.render.stage_art")
 local StageCurtains = require("love.render.stage_curtains")
 local StageFelling = require("love.render.stage_felling")
+local StageFire = require("love.render.stage_fire")
 local StageGeometry = require("love.render.stage_geometry")
 local StageWater = require("love.render.stage_water")
 local SunShadow = require("love.render.sun_shadow")
@@ -31,7 +32,7 @@ function StageGpu.new(stage, art, outdoor)
     local field = StageGeometry.field(stage, pictures)
     return setmetatable({ map = stage.map, indoors = stage.indoors, kit = stage.kit, colours = stage.kit and Kit.colours(stage), field = field, atlas = field.atlas, images = {},
         chunks = stage.kit and { Kit.chunk(field) } or StageGeometry.chunks(field),
-        program = WorldMeshGpu.new(true, true, true), caster = WorldMeshGpu.new(true, true), plain = WorldMeshGpu.new(), water = StageWater.new(stage.kit and outdoor or pictures),
+        program = WorldMeshGpu.new(true, true, true), caster = WorldMeshGpu.new(true, true), plain = WorldMeshGpu.new(), water = StageWater.new(stage.kit and outdoor or pictures), fire = StageFire.new(),
         depth_extent = 2 * (field.highest - field.block_bottom) + FRAME_DEPTH }, StageGpu)
 end
 
@@ -87,26 +88,29 @@ local function build(chunk, pause, art)
         chunk.kit_key = Kit.key(chunk, art)
     else StageGeometry.build(chunk, pause) end
     chunk.water = StageWater.mesh(StageWater.vertices(chunk, pause))
+    chunk.fire = StageFire.mesh(chunk.flames)
     chunk.mesh = #chunk.solid > 0
         and love.graphics.newMesh(WorldMeshGpu.vertex_format(true), chunk.solid, "triangles", "static") or nil
     local curtains = StageCurtains.vertices(chunk, cells_of(chunk), chunk.block_bottom, pause)
     chunk.curtains = #curtains > 0 and love.graphics.newMesh(WorldMeshGpu.vertex_format(), curtains, "triangles", "static") or nil
-    chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet = nil, nil, nil, nil
+    chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet, chunk.flames = nil, nil, nil, nil, nil
     chunk.built = true
 end
 
 local function drop(chunk)
-    for _, name in ipairs({ "mesh", "water", "plant_mesh", "curtains" }) do
+    for _, name in ipairs({ "mesh", "water", "fire", "plant_mesh", "curtains" }) do
         if chunk[name] then chunk[name]:release() end
         chunk[name] = nil
     end
     chunk.built, chunk.dressed, chunk.dressing_name = nil, nil, nil
 end
 
--- Which vines grow here: FFA's own or the twining ones. What is built grows anew when that changes.
-function StageGpu:grow(ffa_vines)
-    if (self.field.ffa_vines or false) == ffa_vines then return end
-    self.field.ffa_vines, self.work = ffa_vines, nil
+-- The player's choices of how things look: FFA's own vines or the twining ones, drawn fires or burning ones. What is built is
+-- built anew when one changes.
+function StageGpu:choose(ffa_vines, drawn_fire)
+    local field = self.field
+    if (field.ffa_vines or false) == ffa_vines and (field.drawn_fire or false) == drawn_fire then return end
+    field.ffa_vines, field.drawn_fire, self.work = ffa_vines, drawn_fire, nil
     for _, chunk in ipairs(self.chunks) do drop(chunk) end
 end
 
@@ -250,21 +254,29 @@ function StageGpu:draw_chunk(chunk, image, projection, program)
     self:draw_falling(chunk, image, projection, program)
 end
 
+-- A class's four colours through the scene's shade table.
+function StageGpu:ramp(scheme, class, shades)
+    local colors, ramp = StatusPalette.colors(scheme:class_ramp(self.map, class), shades), {}
+    for number = 0, 3 do ramp[number + 1] = StatusPalette.resolve(colors, number) end
+    return ramp
+end
+
 function StageGpu:draw_view(view, scheme, shades, sun)
-    local projection, waters = view.projection, {}
+    local projection, waters, fires = view.projection, {}, {}
     local sun_matrix = Projection.moved(sun, view.shift).matrix
     self.program:light(sun, sun_matrix)
     for _, chunk in ipairs(view.chunks) do
         self:ready(chunk)
         self:draw_chunk(chunk, self:image(chunk.sheet, scheme, shades), projection, self.program)
-        waters[#waters + 1] = chunk.water
+        waters[#waters + 1], fires[#fires + 1] = chunk.water, chunk.fire
     end
     if #waters > 0 then
         local class = self.kit and self.kit.colours.water or self.field.stage.gloom and "sump" or "water"
-        local colors = StatusPalette.colors(scheme:class_ramp(self.map, class), shades)
-        local ramp = {}
-        for number = 0, 3 do ramp[number + 1] = StatusPalette.resolve(colors, number) end
-        self.water:draw(waters, projection, ramp, love.timer.getTime(), sun, sun_matrix)
+        self.water:draw(waters, projection, self:ramp(scheme, class, shades), love.timer.getTime(), sun, sun_matrix)
+    end
+    if #fires > 0 then
+        local class = self.kit and self.kit.colours.fire or "fire"
+        self.fire:draw(fires, projection, self:ramp(scheme, class, shades), love.timer.getTime(), scheme.mode == "gb")
     end
 end
 
@@ -272,6 +284,7 @@ function StageGpu:release()
     for _, chunk in ipairs(self.chunks) do drop(chunk) end
     for _, name in ipairs({ "program", "caster", "plain" }) do self[name]:release() end
     self.water:release()
+    self.fire:release()
     for _, image in pairs(self.images) do image:release() end
 end
 

@@ -317,7 +317,7 @@ local function argument_value(arguments, wanted)
 end
 
 -- nil when the command line asks for no capture; a capture names its scene, ROM and output together. Scenes joined by `+` are
--- laid on one sheet, `--capture-columns` to a row, each `--capture-size WIDTHxHEIGHT` pixels.
+-- laid on one sheet, `--capture-moments N` lays N of one scene there, a thirtieth of a second apart, `--capture-columns` to a row, each `--capture-size WIDTHxHEIGHT` pixels.
 function RenderCapture.from_arguments(arguments)
     local scene = argument_value(arguments or {}, "--capture-scene")
     if not scene then return nil end
@@ -337,6 +337,8 @@ function RenderCapture.from_arguments(arguments)
         output = assert(argument_value(arguments, "--capture-output"), "--capture-scene needs --capture-output PATH"),
         colour_mode = argument_value(arguments, "--capture-colour") or Settings.DEFAULTS.colour_mode,
         ffa_vines = argument_value(arguments, "--capture-vines") == "ffa",
+        drawn_fire = argument_value(arguments, "--capture-fire") == "drawn",
+        moments = tonumber(argument_value(arguments, "--capture-moments") or 1),
         frames = 0,
         lean = lean and { math.rad(tonumber(lean:match("^[^,]+"))), math.rad(tonumber(lean:match("[^,]+$"))) } or nil,
     }, RenderCapture)
@@ -344,7 +346,7 @@ function RenderCapture.from_arguments(arguments)
 end
 
 -- The App standing in the scene. The ROM is read and validated, never installed into the player's
--- storage, and the settings are the defaults with the asked colour mode and vines, never the player's file.
+-- storage, and the settings are the defaults with the asked colour mode, vines and fire, never the player's file.
 function RenderCapture:stage()
     local validation = RomSource.read_path(self.rom_path)
     assert(validation.ok, validation.error)
@@ -354,13 +356,14 @@ function RenderCapture:stage()
     if size then assert(love.window.setMode(size[1], size[2], { depth = true })) end
     if app.whole_view then app.whole_view.height = app.whole_view.width * size[2] / size[1] end
     if self.lean then app.camera_lean = CameraLean.fixed(self.lean[1], self.lean[2]) end
-    app.settings = Settings.load(Settings.memory_store("colour_mode " .. self.colour_mode .. "\nffa_vines " .. tostring(self.ffa_vines) .. "\n"))
+    app.settings = Settings.load(Settings.memory_store("colour_mode " .. self.colour_mode .. "\nffa_vines " .. tostring(self.ffa_vines)
+        .. "\ndrawn_fire " .. tostring(self.drawn_fire) .. "\n"))
     return app
 end
 
 -- Between two frames: the next scene of a sheet once the last is taken, and after the last one the PNG.
 function RenderCapture:update()
-    if #self.shots < self.at then return end
+    if #self.shots < math.max(self.at, self.moments) then return end
     if self.at < #self.scenes then
         self.app:release()
         self.at, self.frames = self.at + 1, 0
@@ -392,6 +395,16 @@ end
 -- Called after each drawn frame, once a scene has settled its picture is taken.
 function RenderCapture:after_draw()
     self.frames = self.frames + 1
+    if self.moments > 1 then
+        -- What moves by the clock moves by the picture instead, however long one takes.
+        local now = 100 + self.frames / 30
+        love.timer.getTime = function() return now end
+        if self.frames > RenderCapture.SETTLE_FRAMES and self.frames <= RenderCapture.SETTLE_FRAMES + self.moments then
+            local moment = self.frames - RenderCapture.SETTLE_FRAMES
+            love.graphics.captureScreenshot(function(image_data) self.shots[moment] = image_data end)
+        end
+        return
+    end
     if self.frames ~= RenderCapture.SETTLE_FRAMES then return end
     local dungeon, page = self.scenes[self.at]:match("^dungeon%-(.-)%-?(%d*)$")
     if dungeon then

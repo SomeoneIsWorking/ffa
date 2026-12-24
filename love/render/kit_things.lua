@@ -570,7 +570,7 @@ function Things.crate(self, x, z)
 end
 
 -- A standing brazier: a flared bronze cup with a pointed rim on a slim dark column, a tall flame in it.
--- Its flame's outline as { across, up }, a main tongue drawn aside and a small one on either side.
+-- Its drawn flame's outline as { across, up }, a main tongue drawn aside and a small one on either side.
 local FLAME = { { -0.5, 0 }, { 0.5, 0 }, { 0.95, 0.2 }, { 0.92, 0.5 }, { 0.62, 0.36 }, { 0.6, 0.62 }, { 0.3, 1 }, { 0.12, 0.72 }, { -0.35, 0.58 }, { -0.5, 0.38 }, { -0.9, 0.52 }, { -0.95, 0.2 } }
 
 function Things.brazier(self, x, z)
@@ -587,6 +587,7 @@ function Things.brazier(self, x, z)
             polygon(self, "gold", look[2], light, { { px - wide, rim - 0.03, front }, { px, rim - 0.03 - at[3] * look[1], front }, { px + wide, rim - 0.03, front }, { px, rim + 0.12 * look[1], front } })
         end
     end
+    if Paint.burns(self, cx, rim + 0.09, cz + 0.13, 1, 0.22) then return end
     for ring, look in ipairs({ { 1, 3 }, { 0.86, 2 }, { 0.62, 1 }, { 0.36, 0 } }) do
         local front, base = cz + 0.04 + ring * 0.02, { cx, rim + 0.25 * look[1], cz + 0.04 + ring * 0.02 }
         for index, from in ipairs(FLAME) do

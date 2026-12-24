@@ -35,7 +35,7 @@ local function scene_for(world, props, art, with_base, tree)
     return cached_scene
 end
 
-local function stage_scene_for(stage, art, outdoor, ffa_vines)
+local function stage_scene_for(stage, art, outdoor, settings)
     local cached = stage_scenes[stage]
     if not cached or cached.metatiles ~= art.metatiles then
         if cached then cached.scene:release() end
@@ -43,7 +43,7 @@ local function stage_scene_for(stage, art, outdoor, ffa_vines)
         stage_scenes[stage] = cached
     end
     cached.scene:dress(art)
-    cached.scene:grow(ffa_vines)
+    cached.scene:choose(settings:get("ffa_vines"), settings:get("drawn_fire"))
     if shown[1] ~= stage then
         for index = #shown, 1, -1 do if shown[index] == stage then table.remove(shown, index) end end
         table.insert(shown, 1, stage)
@@ -174,7 +174,7 @@ function Diorama.sliding_focus(stage, anchor, now)
 end
 
 -- `presentation` holds the overworld's art (`outdoor_art`), the active colour scheme, the settings (tilt_shift, contact_shadows,
--- diorama_base, ffa_vines), the voxel tree standing where AoM has trees, the boss being fought, the player's attack objects and
+-- diorama_base, ffa_vines, drawn_fire), the voxel tree standing where AoM has trees, the boss being fought, the player's attack objects and
 -- the camera's `lean` (love/render/projection.lua).
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
     presentation)
@@ -192,7 +192,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local npc_colors = StatusPalette.base_colors(scheme:sprite_ramp("npc"))
     local projectile_colors = StatusPalette.base_colors(scheme:sprite_ramp("projectile"))
     local base_ramp = scheme:base_ramp()
-    local scene = stage and stage_scene_for(stage, art, presentation.outdoor_art, settings:get("ffa_vines"))
+    local scene = stage and stage_scene_for(stage, art, presentation.outdoor_art, settings)
         or scene_for(world, props, art, settings:get("diorama_base"), presentation.tree)
     local now = love.timer and love.timer.getTime() or 0
     local focus, leaving = Diorama.sliding_focus(stage, player_ground.place or player_ground, now)

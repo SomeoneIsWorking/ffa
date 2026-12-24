@@ -4,7 +4,8 @@ local Settings = {}
 Settings.__index = Settings
 
 Settings.PATH = "settings.txt"
-Settings.DEFAULTS = { colour_mode = "gb", tilt_shift = true, contact_shadows = true, diorama_base = true, camera_lean = true, ffa_vines = false }
+Settings.DEFAULTS = { colour_mode = "gb", tilt_shift = true, contact_shadows = true, diorama_base = true, camera_lean = true, ffa_vines = false,
+    drawn_fire = false }
 Settings.COLOUR_MODES = { gb = "colour", colour = "gb" }
 
 local function love_store()
