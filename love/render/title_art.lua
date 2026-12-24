@@ -9,18 +9,11 @@
 --
 -- wVideoBGP is $e4 (%11_10_01_00, the identity ramp), so a 2bpp colour index N is drawn as DMG
 -- shade N. The shades come from the decode, which reads them out of the BGP byte, so a future
--- palette change in the guest cannot silently leave this drawing a different colour.
+-- palette change in the guest cannot silently leave this drawing a different colour. The page's four colours
+-- are the interface's (ColourScheme:hud_ramp).
 
 local TitleArtRender = {}
 TitleArtRender.__index = TitleArtRender
-
--- The DMG's four shades, lightest first, as the product's existing blue-black UI family.
-TitleArtRender.SHADE_COLORS = {
-    { 0.90, 0.94, 1.00, 1 },
-    { 0.44, 0.62, 0.86, 1 },
-    { 0.16, 0.30, 0.55, 1 },
-    { 0.04, 0.07, 0.14, 1 },
-}
 
 local function failure(message)
     return nil, message
@@ -145,62 +138,82 @@ function TitleArtRender.new(art)
     return setmetatable({ art = art, image = nil }, TitleArtRender)
 end
 
--- Uploads the picture as an image. Point filtered, because this is source art and the acceptance
--- in docs/orientation.md requires point filtering for source-art presentation.
-function TitleArtRender:_ensure_image()
-    if self.image then return end
-    local art = self.art
-    local data = love.image.newImageData(art.width, art.height)
-    local ramp = {}
-    for index = 0, 3 do
-        local color = TitleArtRender.SHADE_COLORS[art.shades[index + 1] + 1]
-        ramp[index] = color
-    end
-    for y = 0, art.height - 1 do
-        for x = 0, art.width - 1 do
-            local shade = ramp[art.picture[y * art.width + x + 1]]
-            data:setPixel(x, y, shade[1], shade[2], shade[3], shade[4])
+-- The rows of the picture that hold the logo; the rest of the title room is blank paper.
+function TitleArtRender.drawn_rows(art)
+    local first, last
+    for index, pixel in ipairs(art.picture) do
+        if pixel ~= 0 then
+            local row = math.floor((index - 1) / art.width)
+            first, last = first or row, row
         end
     end
-    local image = love.graphics.newImage(data)
-    image:setFilter("nearest", "nearest")
-    self.image = image
+    return first, last
 end
 
--- The rectangle the art occupies on screen: `scale` guest pixels per host pixel, integer, centred
--- horizontally and placed in the upper part of the panel the option list sits under.
-function TitleArtRender.rectangle(screen_width, screen_height, scale)
-    if type(screen_width) ~= "number" or type(screen_height) ~= "number"
-        or screen_width <= 0 or screen_height <= 0 then
-        return nil, "title art needs a positive screen size"
-    end
-    if type(scale) ~= "number" or scale ~= math.floor(scale) or scale < 1 then
-        return nil, "title art scale must be a positive integer"
-    end
+-- The page in FFA's pixels, 160 x 144 as its screen: logo above, the choices below it, two lines at the foot.
+local LOGO_TOP, CHOICES, LINE, TILE = 5, 82, 13, 8
+local NOTE, HINT = 20, 10 -- up from the foot
+
+-- Where the page's top and left lie and how large one of its pixels is, whole so that every pixel is as large as the next.
+function TitleArtRender.metrics(screen_width, screen_height)
+    local scale = math.max(1, math.floor(math.min(screen_width / 160, screen_height / 144)))
+    return { scale = scale, left = math.floor((screen_width - 160 * scale) / 2), top = math.floor((screen_height - 144 * scale) / 2) }
+end
+
+-- Uploads the logo, point filtered, its paper left clear; made again when the colours change.
+function TitleArtRender:_ensure_image(ramp)
+    if self.image and self.ramp == ramp then return end
+    self:release()
     local art = self.art
-    local width, height = art.width * scale, art.height * scale
-    if height * 2 > screen_height then
-        return nil, string.format("title art needs %dpx of the %dpx screen at scale %d",
-            height, screen_height, scale)
+    local first, last = TitleArtRender.drawn_rows(art)
+    local data = love.image.newImageData(art.width, last - first + 1)
+    for y = first, last do
+        for x = 0, art.width - 1 do
+            local shade = art.shades[art.picture[y * art.width + x + 1] + 1]
+            local colour = ramp[shade + 1]
+            data:setPixel(x, y - first, colour[1], colour[2], colour[3], shade == 0 and 0 or 1)
+        end
     end
-    return { x = math.floor((screen_width - width) * 0.5), y = 8, width = width, height = height }
+    self.image, self.ramp = love.graphics.newImage(data), ramp
+    self.image:setFilter("nearest", "nearest")
 end
 
--- Draws the art. Returns false with a reason rather than drawing something that is not FFA's.
-function TitleArtRender:draw(screen_width, screen_height, scale)
-    local ok, err = TitleArtRender.validate(self.art)
-    if not ok then return false, err end
-    local rect, rect_error = self:rectangle(screen_width, screen_height, scale)
-    if not rect then return false, rect_error end
-    self:_ensure_image()
+-- FFA's title page: its logo on paper in the interface's four colours, and what `view` (love/game/title_screen.lua) offers in its
+-- letters. `font` has the same colours.
+function TitleArtRender:draw(view, screen_width, screen_height, font, ramp)
+    self:_ensure_image(ramp)
+    local page = TitleArtRender.metrics(screen_width, screen_height)
+    local scale, middle = page.scale, screen_width / 2
+    local paper, ink = ramp[1], ramp[4]
+    love.graphics.clear(paper[1], paper[2], paper[3], 1)
     love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.draw(self.image, rect.x, rect.y, 0, scale, scale)
-    return true
+    love.graphics.draw(self.image, page.left, page.top + LOGO_TOP * scale, 0, scale, scale)
+    local longest = 0
+    for _, option in ipairs(view.options) do longest = math.max(longest, #option.label) end
+    local left = math.floor(middle - longest * TILE * scale / 2)
+    for index, option in ipairs(view.options) do
+        local y = page.top + (CHOICES + (index - 1) * LINE) * scale
+        love.graphics.setColor(1, 1, 1, 1)
+        assert(font:draw_text(option.label, left, y, scale))
+        if option.selected then
+            local x = left - 1.5 * TILE * scale
+            love.graphics.setColor(ink[1], ink[2], ink[3], 1)
+            love.graphics.polygon("fill", x, y, x + 6 * scale, y + 4 * scale, x, y + 8 * scale)
+        end
+    end
+    -- A refusal has words FFA's letters may lack.
+    local refused = view.message ~= nil and view.message ~= ""
+    love.graphics.setColor(ink[1], ink[2], ink[3], refused and 1 or 0.7)
+    local size = love.graphics.getFont():getHeight()
+    for up, text in pairs({ [NOTE] = refused and view.message or view.note, [HINT] = view.hint }) do
+        love.graphics.printf(text, 0, math.floor(page.top + (144 - up) * scale + (HINT * scale - size) / 2), screen_width, "center")
+    end
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 function TitleArtRender:release()
     if self.image then self.image:release() end
-    self.image = nil
+    self.image, self.ramp = nil, nil
 end
 
 return TitleArtRender

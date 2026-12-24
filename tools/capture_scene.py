@@ -26,7 +26,7 @@ import bootstrap  # noqa: E402
 HILLSIDE = ("hill-hut", "hill-landing", "hill-ledges", "hill-east", "hill-meadow", "hill-woods", "hill-lake",
             "hill-desert", "hill-stairs", "hill-vine", "hill-south-exit", "meadow-bridge", "meadow-wood", "meadow-field", "meadow-pond", "meadow-lake",
             "hill-whole")
-SCENES = ("spawn", "options", "weapon-wheel", "magic-wheel", "locked-door", "secret-wall-shut", "secret-wall-broken", "desert-cave-shut", "desert-cave-open", "topple", "topple-inn", "cave", "overview", "bogards-house", "bogards-shutter", *HILLSIDE)
+SCENES = ("title", "spawn", "options", "weapon-wheel", "magic-wheel", "locked-door", "secret-wall-shut", "secret-wall-broken", "desert-cave-shut", "desert-cave-open", "topple", "topple-inn", "cave", "overview", "bogards-house", "bogards-shutter", *HILLSIDE)
 # The player at a picture cell of the overworld, or WIDTH cells of the designed world around it.
 MADE_UP = re.compile(r"cell-\d+-\d+|view-\d+-\d+-\d+|place-[0-9a-f]{2}-\d+-\d+(-\d+)?|dungeon-[a-z-]+(-\d+)?"
                      r"|boss-\d+-\d+|attack-\d+-\d+|ending-\d+|ride-chocobo[a-z]*-\d+-\d+")

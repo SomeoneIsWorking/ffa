@@ -21,13 +21,16 @@ local WorldMaps = require("love.world.world_maps")
 local FrameView = {}
 
 local function draw_title(app, width, height)
-    love.graphics.clear(0.035, 0.047, 0.075, 1)
     local title = app.title_screen:view()
-    NativeMenuRender.draw(title, width, height)
-    -- FFA's crest and wordmark above the panel; a refused decode draws nothing.
-    if title.art then
+    if title.art and app.hud_font then
         if not app.title_art then app.title_art = assert(TitleArtRender.new(title.art)) end
-        app.title_art:draw(width, height, 1)
+        local ramp = app:colour_scheme():hud_ramp()
+        app.hud_font:set_colors(StatusPalette.base_colors(ramp))
+        app.title_art:draw(title, width, height, app.hud_font, ramp)
+    else
+        -- A refused decode has the bare list, no other logo.
+        love.graphics.clear(0.035, 0.047, 0.075, 1)
+        NativeMenuRender.draw(title, width, height)
     end
 end
 

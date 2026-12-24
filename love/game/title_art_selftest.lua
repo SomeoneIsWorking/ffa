@@ -132,6 +132,13 @@ function Selftest.run(real_rom)
     assert(request.rom == nil and request.raw_bytes == nil and request.rom_bytes == nil,
         "the render adapter must hold no ROM bytes")
 
+    -- Where the page puts it: whole pixels, on the screen, clear of the choices from row 82 on (issue 0240).
+    local first, last = TitleArtRender.drawn_rows(art)
+    assert(first and last - first + 5 < 78, "the logo stands in the choices")
+    for _, size in ipairs({ { 800, 450, 3 }, { 1280, 720, 5 }, { 1920, 1080, 7 }, { 100, 100, 1 } }) do
+        assert(TitleArtRender.metrics(size[1], size[2]).scale == size[3], "the title page has another size")
+    end
+
     -- A wrong tile index fails rather than rendering garbage.
     local bad_tiles = {}
     for index, value in ipairs(art.tile_order) do

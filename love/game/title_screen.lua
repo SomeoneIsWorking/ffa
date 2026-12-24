@@ -11,8 +11,8 @@
 --
 -- This is the decision state only: navigation, the honest slot list read from the authoritative save
 -- store, and the hand-off. It starts nothing and draws nothing; love/app.lua installs a session
--- through the start seam, love/render/native_menu.lua draws the panel, and love/render/title_art.lua
--- draws the art above it.
+-- through the start seam, love/render/title_art.lua draws the page with FFA's logo, and
+-- love/render/native_menu.lua the bare list where the logo could not be read.
 --
 -- The art is FFA's own, not a stand-in. FFA's title screen is not a bespoke logo blob: titleScreenInit
 -- (02:$7b6a) does `ld A,$07 / ld DE,$0101 / call loadMap` and `call drawRoom_trampoline`, so the crest

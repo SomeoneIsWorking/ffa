@@ -214,6 +214,11 @@ RenderCapture.SCENES = {
     ["hill-vine"] = hillside(68, 39, "north"),
     ["bogards-house"] = bogards_house(45),
     ["bogards-shutter"] = bogards_house(180),
+    title = function(rom)
+        local app = require("love.app").new(nil)
+        app:load(rom)
+        return app
+    end,
     spawn = new_game,
     options = function(rom)
         local app = hillside(72, 41)(rom)
