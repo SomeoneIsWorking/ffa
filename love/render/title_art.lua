@@ -12,6 +12,8 @@
 -- palette change in the guest cannot silently leave this drawing a different colour. The page's four colours
 -- are the interface's (ColourScheme:hud_ramp).
 
+local Window = require("love.render.ffa_window")
+
 local TitleArtRender = {}
 TitleArtRender.__index = TitleArtRender
 
@@ -196,9 +198,7 @@ function TitleArtRender:draw(view, screen_width, screen_height, font, ramp)
         love.graphics.setColor(1, 1, 1, 1)
         assert(font:draw_text(option.label, left, y, scale))
         if option.selected then
-            local x = left - 1.5 * TILE * scale
-            love.graphics.setColor(ink[1], ink[2], ink[3], 1)
-            love.graphics.polygon("fill", x, y, x + 6 * scale, y + 4 * scale, x, y + 8 * scale)
+            Window.pointer(font, left - 1.75 * TILE * scale, y, scale)
         end
     end
     -- A refusal has words FFA's letters may lack.

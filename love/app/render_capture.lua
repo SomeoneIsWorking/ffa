@@ -17,6 +17,22 @@ local function new_game(rom)
     return app
 end
 
+-- A level gained, `ticks` on, with the attack button pressed now and then.
+local function level_up(ticks)
+    return function(rom)
+        local app = new_game(rom)
+        app.progression.experience = app.level_up.thresholds[app.progression.level + 1]
+        for tick = 1, ticks do
+            local press = tick % 40 == 0 and app.level_up.phase ~= "select"
+            if press then app.input:keypressed("z") end
+            app:update(1 / 60)
+            if press then app.input:keyreleased("z") end
+        end
+        assert(app.level_up:is_active(), "the level is not shown")
+        return app
+    end
+end
+
 local function topple(rom)
     return (require("love.app.room_touch_selftest").walk_into_topple(nil, rom))
 end
@@ -225,6 +241,13 @@ RenderCapture.SCENES = {
         app.options_menu:toggle()
         return app
     end,
+    menu = function(rom)
+        local app = hillside(72, 41)(rom)
+        app.player_menu.open, app.player_menu.page = true, 3
+        return app
+    end,
+    fanfare = level_up(60),
+    ["level-up"] = level_up(600),
     -- The wheels and the locked door (docs/plans/0195) as they stand while the player decides.
     ["weapon-wheel"] = wheel("a"),
     ["magic-wheel"] = wheel("d"),

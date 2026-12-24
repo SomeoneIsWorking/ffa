@@ -15,12 +15,7 @@ local function draw_choice(choice, metrics, font)
         assert(text_drawn, text_error)
     end
     local cursor_x, cursor_y = Window.position(record, metrics, 1, 1 + (choice.cursor - 1) * 2)
-    local tile = 8 * metrics.scale
-    local ink = font.atlas.colors[4]
-    love.graphics.setColor(ink[1], ink[2], ink[3], 1)
-    love.graphics.polygon("fill", cursor_x + tile * 0.2, cursor_y + tile * 0.15, cursor_x + tile * 0.8,
-        cursor_y + tile * 0.5, cursor_x + tile * 0.2, cursor_y + tile * 0.85)
-    love.graphics.setColor(1, 1, 1, 1)
+    Window.pointer(font, cursor_x, cursor_y, metrics.scale)
 end
 
 function MessageRender.draw(view, width, height, font)

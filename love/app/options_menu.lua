@@ -11,10 +11,10 @@ OptionsMenu.ROWS = {
     { key = "ffa_vines", label = "Vines", names = { [false] = "Twining", [true] = "FFA's own" } },
     { key = "tilt_shift", label = "Miniature blur" },
     { key = "contact_shadows", label = "Shadows under figures" },
-    { key = "camera_lean", label = "Camera leans with mouse or gyro" },
+    { key = "camera_lean", label = "Camera leans" },
 }
 local SWITCH = { [true] = "On", [false] = "Off" }
-local HINT = "UP/DOWN MOVE   LEFT/RIGHT CHANGE   X BACK"
+local HINT = "ARROWS CHANGE   X BACK"
 
 function OptionsMenu.new()
     return setmetatable({ open = false, cursor = 1 }, OptionsMenu)

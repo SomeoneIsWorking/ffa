@@ -7,6 +7,7 @@ NativeMenu.ITEMS, NativeMenu.MAGIC, NativeMenu.EQUIPMENT, NativeMenu.SYSTEM = 1,
 NativeMenu.PAGE_COUNT = 4
 -- The rows the panel has room for; a longer page scrolls with its cursor.
 NativeMenu.ROWS = 6
+NativeMenu.PAGES = { "ITEM", "MAGIC", "EQUIP", "SYSTEM" }
 NativeMenu.SYSTEM_OPTIONS = {
     { operation = "save", slot = 1 }, { operation = "save", slot = 2 },
     { operation = "load", slot = 1 }, { operation = "load", slot = 2 },
@@ -151,7 +152,7 @@ function NativeMenu:view(item_definitions, spell_definitions, equipment_definiti
         end
         labels[#labels + 1] = { label = equipped and label .. "   in use" or label, selected = index == self.cursor }
     end
-    return { open = self.open, page = self.page, page_title = ({ "ITEM", "MAGIC", "EQUIP", "SYSTEM" })[self.page],
+    return { open = self.open, page = self.page, pages = NativeMenu.PAGES, page_title = NativeMenu.PAGES[self.page],
         options = labels, message = self.message, note = "" }
 end
 

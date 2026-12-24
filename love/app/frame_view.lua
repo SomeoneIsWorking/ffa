@@ -22,15 +22,15 @@ local FrameView = {}
 
 local function draw_title(app, width, height)
     local title = app.title_screen:view()
-    if title.art and app.hud_font then
+    local ramp = app:colour_scheme():hud_ramp()
+    app.hud_font:set_colors(StatusPalette.base_colors(ramp))
+    if title.art then
         if not app.title_art then app.title_art = assert(TitleArtRender.new(title.art)) end
-        local ramp = app:colour_scheme():hud_ramp()
-        app.hud_font:set_colors(StatusPalette.base_colors(ramp))
         app.title_art:draw(title, width, height, app.hud_font, ramp)
     else
         -- A refused decode has the bare list, no other logo.
         love.graphics.clear(0.035, 0.047, 0.075, 1)
-        NativeMenuRender.draw(title, width, height)
+        NativeMenuRender.draw(title, width, height, app.hud_font)
     end
 end
 
@@ -75,11 +75,14 @@ local function draw_session(app, width, height)
     StatusRender.draw(app.status_infliction:view(), width, height, app.hud_font)
     MessageRender.draw(app.message_controller:view(), width, height, app.hud_font)
     if app.level_up then
-        LevelUpRender.draw(app.level_up:view(app.player_stats.values), width, height)
+        LevelUpRender.draw(app.level_up:view(app.player_stats.values), width, height, app.hud_font, app.player_stats.values,
+            { hp = app.player_vitals.current_hp, max_hp = app.player_vitals.max_hp, mp = app.player_mana.current_mana,
+                max_mp = app.player_mana.max_mana, ap = app.player_combat.total_ap, dp = app.player_combat.total_dp,
+                gp = app.progression.money })
     end
     NativeMenuRender.draw(app.player_menu:view(app.inventory.item_definitions, app.inventory.spell_definitions,
-        app.inventory.equipment_definitions), width, height)
-    NativeMenuRender.draw(app.shop_window:view(), width, height)
+        app.inventory.equipment_definitions), width, height, app.hud_font)
+    NativeMenuRender.draw(app.shop_window:view(), width, height, app.hud_font)
     QuickWheelRender.draw(app.quick_wheel:view(), width, height, app.hud_font)
     if app.curtain then
         love.graphics.setColor(0, 0, 0, 1)
@@ -113,7 +116,7 @@ function FrameView.draw(app)
     else
         draw_session(app, width, height)
     end
-    NativeMenuRender.draw(app.options_menu:view(app.settings), width, height)
+    NativeMenuRender.draw(app.options_menu:view(app.settings), width, height, app.hud_font)
 end
 
 return FrameView

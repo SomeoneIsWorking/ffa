@@ -4,6 +4,7 @@ local HudTiles = require("love.assets.hud_tiles")
 local Font = require("love.render.ffa_font")
 local StatusHud = require("love.render.status_hud")
 local WillBar = require("love.render.will_bar")
+local NativeMenu = require("love.render.native_menu")
 local Window = require("love.render.ffa_window")
 local Status = require("love.render.status")
 local Message = require("love.render.message")
@@ -51,7 +52,30 @@ local function graphics_probe()
     return calls, { graphics = graphics, image = image_api }
 end
 
+-- Every menu's texts stand inside its window, on lines of their own, in letters FFA has.
+local function assert_menu_layout()
+    local options = {}
+    for index = 1, 6 do options[index] = { label = "Longsword Weapon 42   in use", selected = index == 2 } end
+    for _, view in ipairs({
+        { page = 3, pages = { "ITEM", "MAGIC", "EQUIP", "SYSTEM" }, options = options, message = "Press Z again to save slot 1" },
+        { heading = "OPTIONS", options = { { label = "Colours", value = "Full colour", selected = true } }, hint = "ARROWS CHANGE   X BACK" },
+        { heading = "SHOP   50 GP", options = {}, message = "Sell (one) of these, which is a sentence longer than a line?" },
+    }) do
+        local layout, lines = NativeMenu.layout(view), {}
+        for _, text in ipairs(layout.texts) do
+            assert(Font.layout(text.text), "a menu writes what FFA's letters lack")
+            assert(text.x >= 1.5 and text.x + #text.text <= layout.columns - 1 and text.y + 2 <= layout.rows, text.text .. " leaves its window")
+            for _, other in ipairs(lines) do
+                assert(math.abs(other.y - text.y) >= 1.25 or text.x >= other.x + #other.text + 1, text.text .. " runs into " .. other.text)
+            end
+            lines[#lines + 1] = text
+        end
+        assert(#layout.pointers == (view.pages and 2 or #view.options > 0 and 1 or 0), "the pointer stands at the page and the line")
+    end
+end
+
 function Selftest.run(rom)
+    assert_menu_layout()
     local assets, err = HudTiles.decode(rom)
     assert(assets, err)
     assert(HudTiles.validate(assets) and #assets.font == 96 and #assets.status == 48)

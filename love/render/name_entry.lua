@@ -35,11 +35,7 @@ function NameEntryRender.draw(view, width, height, font)
         end
     end
     local x, y = Window.position(BOTTOM, metrics, 1 + view.column * 2, 1 + (view.row - first) * 2)
-    local tile = 8 * metrics.scale
-    local ink = font.atlas.colors[4]
-    love.graphics.setColor(ink[1], ink[2], ink[3], 1)
-    love.graphics.polygon("fill", x + tile * 0.2, y + tile * 0.15, x + tile * 0.85, y + tile * 0.5,
-        x + tile * 0.2, y + tile * 0.85)
+    Window.pointer(font, x, y, metrics.scale)
 end
 
 return NameEntryRender

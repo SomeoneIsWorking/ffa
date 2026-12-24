@@ -1,46 +1,68 @@
+-- The menus: the game's own, the shop's, the options and the title's list, in one of FFA's windows and its letters. `message` is a
+-- refusal or result, `note` is standing state, and `hint` is what the current phase accepts; each is drawn only when its owner
+-- supplies it, so a screen with a refusal does not lose its controls.
+local Window = require("love.render.ffa_window")
+
 local NativeMenuRender = {}
 
-local DEFAULT_HINT = "ARROWS MOVE/PAGE   Z SELECT   X CLOSE"
-local FOOTER_SPACING = 22
+local DEFAULT_HINT = "Z SELECT   X CLOSE"
+-- The least the window holds, that it does not jump from page to page, and the most letters a line of the screen has.
+local COLUMNS, LINES, MOST = 34, 6, 46
+-- Lines of choices stand one and a half letters apart.
+local PITCH = 1.5
 
--- The panel is shared by the in-game menu and the startup title screen. `message` is a refusal or
--- result, `note` is standing state, and `hint` is what the current phase accepts; each is drawn only
--- when its owner supplies it, so a screen with a refusal does not lose its controls.
-function NativeMenuRender.draw(view, width, height)
-    if not view.open then return end
-    local panel_width, panel_height = math.min(width - 80, 460), 300
-    -- `at_side` leaves the picture beside the panel in view.
-    local left, top = view.at_side and 24 or (width - panel_width) * 0.5, (height - panel_height) * 0.5
-    love.graphics.setColor(0.025, 0.04, 0.08, 0.96)
-    love.graphics.rectangle("fill", left, top, panel_width, panel_height)
-    love.graphics.setColor(0.48, 0.68, 0.92, 0.95)
-    love.graphics.rectangle("line", left, top, panel_width, panel_height)
-    love.graphics.setColor(0.88, 0.94, 1, 1)
-    love.graphics.printf(view.heading or ("FFA NATIVE  " .. view.page_title), left + 24, top + 20,
-        panel_width - 48, "center")
-    for index, option in ipairs(view.options) do
-        local y = top + 62 + (index - 1) * 32
-        if option.selected then
-            love.graphics.setColor(0.18, 0.30, 0.48, 0.9)
-            love.graphics.rectangle("fill", left + 14, y - 5, panel_width - 28, 25)
+-- What the window holds: its size in letters and every text's place in it. Pure, for the test.
+function NativeMenuRender.layout(view)
+    local columns = COLUMNS
+    for _, option in ipairs(view.options) do
+        columns = math.max(columns, #option.label + (option.value and #option.value + 2 or 0) + 5)
+    end
+    columns = math.min(columns, MOST)
+    local inner, texts, pointer = columns - 4, {}, nil
+    local function centred(text, row) texts[#texts + 1] = { text = text, x = (columns - #text) / 2, y = row } end
+    if view.pages then
+        -- All pages by name, the pointer at the open one.
+        local letters = 0
+        for _, page in ipairs(view.pages) do letters = letters + #page end
+        local gap, x = (inner - letters) / #view.pages, 2
+        for index, page in ipairs(view.pages) do
+            texts[#texts + 1] = { text = page, x = x + gap / 2 + 0.5, y = 1.25 }
+            if index == view.page then pointer = { x = x + gap / 2 - 0.75, y = 1.25 } end
+            x = x + gap + #page
         end
-        love.graphics.setColor(0.9, 0.94, 1, 1)
-        love.graphics.print((option.selected and "> " or "  ") .. option.label, left + 30, y)
-        if option.value then love.graphics.printf(option.value, left + 30, y, panel_width - 60, "right") end
+    else centred(Window.writable(view.heading or view.page_title), 1.25) end
+    local pointers = { pointer }
+    for index, option in ipairs(view.options) do
+        local row = 3.5 + (index - 1) * PITCH
+        if option.selected then pointers[#pointers + 1] = { x = 1.75, y = row } end
+        texts[#texts + 1] = { text = Window.writable(option.label), x = 3, y = row }
+        if option.value then
+            texts[#texts + 1] = { text = Window.writable(option.value), x = columns - 2 - #option.value, y = row }
+        end
     end
-    local footers = {}
-    if view.message ~= nil and view.message ~= "" then
-        footers[#footers + 1] = { view.message, 1, 0.78, 0.55 }
+    local row = 3.5 + math.max(LINES, #view.options) * PITCH + 0.5
+    for _, footer in ipairs({ view.message or "", view.note or "", view.hint or DEFAULT_HINT }) do
+        if footer ~= "" then
+            for _, line in ipairs(Window.wrap(footer, inner)) do centred(line, row) row = row + 1.25 end
+        end
     end
-    if view.note ~= nil and view.note ~= "" then
-        footers[#footers + 1] = { view.note, 0.62, 0.72, 0.86 }
+    return { columns = columns, rows = math.ceil(row + 0.75), texts = texts, pointers = pointers }
+end
+
+function NativeMenuRender.draw(view, width, height, font)
+    if not view.open then return end
+    assert(font, "a menu requires decoded FFA font tiles")
+    local layout = NativeMenuRender.layout(view)
+    local scale = math.max(1, math.floor(math.min(width / (MOST * 8), height / (20 * 8))))
+    local size = 8 * scale
+    local wide, high = layout.columns * size, layout.rows * size
+    -- `at_side` leaves the picture beside the window in view.
+    local left, top = view.at_side and size or math.floor((width - wide) / 2), math.floor((height - high) / 2)
+    Window.frame(font, left, top, layout.columns, layout.rows, scale)
+    for _, text in ipairs(layout.texts) do
+        assert(font:draw_text(text.text, math.floor(left + text.x * size), math.floor(top + text.y * size), scale))
     end
-    footers[#footers + 1] = { view.hint or DEFAULT_HINT, 0.68, 0.78, 0.9 }
-    for index, footer in ipairs(footers) do
-        love.graphics.setColor(footer[2], footer[3], footer[4], 1)
-        love.graphics.printf(footer[1], left + 24, top + panel_height - 34 - (index - 1) * FOOTER_SPACING,
-            panel_width - 48, "center")
-    end
+    for _, pointer in ipairs(layout.pointers) do Window.pointer(font, left + pointer.x * size, top + pointer.y * size, scale) end
 end
 
 return NativeMenuRender

@@ -1,3 +1,5 @@
+local Codes = require("love.assets.ffa_text_codes")
+
 local Window = {}
 Window.SCREEN_WIDTH, Window.SCREEN_HEIGHT = 20, 18
 
@@ -83,6 +85,47 @@ function Window.draw(font, record, first_visible_row, visible_rows, metrics)
         end
     end
     return true
+end
+
+-- The port's own windows: FFA's frame anywhere on the screen, `columns` by `rows` of its tiles.
+function Window.frame(font, x, y, columns, rows, scale)
+    local size, panel = 8 * scale, font:panel_color()
+    love.graphics.setColor(panel[1], panel[2], panel[3], 1)
+    love.graphics.rectangle("fill", x, y, columns * size, rows * size)
+    love.graphics.setColor(1, 1, 1, 1)
+    for row = 0, rows - 1 do
+        local left, middle, right = MIDDLE_LEFT, nil, MIDDLE_RIGHT
+        if row == 0 then left, middle, right = TOP_LEFT, TOP, TOP_RIGHT
+        elseif row == rows - 1 then left, middle, right = BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT end
+        assert(font:draw_tile(left, x, y + row * size, scale))
+        for column = 1, middle and columns - 2 or 0 do assert(font:draw_tile(middle, x + column * size, y + row * size, scale)) end
+        assert(font:draw_tile(right, x + (columns - 1) * size, y + row * size, scale))
+    end
+end
+
+-- The pointer before a chosen line, in the space of one letter.
+function Window.pointer(font, x, y, scale)
+    local ink = font.atlas.colors[4]
+    love.graphics.setColor(ink[1], ink[2], ink[3], 1)
+    love.graphics.polygon("fill", x + 1.5 * scale, y + scale, x + 6.5 * scale, y + 4 * scale, x + 1.5 * scale, y + 7 * scale)
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
+-- What FFA's letters lack becomes a space.
+function Window.writable(text)
+    return (text:gsub(".", function(character) return Codes.encode_direct(character) and character or " " end))
+end
+
+-- A sentence in lines of at most `columns` letters.
+function Window.wrap(text, columns)
+    local lines, line = {}, ""
+    for word in Window.writable(text):gmatch("%S+%s*") do
+        if #line + #word:gsub("%s+$", "") > columns and line ~= "" then lines[#lines + 1], line = line, "" end
+        line = line .. word
+    end
+    lines[#lines + 1] = line
+    for index, text_line in ipairs(lines) do lines[index] = text_line:gsub("%s+$", "") end
+    return lines
 end
 
 return Window
