@@ -98,8 +98,22 @@ local function walk_past(filesystem, rom)
     assert(app.simulation.position.z > 45, "a shut side door holds the hero who walks along its wall")
 end
 
+-- Come up the stairs into 0B(4,6), the hero leaves by its open east door (issue 0235).
+local function walk_out_after_stairs(filesystem, rom)
+    local app = Activation.unharmed(Activation.new_session(filesystem, rom))
+    assert(RoomLoad.place(app, { map = 0x01, room_x = 4, room_y = 1, tile_x = 8, tile_y = 8 }).ok)
+    Activation.finish_story(app)
+    assert(RoomLoad.place(app, { map = 0x0B, room_x = 4, room_y = 6, tile_x = 14, tile_y = 7 }).ok)
+    Activation.finish_story(app)
+    app.input:keypressed("right")
+    for _ = 1, 120 do app:update(App.FIXED_STEP_SECONDS) end
+    app.input:keyreleased("right")
+    assert(app.room_session.location.room.x == 5, "an open door is shut to the hero who came up the stairs beside it")
+end
+
 function Selftest.run(filesystem, rom)
     walk_through(filesystem, rom)
+    walk_out_after_stairs(filesystem, rom)
     walk_past(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     local placed = RoomLoad.place(app, { map = INN.map, room_x = INN.x, room_y = INN.z, tile_x = 9, tile_y = 12 })

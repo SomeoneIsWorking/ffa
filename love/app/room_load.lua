@@ -36,7 +36,12 @@ function RoomLoad.enter(app, location, source)
     end
     local loaded = app.room_session:load(location)
     if not loaded.ok then return loaded end
-    if loaded.map_changed then WorldMapInstall.install(app, app.world_maps:entry(location.map)) end
+    if loaded.map_changed then
+        WorldMapInstall.install(app, app.world_maps:entry(location.map))
+        -- The map came back with every doorway closed, the ones out of this room among them.
+        local redrawn = app.room_session:install_room(loaded.current.room, 0)
+        if not redrawn.ok then return redrawn end
+    end
     if position and not app.simulation:place(position) then
         return failure("room load could not place the player")
     end
