@@ -2,11 +2,17 @@ local Window = require("love.render.ffa_window")
 
 local MessageRender = {}
 local DIALOG_WINDOW = { x = 0, y = 10, width_delta = 19, height_delta = 7 }
--- The yes/no window textCtrlCodeYesNo 00:351A opens over the dialog (wDialogType 7).
-local CHOICE_WINDOW = { x = 0, y = 0, width_delta = 5, height_delta = 5 }
+-- The yes/no window of textCtrlCodeYesNo 00:351A (wDialogType 7). FFA has it in the screen's top left corner, over the question
+-- itself when that stands at the top; here it stands beside the dialog, on the side of the picture.
+local CHOICE_WIDTH, CHOICE_HEIGHT = 5, 5
 
-local function draw_choice(choice, metrics, font)
-    local record = CHOICE_WINDOW
+function MessageRender.choice_window(dialog)
+    return { x = dialog.x + dialog.width_delta - CHOICE_WIDTH, width_delta = CHOICE_WIDTH, height_delta = CHOICE_HEIGHT,
+        y = dialog.y == 0 and dialog.height_delta + 1 or dialog.y - CHOICE_HEIGHT - 1 }
+end
+
+local function draw_choice(choice, dialog, metrics, font)
+    local record = MessageRender.choice_window(dialog)
     local drawn, err = Window.draw(font, record, 0, record.height_delta + 1, metrics)
     assert(drawn, err)
     for index, label in ipairs(choice.labels) do
@@ -39,7 +45,7 @@ function MessageRender.draw(view, width, height, font)
         local text_drawn, text_error = font:draw_text(lines[index], x, y, metrics.scale, true)
         assert(text_drawn, text_error)
     end
-    if view.choice then draw_choice(view.choice, metrics, font) end
+    if view.choice then draw_choice(view.choice, record, metrics, font) end
 end
 
 return MessageRender

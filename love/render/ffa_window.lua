@@ -67,15 +67,21 @@ function Window.position(record, metrics, column, row)
         metrics.top + (record.y + row) * 8 * metrics.scale
 end
 
+-- The paper under rows `first` to `last` of a frame of `rows`: as far as the frame's own line, so that no corner of it shows outside.
+local RIM = 2
+local function paper(font, x, y, columns, rows, first, last, scale)
+    local panel, rim = font:panel_color(), RIM * scale
+    local top, bottom = y + first * 8 * scale + (first == 0 and rim or 0), y + (last + 1) * 8 * scale - (last == rows - 1 and rim or 0)
+    love.graphics.setColor(panel[1], panel[2], panel[3], 1)
+    love.graphics.rectangle("fill", x + rim, top, columns * 8 * scale - 2 * rim, bottom - top)
+end
+
 function Window.draw(font, record, first_visible_row, visible_rows, metrics)
     local rows, err = Window.rows(record, first_visible_row, visible_rows)
     if not rows then return false, err end
     if #rows == 0 then return true end
-    local x, y = Window.position(record, metrics, 0, first_visible_row)
-    local panel = font:panel_color()
-    love.graphics.setColor(panel[1], panel[2], panel[3], 1)
-    love.graphics.rectangle("fill", x, y, (record.width_delta + 1) * 8 * metrics.scale,
-        #rows * 8 * metrics.scale)
+    local x, y = Window.position(record, metrics, 0, 0)
+    paper(font, x, y, record.width_delta + 1, record.height_delta + 1, first_visible_row, first_visible_row + visible_rows - 1, metrics.scale)
     for row_index, row in ipairs(rows) do
         for column_index, tile_id in ipairs(row) do
             local tile_x, tile_y = Window.position(record, metrics, column_index - 1,
@@ -89,9 +95,8 @@ end
 
 -- The port's own windows: FFA's frame anywhere on the screen, `columns` by `rows` of its tiles.
 function Window.frame(font, x, y, columns, rows, scale)
-    local size, panel = 8 * scale, font:panel_color()
-    love.graphics.setColor(panel[1], panel[2], panel[3], 1)
-    love.graphics.rectangle("fill", x, y, columns * size, rows * size)
+    local size = 8 * scale
+    paper(font, x, y, columns, rows, 0, rows - 1, scale)
     love.graphics.setColor(1, 1, 1, 1)
     for row = 0, rows - 1 do
         local left, middle, right = MIDDLE_LEFT, nil, MIDDLE_RIGHT

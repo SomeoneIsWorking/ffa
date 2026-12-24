@@ -74,8 +74,19 @@ local function assert_menu_layout()
     end
 end
 
+-- Yes and No hide nothing of the question, wherever it stands (issue 0243).
+local function assert_choice_beside()
+    for _, y in ipairs({ 0, 10 }) do
+        local dialog = { x = 0, y = y, width_delta = 19, height_delta = 7 }
+        local choice = Message.choice_window(dialog)
+        assert(choice.y > dialog.y + dialog.height_delta or choice.y + choice.height_delta < dialog.y, "the answer hides the question")
+        assert(Window.rows(choice, 0, choice.height_delta + 1), "the answer leaves the screen")
+    end
+end
+
 function Selftest.run(rom)
     assert_menu_layout()
+    assert_choice_beside()
     local assets, err = HudTiles.decode(rom)
     assert(assets, err)
     assert(HudTiles.validate(assets) and #assets.font == 96 and #assets.status == 48)
@@ -186,7 +197,7 @@ function Selftest.run(rom)
     Status.draw({ active = true, first_visible_row = 0, visible_rows = 2, label = "Pois" },
         1280, 720, font)
     assert(calls.pixels == 96 * 64 and #calls.draws == 8 * 2 + 4
-        and calls.fills[1].x == 680 and calls.fills[1].y == 95,
+        and calls.fills[1].x == 690 and calls.fills[1].y == 105,
         "status renderer must draw source frame rows and source glyphs in the letterboxed 160x144 view")
     local before = #calls.draws
     Status.draw({ active = true, first_visible_row = 2, visible_rows = 2, label = "Pois" },
@@ -195,7 +206,7 @@ function Selftest.run(rom)
     before = #calls.draws
     Message.draw({ active = true, player_source_y = 0x50, first_visible_row = 0,
         visible_rows = 8, text = "Hi\nBye" }, 1280, 720, font)
-    assert(#calls.draws == before + 20 * 8 + 5 and calls.fills[#calls.fills].y == 0,
+    assert(#calls.draws == before + 20 * 8 + 5 and calls.fills[#calls.fills].y == 10,
         "source dialog must relocate above a low player and render text on alternate tile rows")
     before = #calls.draws
     Message.draw({ active = true, player_source_y = 0x40, first_visible_row = 4,
