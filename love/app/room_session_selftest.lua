@@ -152,6 +152,7 @@ function Selftest.run(filesystem, rom)
 
     app.simulation.position = { x = 77, y = -1, z = 47.9375 }
     local southern_actors = app.actors
+    app.player_hurt.timer = 0 -- one of the creatures may have struck him just now
     app:keypressed("down")
     app:update(App.FIXED_STEP_SECONDS)
     app.input:keyreleased("down")

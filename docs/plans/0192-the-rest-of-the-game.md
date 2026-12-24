@@ -101,5 +101,6 @@ wall beside them, as FFA draws them; only those before the far wall climb north.
 ## Played by key presses
 
 `tools/play_story.lua` plays the story from New Game by pressing keys (`tools/story/chapters.lua` is its route), counts every healing and
-every coin it is given, and stops where the game does. On 2026-12-24 it had beaten the Mantis Ant (130 minutes of play). It has found issues 0205 to 0220;
+every coin it is given, and stops where the game does. On 2026-12-24 it
+reached The End (161 minutes of play; healed 684 times and given 845 gold, played on from its own saves). It has found issues 0205 to 0222;
 one of its own shortcuts (the mine cart without its oil) is closed too.

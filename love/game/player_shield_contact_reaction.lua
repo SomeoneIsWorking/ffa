@@ -137,6 +137,7 @@ function Reaction.apply(input)
     if error_message then return failure(error_message) end
     local target = input.target
     local reacted = next_target(target)
+    local function floor_query(from, to) return input.floor_query(from, to, target.collision_flags) end
     local push_direction = Reaction.push_direction(input.player.direction)
     local step = NpcMotion.dispatch({
         direction = push_direction % 0x10,
@@ -145,12 +146,12 @@ function Reaction.apply(input)
         collision_flags = reacted.collision_flags,
         source = target.source,
         position = target.position,
-        floor_query = input.floor_query,
+        floor_query = floor_query,
     })
     if not step.ok then
         return failure("shield contact push failed: " .. step.error)
     end
-    if against_wall(target, push_direction % 0x10, reacted.object_speed, input.floor_query) then
+    if against_wall(target, push_direction % 0x10, reacted.object_speed, floor_query) then
         step.source_pixels, step.position, step.movement = target.source, target.position, "authored_obstruction"
     end
     local moved = step.source_pixels.x ~= target.source.x or step.source_pixels.y ~= target.source.y

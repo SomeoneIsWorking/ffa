@@ -34,7 +34,7 @@ function WorldMapInstall.install(app, entry)
         app.simulation:bind_world(entry.world, entry.prop_collision, entry.water)
     end
     if app.shield_contact then
-        app.shield_contact:bind_floor_query(Walkability.step_query(entry.world, entry.prop_collision))
+        app.shield_contact:bind_floor_query(Walkability.object_query(entry.world, entry.prop_collision))
     end
 end
 

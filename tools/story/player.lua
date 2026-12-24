@@ -7,6 +7,7 @@ local LiveTiles = require("love.app.live_tiles")
 local Slide = require("love.game.object_slide")
 local PushObject = require("love.app.push_object")
 local Reach = require("love.game.navigation_reach")
+local Runner = require("love.game.room_story_runner")
 local RoomFlow = require("love.app.room_flow")
 local Simulation = require("love.game.simulation")
 
@@ -116,14 +117,21 @@ function Player:wants_another_class()
         and LevelUp.CHOICE_NAMES[choosing.cursor] ~= (stats.stamina <= stats.power and "Stamina" or "Power")
 end
 
--- Reads and waits until the player can walk again.
+-- FFA's last picture stays until the Game Boy is switched off: The End.
+function Player:ended()
+    local story = self.app.room_story_session
+    return story ~= nil and story.runner ~= nil and story.runner.state == Runner.HALTED
+end
+
+-- Reads and waits until the player can walk again, or the game is over.
 function Player:settle(limit)
     local free = 0
     if self:busy() then
         self.stories = (self.stories or 0) + 1
         self:forget()
     end
-    for tick = 1, limit or 12000 do
+    for tick = 1, limit or self.patience or 12000 do
+        if self:ended() then return true end
         local busy = self:busy()
         free = busy and 0 or free + 1
         if free > 4 then return true end
@@ -354,6 +362,7 @@ function Player:strike(enemy, tick)
         self.stalled = now.x == before.x and now.z == before.z and (self.stalled or 0) + 1 or 0
         if self.stalled >= 8 then
             self.stalled = 0
+            self:square()
             self:beside(enemy)
         end
     elseif distance < 0.9 and tick % 24 < 6 then self:tick(OPPOSITE[toward])
@@ -382,7 +391,7 @@ function Player:fight(limit, done)
     local start, quiet = self.ticks, 0
     for tick = 1, limit or 6000 do
         if self.ticks - start > (limit or 6000) then break end
-        if done and done() then return true end
+        if self:ended() or done and done() then return true end
         if self:busy() then self:settle() end
         local nearest, least
         for _, enemy in ipairs(self:enemies()) do
@@ -492,6 +501,10 @@ function Player:walk(target, reach)
         been[here] = (been[here] or 0) + 1
         if been[here] % 3 == 2 then self:square() end
         local directions, short = self:path(far, reach)
+        if #directions == 0 and been[here] == 1 then
+            self:square()
+            directions, short = self:path(far, reach)
+        end
         if #directions == 0 or vain > 8 then return far(at), short or vain > 8 end
         self:follow(directions)
         local now = self.app.simulation.position
@@ -584,7 +597,7 @@ function Player:beat(name, tries)
     local hp = boss.hp
     if not self:fight(30000, function() return self.app.boss_fight ~= fight end) then self:fail("%s still has %d of %d HP", name, boss.hp, hp) end
     self:settle()
-    if boss.gone then return self:say("%s (%d HP) is beaten, healed %d times", name, hp, self.helped - helped) end
+    if boss.gone or self:ended() then return self:say("%s (%d HP) is beaten, healed %d times", name, hp, self.helped - helped) end
     if tries == 0 then self:fail("%s drives the player out again and again", name) end
     self:say("driven out by %s, which had %d of %d HP left", name, boss.hp, hp)
     self:go(map, room.x, room.z)

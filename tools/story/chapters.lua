@@ -171,7 +171,7 @@ return {
         player:chain(9, 13, 3, 4, "down")
         player:go(0x00, 10, 15)
         player:leave(10, 15, 2, 2, { 0x02, 0, 0 })
-        player:buy({ "Oil", 1, 500 }, { "Mattok", 2, 60 })
+        player:buy({ "Oil", 1, 500 }, { "Mattok", 2, 60 }, { "Key", 4 })
         player:go_out(0x00, 10, 15)
         player:chain(10, 14, 5, 6, "up")
         -- Out of the wood north to the dwarfs' cave.
@@ -628,8 +628,72 @@ return {
         player:settle()
         player:expect(2, 2, "the Tower of Dime stands")
         player:go(0x06, 1, 7)
+        -- Four plates behind a fence, which the chain leads over, open the way on.
+        player:go(0x06, 3, 5)
+        player:chain(3, 5, 2, 4, "right")
+        for _ = 1, 4 do
+            if player:door_open(3) then break end
+            for _, plate in ipairs({ { 4, 4 }, { 4, 3 }, { 5, 3 }, { 5, 4 } }) do player:walk(player:spot(3, 5, plate[1], plate[2]), 0.1) end
+        end
+        player:chain(3, 5, 4, 3, "left")
+        player:go(0x06, 3, 4)
+        player:go(0x0F, 6, 3)
+        player:go(0x02, 0, 6)
+        player:tries(6, function()
+            player:go(0x02, 0, 6)
+            player.gentle = true
+            for _, column in ipairs({ 3, 6 }) do player:freeze_behind(0, 6, column, 5, "down") end
+        end, function() player:go(0x04, 1, 6) end)
         player:go(0x0F, 3, 4)
         player:beat("Garuda")
         player:expect(6, 1, "Garuda is beaten")
+    end },
+    { name = "the falling tower", play = function(player)
+        player:go(0x0F, 2, 4)
+        player:enter(1, 4)
+        player:settle()
+        player:say("the tower has sunk")
+    end },
+    { name = "the shrine's first dragon", play = function(player)
+        player:dragon({ 0x06, 6, 4 }, 6, 2, { 1, 0 })
+    end },
+    { name = "the shrine's second dragon", play = function(player)
+        -- Through the maze of mirrors.
+        for _, room in ipairs({ { 0x06, 7, 2 }, { 0x06, 4, 1 }, { 0x05, 7, 4 }, { 0x05, 7, 5 }, { 0x05, 6, 5 }, { 0x04, 4, 5 }, { 0x04, 3, 7 } }) do
+            player:go(unpack(room))
+        end
+        player:tries(8, function()
+            player:go(0x04, 3, 7)
+            player:guide_ice(3, 7, { 1, 1 }, "down down down right right up right right down right down down left left left")
+        end, function() player:go(0x04, 3, 6) player:go(0x04, 3, 5) end)
+        player:dragon({ 0x04, 4, 7 }, 2, 7, { 6, 1 })
+    end },
+    { name = "the shrine's third dragon", play = function(player)
+        for _, room in ipairs({ { 0x03, 4, 5 }, { 0x03, 5, 3 }, { 0x06, 0, 0 }, { 0x06, 1, 2 }, { 0x02, 2, 7 }, { 0x02, 3, 7 }, { 0x02, 7, 7 } }) do
+            player:go(unpack(room))
+        end
+        player:tries(8, function()
+            player:go(0x02, 7, 7)
+            local places = { player:spot(7, 7, 4, 2), player:spot(7, 7, 4, 6) }
+            player:hold_down(7, 7, 1, 5, places)
+        end, function() player:go(0x02, 5, 7) player:go(0x02, 4, 7) end)
+        player:dragon({ 0x02, 7, 4 }, 6, 4, { 7, 5 })
+    end },
+    { name = "Excalibur", play = function(player)
+        player:go(0x0F, 7, 2)
+        player:talk()
+        player:expect(7, 0, "Excalibur is found")
+    end },
+    { name = "Julius", play = function(player)
+        player:go(0x0F, 5, 1)
+        player:dress()
+        player:cross(player:side(3))
+        player.patience = 40000 -- the scenes and credits after his last shape
+        player:clear() -- his likeness, then he himself
+        player:expect(3, 0, "Julius falls")
+        player:beat("his last shape")
+        if not player:ended() then player:settle() end
+        if not player:ended() then player:fail("the game goes on after its last boss") end
+        player:say("The End")
     end },
 }

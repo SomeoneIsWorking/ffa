@@ -1,6 +1,7 @@
 -- What the scripted player does with its things: choosing them in the menu, using them on tiles, opening chests, buying.
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local NativeMenu = require("love.game.native_menu")
+local ActiveAttack = require("love.game.active_attack")
 local PushObject = require("love.app.push_object")
 local Boxes = require("tools.story.boxes")
 
@@ -206,7 +207,7 @@ function Skills:cut_way(weapon, tiles)
 end
 
 -- FFA's tile classes a weapon clears (love/game/attack_tile.lua): rock, trees and crystals, plants.
-local ROCK, TREE, PLANT = 2, 5, 6
+local ROCK, STUMP, TREE, PLANT = 2, 4, 5, 6
 
 -- What breaks rocks and secret walls: the Morning Star, or a Mattock by its button. As the button and the weapon.
 function Skills:breaker()
@@ -332,6 +333,75 @@ function Skills:freeze(count, spare, wanted)
     self:fail("the spell freezes nobody")
 end
 
+-- Turns the creature caged behind a tile into a snowman where it stands: Ice flies over it. A tree there is cut first, as it does over
+-- the stump.
+function Skills:freeze_behind(x, z, tile_x, tile_y, button)
+    local step, tree = Boxes.STEPS[button], self:spot(x, z, tile_x, tile_y)
+    local cage = { x = tree.x + step[1], z = tree.z + step[2] }
+    if tile_word(self, x, z, tile_x, tile_y) % 8 == STUMP then self:clear_tile(x, z, tile_x, tile_y, "z", "Battle") end
+    for _ = 1, 10 do
+        self:walk({ x = tree.x - step[1], z = tree.z - step[2] }, 0.2)
+        self:drink_magic()
+        self:equip("Ice")
+        self:tick(button)
+        self:tick(button)
+        self:tick("v")
+        for _ = 1, 90 do self:tick() end
+        for _, thing in ipairs(self.app.targets) do
+            if thing.position and PushObject.is_pushable(thing)
+                and math.abs(thing.position.x - cage.x) + math.abs(thing.position.z - cage.z) < 1.2 then
+                return self:say("one frozen behind (%d,%d)", tile_x, tile_y)
+            end
+        end
+    end
+    self:fail("nothing behind (%d,%d) freezes", tile_x, tile_y)
+end
+
+-- Casts Ice from a tile and steers it, tile by tile, along `ways` to the creature at their end.
+function Skills:guide_ice(x, z, from, ways)
+    for _ = 1, 12 do
+        self.gentle = true
+        self:walk(self:spot(x, z, from[1], from[2]), 0.1)
+        self:drink_magic()
+        self:equip("Ice")
+        local at, steps = { from[1], from[2] }, {}
+        for way in ways:gmatch("%a+") do
+            at = { at[1] + Boxes.STEPS[way][1], at[2] + Boxes.STEPS[way][2] }
+            steps[#steps + 1] = { way, at[1] * 16 + 8, at[2] * 16 + 16 }
+        end
+        local at_end = at
+        self:tick(steps[1][1])
+        self:tick(steps[1][1])
+        self:tick("v")
+        local index, flown = 1, false
+        for _ = 1, 900 do
+            local slot
+            for _, one in pairs(self.app.attack_runtime.slots) do if one.active and one.function_state == ActiveAttack.FUNCTION_STEERING then slot = one end end
+            if flown and not slot or index > #steps then break end
+            if slot then
+                flown = true
+                local step = steps[index]
+                local dx, dy = step[2] - slot.runtime.source_x, step[3] - slot.runtime.source_y
+                local way = Boxes.STEPS[step[1]]
+                if dx * way[1] + dy * way[2] < 3 then index = index + 1 end
+                self:tick(steps[math.min(index, #steps)][1])
+            else self:tick() end
+        end
+        for _ = 1, 90 do self:tick() end
+        self.gentle = nil
+        for _, thing in ipairs(self.app.targets) do
+            if thing.position and PushObject.is_pushable(thing) then
+                local ends = self:spot(x, z, at_end[1], at_end[2])
+                if math.abs(thing.position.x - ends.x) + math.abs(thing.position.z - ends.z) < 1.2 then
+                    return self:say("one frozen at the end of the maze")
+                end
+                self:fail("the Ice struck another on its way")
+            end
+        end
+    end
+    self:fail("the Ice never comes to the end of the maze")
+end
+
 -- Does something in a room until it is done with the player still there: a blow can throw a hero back onto the stairs he came by.
 -- `enter` leads there when the rooms before it have to be set up for it.
 function Skills:within(map, x, z, deed, enter)
@@ -384,6 +454,17 @@ function Skills:hold_down(x, z, tile_x, tile_y, places)
         self.gentle = true
     end
     self:fail("nothing can be pushed onto (%d,%d)", tile_x, tile_y)
+end
+
+-- The Mana Shrine's three dragons share one lair, 01(0,0): `below` is the room whose stairs lead up to it, and { x, z } the room on
+-- map $01 its own stairs lead on to.
+function Skills:dragon(below, byte, bit, beyond)
+    self:go(unpack(below))
+    self:go(0x01, 0, 0)
+    self:beat("the dragon")
+    self:expect(byte, bit, "the dragon is beaten")
+    self:take(0, 0, 8, 1)
+    if not self:at(0x01, unpack(beyond)) then self:fail("the lair does not lead on to 01(%d,%d)", unpack(beyond)) end
 end
 
 -- A puzzle that can go wrong, tried again after `leave` has taken the player out of its room.

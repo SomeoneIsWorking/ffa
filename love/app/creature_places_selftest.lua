@@ -33,6 +33,19 @@ local function assert_swims(entry, room, tile)
     end
 end
 
+-- 02(0,6): two creatures stand in cages of trees one tile wide, over the plates they are to be frozen on.
+local function assert_caged(world)
+    local land = world.media[1]
+    for _, x in ipairs({ 3.5, 6.5 }) do
+        local at = { x = x, y = 0, z = 55 }
+        at.y = assert(world:ground_at(at), "the plate is no ground")
+        for _, step in ipairs({ -1 / 8, 1 / 8 }) do
+            assert(not land:floor_for_step(at, { x = x + step, y = at.y, z = at.z }), "a caged creature walks into the trees")
+        end
+        assert(land:floor_for_step(at, { x = x, y = at.y, z = at.z - 1 / 8 }), "a caged creature cannot move at all")
+    end
+end
+
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     local session, count = app.room_session, { [SWIMS] = 0, [FLIES] = 0 }
@@ -65,6 +78,7 @@ function Selftest.run(filesystem, rom)
         end
     end
     assert(rooms > 200 and count[SWIMS] > 20 and count[FLIES] > 40, "too few rooms were seen")
+    assert_caged(app.world_maps:entry(2).world)
     -- The hero rides into a path two tiles wide: no place there is as far off as FFA asks.
     local narrow = session:populate({ x = 10, z = 4 }, { x = 109.875, y = -1, z = 38 })
     assert(narrow.ok, narrow.error)

@@ -18,14 +18,8 @@ local function press(app, key)
     app.input:keyreleased(key); step(app, 60)
 end
 
-local function open(app) return math.floor(app.room_session.doors.states / 2 ^ WEST) % 2 == 1 end
-
-function Selftest.run(filesystem, rom)
-    local app = Activation.new_session(filesystem, rom)
-    Activation.finish_story(app)
-    assert(RoomLoad.place(app, { map = 0x09, room_x = 3, room_y = 2, tile_x = 4, tile_y = 7 }).ok)
-    assert(RoomFlow.activate(app, true).ok)
-    Activation.finish_story(app)
+-- Leaves the room its keepers only: where its monsters stand is chance, and they would fight the player in the way through.
+local function send_monsters_away(app)
     local keeper
     for _, target in ipairs({ unpack(app.targets) }) do
         if target.collision_flags == 0x81 then keeper = target
@@ -34,6 +28,18 @@ function Selftest.run(filesystem, rom)
             assert(app.npc_runtime:retire_defeated_source(target.object_id).ok)
         end
     end
+    return keeper
+end
+
+local function open(app) return math.floor(app.room_session.doors.states / 2 ^ WEST) % 2 == 1 end
+
+function Selftest.run(filesystem, rom)
+    local app = Activation.new_session(filesystem, rom)
+    Activation.finish_story(app)
+    assert(RoomLoad.place(app, { map = 0x09, room_x = 3, room_y = 2, tile_x = 4, tile_y = 7 }).ok)
+    assert(RoomFlow.activate(app, true).ok)
+    Activation.finish_story(app)
+    local keeper = send_monsters_away(app)
     assert(keeper, "the wall has its keeper")
     app.input:keypressed("left"); step(app, 60); app.input:keyreleased("left"); step(app, 10)
     press(app, "z")
@@ -46,7 +52,12 @@ function Selftest.run(filesystem, rom)
     for _ = 1, 300 do if open(app) then break end step(app) end
     assert(open(app), "a Mattock opens the wall")
     step(app, 60)
-    app.input:keypressed("left"); step(app, 200); app.input:keyreleased("left")
+    app.input:keypressed("left")
+    for _ = 1, 20 do
+        step(app, 10)
+        send_monsters_away(app)
+    end
+    app.input:keyreleased("left")
     local room = app.world:room_position(app.simulation.position)
     assert(room.x == 2 and room.z == 2, "the player goes through")
     app.input:keypressed("right"); step(app, 260); app.input:keyreleased("right")

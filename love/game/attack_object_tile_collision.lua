@@ -7,6 +7,9 @@ local Walkability = require("love.world.walkability")
 local Collision = {}
 Collision.__index = Collision
 
+-- What flies in modes 2 to 4 passes the tiles with this bit (00:1936-1956): water, chasms, the stump of a tree.
+local SHOT_BITS = { [2] = 0x100, [3] = 0x400, [4] = 0x200 }
+
 local function failure(message)
     return { ok = false, error = message }
 end
@@ -72,6 +75,14 @@ function Collision:preflight(flags, runtime_position, anchor)
     local probe = { x = room.x * 10 + math.floor(clamped_x / 2) + 0.5,
         y = anchor.y, z = room.z * 8 + math.floor(clamped_y / 2) + 0.5 }
     local ground = Walkability.ground_at(self.world, self.obstruction, probe)
+    local passes = SHOT_BITS[CollisionMode.of(flags)]
+    if ground == nil and passes and self.room_tiles then
+        local word = self.room_tiles.attribute(room, clamped_x, clamped_y)
+        if word and math.floor(word / passes) % 2 == 1 then
+            return { ok = true, allowed = true, reason = "over_the_tile",
+                source_tile = source_tile, authored_probe = probe, attack_class = attack_class, room = room }
+        end
+    end
     return { ok = true, allowed = ground ~= nil, reason = "authored_ground",
         source_tile = source_tile, authored_probe = probe, attack_class = attack_class, room = room }
 end

@@ -61,9 +61,21 @@ local function check_attack_tiles(anchor)
     assert(not unmapped.ok, "an attack object's class needs the room tiles")
 end
 
+-- checkTileCollision 00:1936-1956: Ice (mode 2, $5A) flies over a stump, which bit 8 marks, and dies at the tree.
+local function check_shots(anchor)
+    local function flies(word)
+        local verdict = AttackCollision.new(world("x0"), nil, room_tiles(word, {})):preflight(0x5A, { x = 48, y = 64 }, anchor)
+        assert(verdict.ok, verdict.error)
+        return verdict.allowed
+    end
+    assert(flies(0x0500), "a spell does not pass the stump of a tree")
+    assert(not flies(0x0404) and not flies(0x0000), "a spell passes a tree or a wall")
+end
+
 function Selftest.run()
     local anchor = { x = 72, y = 0, z = 43 }
     check_attack_tiles(anchor)
+    check_shots(anchor)
     -- Runtime (48,64) probes source tile (6,7), the authored cell (73.5, 43.5).
     local open = AttackCollision.new(world("0"), nil, room_tiles(0x0530, {}))
     local placed = open:preflight(0x4A, { x = 48, y = 64 }, anchor)
@@ -71,7 +83,7 @@ function Selftest.run()
         and placed.source_tile.x == 6 and placed.source_tile.y == 7
         and placed.authored_probe.x == 73.5 and placed.authored_probe.z == 43.5)
 
-    local walled = AttackCollision.new(world("x0"), nil, room_tiles(0x0530, {}))
+    local walled = AttackCollision.new(world("x0"), nil, room_tiles(0x0404, {}))
     local refused = walled:preflight(0x4A, { x = 48, y = 64 }, anchor)
     assert(refused.ok and not refused.allowed and refused.reason == "authored_ground",
         "an attack object must stop at authored blocked ground even on the level it shares")
@@ -82,7 +94,7 @@ function Selftest.run()
 
     local propped = AttackCollision.new(world("0"), {
         blocks_step = function(_, position, floor) return position.x == 73.5 and floor == 0 end,
-    }, room_tiles(0x0530, {}))
+    }, room_tiles(0x0404, {}))
     local behind_prop = propped:preflight(0x4A, { x = 48, y = 64 }, anchor)
     assert(behind_prop.ok and not behind_prop.allowed, "authored props stop an attack object")
     return true

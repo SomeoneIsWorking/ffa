@@ -87,7 +87,7 @@ for index = first, last do
         print(string.format("reached chapter %d of %d; healed %d times", index, #chapters, player.helped))
         os.exit(1)
     end
-    if saves then save(index) end
+    if saves and not player:ended() then save(index) end
 end
 print(string.format("played %d chapters in %d ticks (%.0f minutes of play); healed %d times, given %d gold, magic filled %d times",
     last, player.ticks, player.ticks / 59.7 / 60, player.helped, player.given_gold or 0, player.magic_given or 0))
