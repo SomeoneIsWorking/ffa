@@ -24,6 +24,8 @@ local function assert_beside_walls()
     assert(x(1, 2) == 1.5625 and x(9, 2) == 8.4375 and x(5, 2) == 5 and x(1.25, 7) == 1.5625, "a wall hides no half of a sprite")
     local function z(feet) return IndoorPlace.position(stage, art, { x = 5, z = feet }).z end
     assert(math.abs(z(7) - 6.68) < 1e-9 and z(6.5) == 6.5 and z(3) == 3, "the near wall hides the feet behind it")
+    assert(IndoorPlace.position(stage, art, { x = 1, z = 0 }).z == 0, "a sprite is drawn outside its room (issue 0239)")
+    assert(x(0.125, 2) == 0 and x(9.875, 2) < 10, "a sprite is drawn beside its room (issue 0239)")
     assert(x(1, 4.5) == 1 and x(9, 4.5) == 8.4375, "a doorway is walked through")
 end
 

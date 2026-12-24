@@ -55,7 +55,10 @@ function IndoorPlace.position(stage, art, position)
     local east, back = x - HALF - column, math.max(0, HIDDEN - (math.ceil(position.z - 1 / 64) - position.z))
     local shift = math.max(stands(stage, art, column, line, WALLS) and math.min(1, 2 * (1 - east)) or 0,
         east > 0 and stands(stage, art, column + 1, line, WALLS) and math.min(1, 2 * east) or 0)
-    return { x = x, y = position.y, z = position.z - back * shift }
+    -- It stays in its room, whose stage ends at the doorway's line: beyond it there is nothing to stand on.
+    local west = math.floor(position.x / ROOM_WIDTH) * ROOM_WIDTH
+    return { x = math.max(west, math.min(west + ROOM_WIDTH - 1 / 64, x)), y = position.y,
+        z = math.max(math.floor(position.z / ROOM_DEPTH) * ROOM_DEPTH, position.z - back * shift) }
 end
 
 return IndoorPlace
