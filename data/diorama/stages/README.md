@@ -20,7 +20,7 @@ outdoor place of its own, as a town is (`0e-topple.stage`).
 
 `stage NAME map=XX rooms=x0,y0:x1,y1[+more] origin=x,z [colours=SHEET] [indoors=1|apart=1]`,
 `colour CLASS $xx…`, `area LETTER NAME level $top row|- walk|water|rock [face=$xx] [growth=sedge|rank|scree|shells|dead|bracken]` (what grows or lies on it: marsh sedge, long grass, broken stone, shell sand, dead mud, the bracken of a wild wood), `plan z LETTERS` (`.` is not this sheet's),
-`wedge x z corner LETTER…` (any number to a line), `climb vine|stairs x z top bottom [depth=N]`, `bridge x z0 z1 north south row`, `trail x0 x1 row z0 z1 NORTH SOUTH` (one picture row of a mountain path stretched over the cells z0..z1, for two grounds whose rows lie apart;
+`wedge x z corner LETTER…` (any number to a line), `climb vine|stairs|slope x z top bottom [depth=N]` (a slope is plain ground falling evenly over N cells), `bridge x z0 z1 north south row`, `trail x0 x1 row z0 z1 NORTH SOUTH` (one picture row of a mountain path stretched over the cells z0..z1, for two grounds whose rows lie apart;
 the plan draws its steps as unwalked ground), `fall x0 x1 z top bottom`,
 `shade x0 x1 z`, `hut x0 x1 z area door`, `castle x0 x1 z area door [gate=open|shut] [towers=2] [wall=5] [depth=3] [style=palace]`
 (z is its front wall's cell; the towers, `towers` cells wide, stand one cell before it; `124-125` is a door two wide; an open gate is walked into; `bell=1` puts a belfry over it and banners beside it; `palace` gives it domes and banners),

@@ -446,7 +446,8 @@ function Stage:lift(position)
     end
     local climb = walked.climb
     if climb then
-        local down, drop = position.z - climb.first_row, climb.top.level - climb.bottom.level
+        local drop = climb.top.level - climb.bottom.level
+        local down = (position.z - climb.first_row) * drop / climb.rows
         return { x = position.x, y = climb.top.level - down, climbing = true, on_vine = climb.kind == "vine" or nil,
             z = climb.z + 1 + (climb.kind == "vine" and CLIMB_GAP * math.min(1, 2 * down, 2 * (drop - down))
                 or climb.run * down / drop) }

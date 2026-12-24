@@ -21,9 +21,9 @@
 # - The fall's beginning is invented: a lake in the desert, level with it. FFA's bump in the edge
 #   (x 68-71) is the lake's bay, and the water keeps the player off the far bank.
 # - The vine from the south-east meadow says it lies at -1; the next vine east says -3. Both hold: the
-#   meadow has a two-high step with stairs where FFA draws plain grass (rows 48-49).
+#   meadow falls two in a grass slope where FFA draws plain grass (rows 47-50).
 # - The wood west of the narrow river stands at 0, as its bank and the landing across the water do, and FFA's
-#   low cliff (one tile, row 49) and the two gaps in it lead down to the meadow at -1.
+#   low cliff (one tile, row 49) and the two gaps in it are grass slopes down to the meadow at -1.
 # - The great meadow south of the river is -1, as the small meadow by the vines is. The strip under the vine
 #   from the front ledge is -3, so FFA's bridge joins a low bank to one two higher. FFA has no room for
 #   that: here the river is three wide and the bridge climbs over it.
@@ -81,6 +81,8 @@ area y back     6      $00  -  rock
 area g shore    11     $00  -  rock
 area u grove    6      $00  -  rock
 area n ravine   2      $00  -  rock
+area j bank    -1     $00  -  rock
+area J lowbank -3     $00  -  rock
 area c step     5      $00  -  rock
 area x spur     4      $41  -  rock growth=crags
 area k knoll    1      $41  -  rock growth=crags
@@ -109,11 +111,11 @@ plan 42  cc~~~~hhhhMMMMMRRRRnnDDDDDDDDD
 plan 43  ~~~~~~~bbbbbbbbbEEEEEEEEEDffDD
 plan 44  ~~~~~~~bbbbbbbbbEEEEEEEEExFFFF
 plan 45  ~~~~~~~~~~~~~~~~ssskkkGGGGFFFF
-plan 46  ~~~~~wwwwwwwwww~ssskkkGGGGGGGk
-plan 47  wwwwwwwwwwwwwwwvlllllllllllkkk
+plan 46  ~~~~~wwwwwwwwww~JJJkkkGGGGGGGk
+plan 47  wwwwwwwwwwwwwwwvJJJllllllllkkk
 plan 48  wwwwwwwwwwwwwwwvllllllllllllkk
-plan 49  wppppppppwwwpppvvvvvvvvvvvvvvv
-plan 50  wppppppppppppppvvvvvvvvvvvvvvv
+plan 49  wppppjpppwwwjjjvvvvvvvvvvvvvvv
+plan 50  wppppjppppppjjjvvvvvvvvvvvvvvv
 plan 51  pppppppppppppppvvvvvvvvvvvvvvv
 plan 52  pppppppppppppppppppppppppppppp
 plan 53  pppppppppppppppppppppppppppppp
@@ -204,13 +206,13 @@ climb vine   82 44 E G    # 2
 climb vine   87 45 F G    # 2
 climb vine   84 46 G l    # 3
 climb stairs 65 29 T D depth=1    # 5
-climb stairs 76 46 s l    # 2, invented, three wide
-climb stairs 77 46 s l
-climb stairs 78 46 s l
-climb stairs 65 48 w p    # 1, the gaps in the wood's cliff
-climb stairs 72 48 w p
-climb stairs 73 48 w p
-climb stairs 74 48 w p
+climb slope 76 45 s l depth=2    # 2, invented, three wide
+climb slope 77 45 s l depth=2
+climb slope 78 45 s l depth=2
+climb slope 65 48 w p depth=2    # 1, the gaps in the wood's cliff
+climb slope 72 48 w p depth=2
+climb slope 73 48 w p depth=2
+climb slope 74 48 w p depth=2
 
 # Bridges: x, first and last cell of water, the areas at its north and south end, FFA's picture row.
 bridge 84 49 51 l p 52
@@ -277,6 +279,10 @@ decided 75 36 ledge ends without a rock spur
 decided 70 37 ledge ends without a rock spur
 decided 74 37 ledge ends without a rock spur
 decided 76 41 ledge ends without a rock spur
+decided 65 50 the slope has a bank at its side
+decided 65 51 the slope has a bank at its side
+decided 72 51 the slope has a bank at its side
+decided 78 50 the slope has a bank at its side
 decided 81 56 a house of the village
 decided 82 56 a house of the village
 decided 83 56 a house of the village

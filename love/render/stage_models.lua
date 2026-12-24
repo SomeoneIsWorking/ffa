@@ -385,6 +385,7 @@ end
 
 -- The turf hanging over a ledge's edge from (x0, z0) to (x1, z1).
 function StageModels.turf(builder, x0, z0, x1, z1, level, light, part)
+    if StageModels.sloped(builder, (x0 + x1) / 2, z0) then return end
     local blades = math.ceil(9 * (part or 1))
     for blade = 0, blades - 1 do
         local a, b = blade / blades, (blade + 1.25) / blades
@@ -397,6 +398,39 @@ function StageModels.turf(builder, x0, z0, x1, z1, level, light, part)
 end
 
 -- Climbs -------------------------------------------------------------------------------------------
+
+-- Whether a slope leaves a ledge at a point of its southern edge: no turf hangs over there.
+function StageModels.sloped(builder, x, z)
+    local climb = builder.stairs[math.floor(z - 0.5) * 65536 + math.floor(x)]
+    return climb and climb.kind == "slope"
+end
+
+-- Pieces of a cell's side the light on a slope is worked out for.
+local LIT = 8
+
+-- Plain ground falling evenly from the ledge, the ledge's own picture on it, rock at its open sides.
+function StageModels.slope(builder, climb)
+    local top, bottom, run, x, back = climb.top.level, climb.bottom.level, climb.run, climb.x, climb.z + 1
+    local function height(z) return top - (top - bottom) * (z - back) / run end
+    for cell = 0, run - 1 do
+        local z = back + cell
+        for part = 0, LIT * LIT - 1 do
+            local left, far = (part % LIT) / LIT, math.floor(part / LIT) / LIT
+            local right, near = left + 1 / LIT, far + 1 / LIT
+            local light = builder:light(x + (left + right) / 2, height(z + near) + 0.06, z + (far + near) / 2)
+            polygon(builder, climb.top.top, light, { { x + left, height(z + near), z + near, left, near }, { x + right, height(z + near), z + near, right, near },
+                { x + right, height(z + far), z + far, right, far }, { x + left, height(z + far), z + far, left, far } })
+        end
+        for side = 0, 1 do
+            if not builder:stairs_at(x + side * 2 - 1, climb.z) then
+                local edge, light = x + side, builder:light(x + side * 1.12 - 0.06, bottom + 0.1, z + 0.5)
+                local near, far = { edge, bottom, z + 1, 1, 1 }, { edge, bottom, z, 0, 1 }
+                local near_top, far_top = { edge, height(z + 1), z + 1, 1, 1 - (height(z + 1) - bottom) / 2 }, { edge, height(z), z, 0, 1 - (height(z) - bottom) / 2 }
+                polygon(builder, PICTURES.rock, light, side == 1 and { near, far, far_top, near_top } or { far, near, near_top, far_top })
+            end
+        end
+    end
+end
 
 -- Stone steps, four to a tile as FFA draws them, running out from the ledge by the climb's depth.
 function StageModels.stairs(builder, climb)

@@ -108,20 +108,22 @@ function Parser.wedge(stage, row, where)
 end
 
 -- A climb hangs on the south face of (x, z). Stairs may run out from it by whole cells (`depth=N`), over
--- unwalked ground; the picture rows then still count the drop.
+-- unwalked ground; the picture rows then still count the drop. A `slope` is plain ground that falls evenly over its `depth` cells,
+-- where FFA draws no way down at all: its picture rows are the drop's and the ground's it runs over.
 function Parser.climb(stage, row, where)
     local x, z = tonumber(row[3]), tonumber(row[4])
     local top, bottom = assert(stage.areas[row[5]], where), assert(stage.areas[row[6]], where)
     local depth = row[7] and assert(tonumber(row[7]:match("^depth=(%d)$")), where .. ": malformed depth") or 0
     local climb = { kind = row[2], x = x, z = z, top = top, bottom = bottom, depth = depth,
         run = math.max(depth, LEAST_RUN), first_row = z - top.row + 1, last_row = z + depth - bottom.row }
-    assert(climb.kind == "vine" and depth == 0 or climb.kind == "stairs", where .. ": unknown climb " .. climb.kind)
+    assert(climb.kind == "vine" and depth == 0 or climb.kind == "stairs" or climb.kind == "slope" and depth > 0, where .. ": unknown climb " .. climb.kind)
     assert(stage:area_at(x, z) == top and stage:area_at(x, z + 1 + depth) == bottom,
         where .. ": climb does not stand between its two areas")
     for step = 1, depth do
         assert(stage:area_at(x, z + step).level <= top.level - (top.level - bottom.level) * step / depth, where .. ": rock lies on the stairs at " .. x .. "," .. z + step)
     end
-    assert(climb.last_row - climb.first_row + 1 == top.level - bottom.level,
+    climb.rows = climb.last_row - climb.first_row + 1
+    assert(climb.rows == top.level - bottom.level + (climb.kind == "slope" and depth or 0),
         where .. ": climb's picture rows are not its drop")
     stage.climbs[#stage.climbs + 1] = climb
 end

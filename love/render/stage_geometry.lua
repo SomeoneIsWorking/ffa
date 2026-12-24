@@ -557,7 +557,7 @@ function StageGeometry.field(stage, art)
         for x = cave.x, cave.x + cave.width - 1 do field.caves[Stage.key(x, cave.z)] = cave end
     end
     for _, climb in ipairs(stage.climbs) do
-        if climb.kind == "stairs" then field.stairs[Stage.key(climb.x, climb.z)] = climb end
+        if climb.kind ~= "vine" then field.stairs[Stage.key(climb.x, climb.z)] = climb end
     end
     for _, fall in ipairs(stage.falls) do
         for x = fall.x0, fall.x1 do
