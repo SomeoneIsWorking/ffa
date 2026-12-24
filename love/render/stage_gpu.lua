@@ -7,6 +7,7 @@ local StageCurtains = require("love.render.stage_curtains")
 local StageFelling = require("love.render.stage_felling")
 local StageFire = require("love.render.stage_fire")
 local StageGeometry = require("love.render.stage_geometry")
+local StageHearthFire = require("love.render.stage_hearth_fire")
 local StageWater = require("love.render.stage_water")
 local SunShadow = require("love.render.sun_shadow")
 local StatusPalette = require("love.render.status_palette")
@@ -32,7 +33,7 @@ function StageGpu.new(stage, art, outdoor)
     local field = StageGeometry.field(stage, pictures)
     return setmetatable({ map = stage.map, indoors = stage.indoors, kit = stage.kit, colours = stage.kit and Kit.colours(stage), field = field, atlas = field.atlas, images = {},
         chunks = stage.kit and { Kit.chunk(field) } or StageGeometry.chunks(field),
-        program = WorldMeshGpu.new(true, true, true), caster = WorldMeshGpu.new(true, true), plain = WorldMeshGpu.new(), water = StageWater.new(stage.kit and outdoor or pictures), fire = StageFire.new(),
+        program = WorldMeshGpu.new(true, true, true), caster = WorldMeshGpu.new(true, true), plain = WorldMeshGpu.new(), water = StageWater.new(stage.kit and outdoor or pictures), fire = StageFire.new(), hearth = StageHearthFire.new(),
         depth_extent = 2 * (field.highest - field.block_bottom) + FRAME_DEPTH }, StageGpu)
 end
 
@@ -88,17 +89,17 @@ local function build(chunk, pause, art)
         chunk.kit_key = Kit.key(chunk, art)
     else StageGeometry.build(chunk, pause) end
     chunk.water = StageWater.mesh(StageWater.vertices(chunk, pause))
-    chunk.fire = StageFire.mesh(chunk.flames)
+    chunk.fire, chunk.hearth = StageFire.mesh(chunk.flames), StageHearthFire.mesh(chunk.hearths)
     chunk.mesh = #chunk.solid > 0
         and love.graphics.newMesh(WorldMeshGpu.vertex_format(true), chunk.solid, "triangles", "static") or nil
     local curtains = StageCurtains.vertices(chunk, cells_of(chunk), chunk.block_bottom, pause)
     chunk.curtains = #curtains > 0 and love.graphics.newMesh(WorldMeshGpu.vertex_format(), curtains, "triangles", "static") or nil
-    chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet, chunk.flames = nil, nil, nil, nil, nil
+    chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet, chunk.flames, chunk.hearths = nil, nil, nil, nil, nil, nil
     chunk.built = true
 end
 
 local function drop(chunk)
-    for _, name in ipairs({ "mesh", "water", "fire", "plant_mesh", "curtains" }) do
+    for _, name in ipairs({ "mesh", "water", "fire", "hearth", "plant_mesh", "curtains" }) do
         if chunk[name] then chunk[name]:release() end
         chunk[name] = nil
     end
@@ -262,21 +263,23 @@ function StageGpu:ramp(scheme, class, shades)
 end
 
 function StageGpu:draw_view(view, scheme, shades, sun)
-    local projection, waters, fires = view.projection, {}, {}
+    local projection, waters, fires, hearths = view.projection, {}, {}, {}
     local sun_matrix = Projection.moved(sun, view.shift).matrix
     self.program:light(sun, sun_matrix)
     for _, chunk in ipairs(view.chunks) do
         self:ready(chunk)
         self:draw_chunk(chunk, self:image(chunk.sheet, scheme, shades), projection, self.program)
-        waters[#waters + 1], fires[#fires + 1] = chunk.water, chunk.fire
+        waters[#waters + 1], fires[#fires + 1], hearths[#hearths + 1] = chunk.water, chunk.fire, chunk.hearth
     end
     if #waters > 0 then
         local class = self.kit and self.kit.colours.water or self.field.stage.gloom and "sump" or "water"
         self.water:draw(waters, projection, self:ramp(scheme, class, shades), love.timer.getTime(), sun, sun_matrix)
     end
-    if #fires > 0 then
+    if #fires + #hearths > 0 then
         local class = self.kit and self.kit.colours.fire or "fire"
-        self.fire:draw(fires, projection, self:ramp(scheme, class, shades), love.timer.getTime(), scheme.mode == "gb")
+        local ramp, now = self:ramp(scheme, class, shades), love.timer.getTime()
+        if #hearths > 0 then self.hearth:draw(hearths, projection, ramp, now, scheme.mode == "gb") end
+        if #fires > 0 then self.fire:draw(fires, projection, ramp, now, scheme.mode == "gb") end
     end
 end
 
@@ -285,6 +288,7 @@ function StageGpu:release()
     for _, name in ipairs({ "program", "caster", "plain" }) do self[name]:release() end
     self.water:release()
     self.fire:release()
+    self.hearth:release()
     for _, image in pairs(self.images) do image:release() end
 end
 

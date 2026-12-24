@@ -124,14 +124,13 @@ function Hung.hearth(self, x, z)
         local a, b = x + side * 0.7 - 0.13, x + side * 0.7 + 0.13
         plate(self, "trim", 2, light, a, 0.02, b, 1.12, at + LAYER); plate(self, "trim", 1, light, a, 0.02, a + 0.06, 1.12, at + LAYER * 2); plate(self, "trim", 1, light, a - 0.03, 0, b + 0.03, 0.14, at + LAYER * 3)
     end
-    plate(self, "wall", 3, { 0.25, 0.18, 0.16 }, x - 0.54, 0, x + 0.54, 1.0, at + LAYER * 2); plate(self, "fire", 3, BRIGHT, x - 0.42, 0, x + 0.42, 0.55, at + LAYER * 3)
-    for _, log in ipairs({ { -0.36, 0.1, 0.3, 0.16 }, { -0.28, 0.2, 0.36, 0.1 } }) do bar(self, "wood", 3, light, x + log[1], log[2], at + 0.06, x + log[3], log[4], at + 0.06, 0.13); bar(self, "wood", 1, light, x + log[1], log[2] + 0.02, at + 0.07, x + log[3], log[4] + 0.02, at + 0.07, 0.035) end
-    -- One wide fire of many tongues along the logs.
-    for _, tongue in ipairs({ { -0.27, 0.5, 0.13 }, { 0.26, 0.55, 0.14 }, { -0.12, 0.78, 0.17 }, { 0.1, 0.9, 0.19 }, { 0, 0.5, 0.2 } }) do
-        if not Paint.burns(self, x + tongue[1], 0.2, at + 0.08 + tongue[3] / 8, tongue[2], tongue[3]) then
-            Paint.flame(self, x - 0.14, 0.16, at + 0.08, 0.7); Paint.flame(self, x + 0.13, 0.16, at + 0.1, 0.85)
-            break
-        end
+    plate(self, "wall", 3, { 0.25, 0.18, 0.16 }, x - 0.54, 0, x + 0.54, 1.0, at + LAYER * 2)
+    if self.drawn_fire then
+        plate(self, "fire", 3, BRIGHT, x - 0.42, 0, x + 0.42, 0.55, at + LAYER * 3)
+        for _, log in ipairs({ { -0.36, 0.1, 0.3, 0.16 }, { -0.28, 0.2, 0.36, 0.1 } }) do bar(self, "wood", 3, light, x + log[1], log[2], at + 0.06, x + log[3], log[4], at + 0.06, 0.13); bar(self, "wood", 1, light, x + log[1], log[2] + 0.02, at + 0.07, x + log[3], log[4] + 0.02, at + 0.07, 0.035) end
+        Paint.flame(self, x - 0.14, 0.16, at + 0.08, 0.7); Paint.flame(self, x + 0.13, 0.16, at + 0.1, 0.85)
+    else
+        self.hearths[#self.hearths + 1] = { x, 0, at - 0.08 }
     end
     plate(self, "trim", 3, light, x - 0.96, 1.12, x + 0.96, 1.32, at + 0.12); plate(self, "trim", 1, light, x - 0.93, 1.16, x + 0.93, 1.3, at + 0.12 + LAYER); lie(self, "trim", 0, light, x - 0.96, x + 0.96, at - 0.05, at + 0.12, 1.32)
     for _, side in ipairs({ -0.72, 0.72 }) do plate(self, "gold", 2, light, x + side - 0.06, 1.32, x + side + 0.06, 1.38, at + 0.1); plate(self, "bone", 0, light, x + side - 0.03, 1.38, x + side + 0.03, 1.6, at + 0.1) end

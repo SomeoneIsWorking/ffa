@@ -188,7 +188,7 @@ end
 
 -- Fills a chunk's solid vertices and its water from the live tiles of `art`.
 function Kit.build(chunk, art, pause)
-    chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet, chunk.flames = {}, {}, {}, {}, {}
+    chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet, chunk.flames, chunk.hearths = {}, {}, {}, {}, {}, {}
     chunk.live, chunk.pits = Kit.tiles(chunk, art), {}
     chunk.pits = KitCave.pits(chunk, WIDTH, DEPTH)
     chunk.lamps = {}

@@ -624,7 +624,7 @@ end
 -- caller that spreads the work over frames.
 function StageGeometry.build(chunk, pause)
     local stage = chunk.stage
-    chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet, chunk.flames = {}, {}, {}, {}, {}
+    chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet, chunk.flames, chunk.hearths = {}, {}, {}, {}, {}, {}
     for _, at in ipairs(chunk.cells) do
         -- A room's walls are modelled whole (love/render/stage_room.lua).
         if not (stage.walls[1] and at.cell.area.kind == "rock") then draw_cell(chunk, at.x, at.z, at.cell) end

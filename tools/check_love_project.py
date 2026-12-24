@@ -395,6 +395,7 @@ LUA_FILES = (
     "love/render/stage_frost.lua",
     "love/render/stage_water.lua",
     "love/render/stage_fire.lua",
+    "love/render/stage_hearth_fire.lua",
     "love/render/sun_shadow.lua",
     "love/render/sun_shadow_selftest.lua",
     "love/render/terrain_art_selftest.lua",
