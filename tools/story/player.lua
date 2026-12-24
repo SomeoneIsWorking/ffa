@@ -56,7 +56,7 @@ function Player:tick(...)
 end
 
 -- Ticks in one room without another line of the story after which something is wrong.
-local PATIENCE = 15000
+local PATIENCE = 25000
 
 -- Whether the next blow could kill: the touch of an enemy in the room, the hardest blow taken on this map so far, or what no one has shown yet.
 function Player:in_danger(vitals)
@@ -65,7 +65,7 @@ function Player:in_danger(vitals)
         blow = math.max(blow, (target.active and target.stats and target.stats.touch_damage or 0) - app.player_combat.total_dp + 1)
     end
     return vitals.current_hp < vitals.max_hp
-        and vitals.current_hp <= math.max(blow * 1.25, (self.blow or 0) * 1.25, 10 + vitals.max_hp * 0.3)
+        and vitals.current_hp <= math.max(blow * 1.25, (self.blow or 0) * 1.25, 10 + vitals.max_hp * 0.5)
 end
 
 -- Help is counted: a hero about to die is healed and the story goes on.
@@ -80,8 +80,8 @@ function Player:watch()
     local place = self:where()
     place = place:match("^%S+")
     if place ~= self.place then
-        -- The next room of the same map holds the same enemies.
-        if not self.place or place:sub(1, 2) ~= self.place:sub(1, 2) then self.blow = 0 end
+        -- The next room of the same map holds the same enemies, another map much the same.
+        if not self.place or place:sub(1, 2) ~= self.place:sub(1, 2) then self.blow = (self.blow or 0) * 0.8 end
         self.place, self.arrived = place, self.ticks
     end
     local boss = self.app.boss_fight and self.app.boss_fight.runtime.hp

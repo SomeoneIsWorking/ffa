@@ -119,7 +119,7 @@ return {
     { name = "the ice that runs round", play = function(player)
         player:go(0x0E, 4, 4)
         player:go(0x0A, 2, 0)
-        player:chain(2, 0, 6, 2, "left") -- over the ice, which runs one way
+        player:chain(2, 0, 6, 2, "left", true) -- over the ice, which runs one way
         player:go(0x0A, 0, 0)
         player:cross(player:side(4))
         player:chain_in_passing(0, 1, 3, 1, "down")
@@ -166,6 +166,7 @@ return {
         player:go(0x00, 15, 10)
         -- South along the river, through the rocks that lie across the road.
         player:go(0x00, 14, 10)
+        player:cut_way("Star", { { 147, 86 } })
         player:go(0x00, 14, 11)
         player:cut_way("Star", { { 147, 90 } })
         player:go(0x00, 14, 12)
@@ -222,7 +223,9 @@ return {
     end },
     { name = "the knights' plates", play = function(player)
         player:go(0x0B, 4, 6)
+        local function down() return player:at(0x01, 4, 1) end -- the stairs open under the hero who stands there
         player:tries(8, function()
+            if down() then return end
             player:go(0x0B, 4, 6)
             player:cut_way("Sickle", { { 48, 50 }, { 41, 50 } })
             player:walk(player:spot(4, 6, 7, 4))
@@ -232,6 +235,7 @@ return {
             player:expect(0xF, 0, "both plates are held down")
             player:expect(0xF, 1, "and the stairs show")
         end, function()
+            if down() then return end
             -- A room its hero has cleared fills again when four others lie between.
             player:go(0x0B, 7, 6)
             player:go(0x00, 0, 14)

@@ -595,10 +595,10 @@ function Skills:ride_to(x, z, weapon, levers)
     self:fail("the cart never comes to (%d,%d)", x, z)
 end
 
--- Swings the Chain at a post from a tile, over whatever lies between.
-function Skills:chain(x, z, tile_x, tile_y, button)
+-- Swings the Chain at a post from a tile, over whatever lies between. `near`: one tile's pull is all the way.
+function Skills:chain(x, z, tile_x, tile_y, button, near)
     for try = 1, 21 do
-        if #self:enemies() > 0 then self:fight(1500) end
+        if #self:enemies() > 0 then self:fight(500) end
         local stand = self:spot(x, z, tile_x, tile_y)
         -- Then half a step to either side, for the post may stand a little higher or lower than the hero.
         local aside = try > 14 and -0.25 or try > 7 and 0.25 or 0
@@ -622,7 +622,7 @@ function Skills:chain(x, z, tile_x, tile_y, button)
         local far = (at.x - from.x) * way[1] + (at.z - from.z) * way[2]
         local function off(position) return math.abs(position.x - from.x) + math.abs(position.z - from.z) end
         -- After one tile the chain may have let go before the gap: then the hero can still walk back.
-        if pulled and (far > 1.3 or far > 0.8 and select(2, self:path(off, 0.6, 10))) then
+        if pulled and (far > 1.3 or far > 0.8 and (near or select(2, self:path(off, 0.6, 10)))) then
             self:forget()
             self:say("the chain pulls the hero over")
             -- In a fight it would throw itself at posts.
@@ -648,11 +648,18 @@ end
 -- Carried round by a floor, throws the chain toward `button` on passing the tile, and is pulled off to the post there.
 function Skills:chain_in_passing(x, z, tile_x, tile_y, button)
     self:equip("Chain")
-    local at, facing = self:spot(x, z, tile_x, tile_y), FACING[button]
+    local at, facing, throws, off = self:spot(x, z, tile_x, tile_y), FACING[button], 0, 0
     for _ = 1, 20000 do
         local simulation = self.app.simulation
         local here = simulation.position
-        if simulation.slide and simulation.facing == facing and math.abs(here.x - at.x) < 0.2 and math.abs(here.z - at.z) < 0.6 then
+        off = simulation.slide and 0 or off + 1
+        -- The floor draws the chain along with the hero. Every round is the same to the pixel, so each throw comes at another moment.
+        local ahead = ({ 1.25, 1.5, 1, 1.75, 0.75, 0.5, 0.25, 0 })[throws % 8 + 1]
+        if off > 120 then
+            board(self)
+        elseif simulation.slide and simulation.facing == facing and math.abs(here.x - at.x - ahead) < 0.2
+            and math.abs(here.z - at.z) < 0.6 then
+            throws = throws + 1
             self:tick(button, "z")
             for _ = 1, 90 do self:tick() end
             if not simulation.slide then self:forget() self:say("the chain pulls the hero off the floor") return end

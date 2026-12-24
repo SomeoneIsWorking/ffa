@@ -224,7 +224,7 @@ end
 
 -- To a room of any map.
 function Route:go(map, x, z)
-    local struck, cleared = {}, {}
+    local struck, cleared, left = {}, {}, {}
     self.lands, self.plates = {}, {}
     local taken = {}
     for _ = 1, 120 do
@@ -233,7 +233,12 @@ function Route:go(map, x, z)
         local here = self:here()
         local at = name(here.map, here.room.x, here.room.z)
         local way, from = self:plan(map, x, z, struck)
-        if not way then
+        local bytes = self:door_bytes(here.map, here.room.x, here.room.z)
+        if not way and bytes and bytes[4] == 12 and not left[at] then
+            -- Thrown back into a house: its front door, whose script leads out, is on no plan.
+            left[at] = true
+            self:cross(self:side(4))
+        elseif not way then
             -- A room may open its doors to whoever beats its enemies.
             if #self:enemies() == 0 or cleared[at] then self:fail("no way is known to %s", name(map, x, z)) end
             cleared[at] = true
