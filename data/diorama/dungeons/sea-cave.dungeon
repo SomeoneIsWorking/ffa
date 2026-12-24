@@ -18,7 +18,7 @@ vines 7
 shells 3 5
 patch 4 2 2
 puddle 2 3
-# The rockfall somebody meant to dig through.
+# Broad-leaved plants across the way; somebody has brought tools for them.
 room 09 0,1
 tools 2
 torch 7

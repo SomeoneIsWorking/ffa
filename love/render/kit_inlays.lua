@@ -7,7 +7,7 @@ local LAYER, chance, scaled = Paint.LAYER, Paint.chance, Paint.scaled
 local BASE = LAYER * 2
 -- What a broad piece does not run under, because it is a hole in the floor or lies in it.
 local CUT = { chasm = true, water = true, lava = true, stairs_down = true, stairs_up = true, grating = true, hole = true, carpet = true, border = true, diamond = true, plate = true,
-    rune = true, hexplate = true, circle_nw = true, circle_ne = true, circle_sw = true, circle_se = true, steps = true, wall = true, throne_top = true, throne_top_left = true,
+    rune = true, coffin_lid = true, circle_nw = true, circle_ne = true, circle_sw = true, circle_se = true, steps = true, wall = true, throne_top = true, throne_top_left = true,
     throne_top_right = true, outside = true, shut = true }
 
 local Broad, Laid = {}, {}

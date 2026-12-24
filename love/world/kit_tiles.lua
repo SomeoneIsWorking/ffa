@@ -19,13 +19,13 @@ local OPEN, SHUT = "03 14 20 25 30 35 52 53", "12 13 21 24 31 34 42 43"
 
 KitTiles.castle = set({
     wall = "04 05 06 10 15 28 40 45 50 51 54 55 60 61", open = OPEN, shut = SHUT,
-    floor = "00 0a 3a 3c 4a 6b", stairs_down = "02", stairs_up = "11", water = "07 08", chasm = "09 47", grating = "3d",
+    floor = "00 3a 3c 4a 6b", stairs_down = "02", stairs_up = "11", water = "07 08", chasm = "09 47", grating = "3d",
     statue_top = "0b", statue = "1b", pillar_top = "0c", pillar = "1c", pot = "1a 2b", stool = "0d", ["table"] = "1d",
     bed = "0f", bedfoot = "1f 3f", brazier = "16", counter = "17 18 19 4f 62", crate = "26",
     throne_top = "0e 3e", throne = "1e", throne_top_left = "5c", throne_top_right = "5d", throne_left = "5a", throne_right = "5b",
-    briar = "22 23", spikes = "27", obelisk = "37", plate = "29 65", fence = "2a", haze = "2c 2d", post = "2e", diamond = "2f",
-    tablet = "32", tablet_left = "56", tablet_right = "57", hole = "33", carpet = "36", border = "38", steps = "39", crystal = "3b 5e",
-    rubble = "41 01", hexstone = "44", hexplate = "6a", block = "46", circle_nw = "48", circle_ne = "49", circle_sw = "4d 58", circle_se = "4e 59",
+    sparks = "22 23", spikes = "27", obelisk = "37", plate = "29 65", fence = "2a", haze = "2c 2d", post = "2e", diamond = "2f",
+    tablet = "32", tablet_left = "56", tablet_right = "57", hole = "33", carpet = "36 0a", border = "38", steps = "39", fir = "3b 5e", stump = "01",
+    rubble = "41", coffin = "44", coffin_lid = "6a", block = "46", circle_nw = "48", circle_ne = "49", circle_sw = "4d 58", circle_se = "4e 59",
     icicles = "4b 4c 5f", rune = "63 66 67 68 69", orb = "64",
 })
 
@@ -34,8 +34,8 @@ KitTiles.cave = set({
     floor = "00 06 3f 76 77 78", sand = "28", stairs_down = "02", stairs_up = "11", chasm = "07 3e 79 7a", hole = "33",
     water = "09", mud = "0b", idol_top = "0c", idol = "1c", stool = "0d", ["table"] = "1d", throne_top = "0e", throne = "1e",
     bed = "0f", bedfoot = "1f", crate = "18", straw = "19", lever = "1a 73", lava = "22 23", haze = "26 27", bridge_across = "29", bridge_down = "2b",
-    pot = "2a 6b", boulder = "2c 6a", counter = "2d 2e 2f 74", plate = "32 4e 75", rubble = "41 44", rockpile = "47",
-    rail = "36 38 39 3a 3c 3d 46 49 4b 4c 4d 60 61 62 63 64 65 66 67 68 69 70", stalagmite = "4f 5f", fang = "5a", pebbles = "5b", bones = "5c",
+    pot = "2a 6b", boulder = "2c 6a", counter = "2d 2e 2f 74", plate = "32 4e 75", rubble = "41 44", bigleaf = "47",
+    rail = "36 38 39 3a 3c 3d 46 49 4b 4c 4d 60 61 62 63 64 65 66 67 68 69 70", outcrop = "4f 5f", fang = "5a", pebbles = "5b", creeper = "5c",
     steps = "5d", post = "5e", ice = "56 57 58 59",
 })
 

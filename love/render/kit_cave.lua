@@ -1,6 +1,8 @@
 -- The things only FFA's caves and mines have, each modelled as what it is (see love/render/kit_things.lua).
 local Paint = require("love.render.kit_paint")
 local Rock = require("love.render.kit_rock")
+local StageMarsh = require("love.render.stage_marsh")
+local StageRemains = require("love.render.stage_remains")
 
 local Cave = {}
 
@@ -58,35 +60,28 @@ function Cave.boulder(self, x, z)
     Paint.boulder(self, "wall", x + 0.16, 0, z + 0.86, 0.13, 0.18, x + z * 5, { 2, 1, 0 })
 end
 
--- A heap that a tool breaks: many lumps, one on another, with cracks running through them.
-function Cave.rockpile(self, x, z)
-    for index, at in ipairs({ { 0.26, 0.4, 0.26, 0.5 }, { 0.74, 0.42, 0.27, 0.55 }, { 0.5, 0.36, 0.24, 0.85 }, { 0.3, 0.76, 0.22, 0.34 }, { 0.7, 0.8, 0.23, 0.36 } }) do
-        Paint.boulder(self, "wall", x + at[1], 0, z + at[2], at[3], at[4], x * 7 + z + index, { 2, 1, 0 })
-    end
-end
+-- The broad-leaved plant a sickle cuts, the marsh's own.
+function Cave.bigleaf(self, x, z) StageMarsh.marshleaf(self, { x = x, y = 0, z = z }) end
 
-function Cave.stalagmite(self, x, z)
+-- Two worn lumps of rock, a tall one behind and a low one before it, round-headed.
+function Cave.outcrop(self, x, z)
     local seed = x * 5 + z
-    for index, at in ipairs({ { 0.38, 0.5, 0.24, 1.05 }, { 0.72, 0.62, 0.18, 0.66 }, { 0.2, 0.82, 0.13, 0.36 }, { 0.58, 0.86, 0.1, 0.26 } }) do
-        local high = at[4] * (0.88 + 0.24 * chance(seed, index, 201))
-        Paint.turned(self, "wall", x + at[1], 0, z + at[2], { { at[3], 0, 2 }, { at[3] * 0.72, high * 0.24, 1 }, { at[3] * 0.42, high * 0.62, 0 }, { 0.004, high } }, 9)
-    end
+    Paint.boulder(self, "wall", x + 0.63, 0, z + 0.48, 0.25, 0.96, seed, { 2, 1, 0 })
+    Paint.boulder(self, "wall", x + 0.34, 0, z + 0.7, 0.28, 0.54, seed + 3, { 2, 1, 0 })
+    Paint.boulder(self, "wall", x + 0.8, 0, z + 0.82, 0.13, 0.22, seed + 5, { 2, 1, 0 })
 end
 
--- Curved fangs of stone, as of some buried jaw.
+-- A limb along { x, height, z, thickness } points of the cell.
+local function limb(self, role, x, z, inks, points)
+    local spine = {}
+    for index, point in ipairs(points) do spine[index] = { x + point[1], point[2], z + point[3], point[4] } end
+    StageRemains.limb(self, Paint.SWATCH[role], scaled(self:light(x + 0.5, 0.5, z + 0.9), 1.1), spine, inks)
+end
+
+-- Two tusks out of the ground, a great one and a small, curving toward each other.
 function Cave.fang(self, x, z)
-    for index, at in ipairs({ { 0.36, 0.56, 0.17, 0.95, 0.16 }, { 0.7, 0.7, 0.14, 0.62, 0.12 } }) do
-        local cx, cz, light = x + at[1], z + at[2], self:light(x + at[1], 0.5, z + at[2] + 0.3)
-        local last_x, last_wide, last_y = cx, at[3], 0
-        for part = 1, 5 do
-            local up = part / 5
-            local nx, wide, y = cx + at[5] * up * up * 2.2 - at[5] * up, at[3] * (1 - up) ^ 0.8, at[4] * up
-            polygon(self, "bone", 2, light, { { last_x - last_wide, last_y, cz }, { last_x + last_wide, last_y, cz }, { nx + wide + 0.003, y, cz }, { nx - wide - 0.003, y, cz } })
-            polygon(self, "bone", 0, light, { { last_x - last_wide * 0.8, last_y, cz + LAYER }, { last_x + last_wide * 0.1, last_y, cz + LAYER }, { nx + wide * 0.1 + 0.002, y, cz + LAYER }, { nx - wide * 0.8 - 0.002, y, cz + LAYER } })
-            last_x, last_wide, last_y = nx, wide, y
-        end
-        disc(self, "bone", 3, light, cx, LAYER * index, cz + 0.02, at[3] * 1.25, 10, 0.1)
-    end
+    limb(self, "bone", x, z, { 0, 0, 2 }, { { 0.68, -0.05, 0.72, 0.17 }, { 0.76, 0.24, 0.7, 0.155 }, { 0.75, 0.5, 0.66, 0.12 }, { 0.65, 0.76, 0.62, 0.075 }, { 0.5, 0.96, 0.58, 0.008 } })
+    limb(self, "bone", x, z, { 0, 0, 2 }, { { 0.28, -0.04, 0.78, 0.12 }, { 0.22, 0.16, 0.77, 0.105 }, { 0.23, 0.34, 0.75, 0.075 }, { 0.32, 0.54, 0.72, 0.008 } })
 end
 
 function Cave.pebbles(self, x, z)
@@ -95,19 +90,22 @@ function Cave.pebbles(self, x, z)
     end
 end
 
--- A skull and what is left with it.
-function Cave.bones(self, x, z)
-    local light = self:light(x + 0.5, 0.1, z + 0.6)
-    for index, at in ipairs({ { 0.14, 0.3, 0.6, 0.72 }, { 0.2, 0.84, 0.8, 0.5 }, { 0.5, 0.92, 0.9, 0.8 } }) do
-        local y = LAYER * index * 3
-        bar(self, "bone", 3, light, x + at[1], y, z + at[2], x + at[3], y, z + at[4], 0.12, true)
-        bar(self, "bone", 0, light, x + at[1], y + LAYER, z + at[2], x + at[3], y + LAYER, z + at[4], 0.065, true)
-        for _, tip in ipairs({ { at[1], at[2] }, { at[3], at[4] } }) do
-            disc(self, "bone", 3, light, x + tip[1], y + LAYER, z + tip[2], 0.09, 8); disc(self, "bone", 0, light, x + tip[1], y + LAYER * 2, z + tip[2], 0.06, 8)
+-- A creeper an axe cuts through: a thick stem along the ground from the south-west, its shoots reaching up out of it.
+local SHOOTS = {
+    { 0.09, { 0.12, 0.05, 0.86 }, { 0.4, 0.14, 0.68 }, { 0.68, 0.3, 0.5 }, { 0.92, 0.6, 0.4 } }, { 0.06, { 0.4, 0.14, 0.66 }, { 0.34, 0.45, 0.56 }, { 0.44, 0.72, 0.5 }, { 0.3, 0.92, 0.48 } },
+    { 0.055, { 0.3, 0.1, 0.72 }, { 0.14, 0.3, 0.64 }, { 0.16, 0.5, 0.58 }, { 0.05, 0.62, 0.56 } }, { 0.055, { 0.58, 0.24, 0.56 }, { 0.6, 0.55, 0.48 }, { 0.74, 0.74, 0.44 }, { 0.68, 0.98, 0.42 } },
+    { 0.05, { 0.5, 0.16, 0.66 }, { 0.68, 0.14, 0.8 }, { 0.82, 0.24, 0.84 }, { 0.95, 0.16, 0.9 } }, { 0.045, { 0.34, 0.1, 0.74 }, { 0.42, 0.1, 0.9 }, { 0.56, 0.14, 0.95 }, { 0.64, 0.05, 0.98 } },
+}
+function Cave.creeper(self, x, z)
+    local turned = chance(x, z, 217) < 0.4
+    for shoot, look in ipairs(SHOOTS) do
+        local points = {}
+        for joint = 2, #look do
+            local at, stray = look[joint], 0.08 * (chance(x + shoot, z + joint, 218) - 0.5)
+            points[joint - 1] = { (turned and 1 - at[1] or at[1]) + stray, at[2], at[3], joint == #look and 0.006 or look[1] * (1.15 - 0.2 * (joint - 2)) }
         end
+        limb(self, "leaf", x, z, { 0, 1, 2 }, points)
     end
-    local cx, cz = x + 0.64, z + 0.4
-    Paint.skull(self, cx, 0.02, cz, 0.21, light)
 end
 
 -- Dry grass or matted fern on the floor, thick and leaning, thinning out at its edge.

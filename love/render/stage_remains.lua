@@ -44,6 +44,8 @@ local function limb(builder, id, light, spine, inks, vertices)
     end
 end
 
+StageRemains.limb = limb
+
 -- Crystals ----------------------------------------------------------------------------------------
 
 -- FFA's cluster: one tall crystal upright in the middle, a blunt one leaning out on either side, small ones round the foot.

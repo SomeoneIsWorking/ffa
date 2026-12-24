@@ -3,6 +3,7 @@
 -- share are here too; what only a cave has is love/render/kit_cave.lua.
 local Paint = require("love.render.kit_paint")
 local Rock = require("love.render.kit_rock")
+local StageFelling = require("love.render.stage_felling")
 local StageFurniture = require("love.render.stage_furniture")
 
 local Things = {}
@@ -12,7 +13,7 @@ local turned, disc, bar = Paint.turned, Paint.disc, Paint.bar
 
 -- The indoor pictures whose colours the furniture of the villages' houses borrows, as the kit's roles.
 Things.RECOLOUR = { [0x17] = Paint.SWATCH.wood, [0x38] = Paint.SWATCH.cloth, [0x12] = Paint.SWATCH.glass, [0x16] = Paint.SWATCH.gold, [0x3B] = Paint.SWATCH.leaf,
-    [0x28] = Paint.SWATCH.trim }
+    [0x28] = Paint.SWATCH.trim, [0x2A] = Paint.SWATCH.wood, [0x37] = Paint.SWATCH.leaf, [0x45] = Paint.SWATCH.leaf }
 
 local function borrowed(kind, on)
     return function(self, x, z) StageFurniture[kind](self, { x = x, y = on or 0, z = z, width = 1, length = 1 }) end
@@ -269,16 +270,22 @@ function Things.orb(self, x, z)
     Paint.round(self, "glow", 1, { 1, 1, 1 }, cx + 0.12, 0.52, cz + 0.36, 0.05, 8)
 end
 
--- A pyramid of dressed stone.
+-- A pyramid of crystal, faceted: the lit half of its front and the shaded one meet in a ridge, as FFA draws it.
 function Things.obelisk(self, x, z)
-    local light, cx, cz = self:light(x + 0.5, 0.5, z + 1), x + 0.5, z + 0.5
-    box(self, "trim", x + 0.05, x + 0.95, 0, 0.12, z + 0.08, z + 0.96, 1, 2)
-    local tip = { cx, 1.35, cz }
-    local a, b, c, d = { x + 0.12, 0.12, z + 0.9 }, { x + 0.88, 0.12, z + 0.9 }, { x + 0.88, 0.12, z + 0.14 }, { x + 0.12, 0.12, z + 0.14 }
-    polygon(self, "trim", 1, light, { d, a, tip }); polygon(self, "trim", 3, light, { b, c, tip })
-    -- Two halves of the front, the lit one and the shaded one, as FFA draws it.
-    local ridge = { cx + 0.08, 0.12, z + 0.94 }
-    polygon(self, "trim", 0, light, { a, ridge, tip }); polygon(self, "trim", 2, light, { ridge, b, tip })
+    local light, tip = self:light(x + 0.5, 0.5, z + 1), { x + 0.5, 1.3, z + 0.5 }
+    local a, ridge, b, c, d = { x + 0.08, 0, z + 0.86 }, { x + 0.6, 0, z + 0.97 }, { x + 0.94, 0, z + 0.78 }, { x + 0.88, 0, z + 0.14 }, { x + 0.12, 0, z + 0.14 }
+    polygon(self, "glass", 1, light, { d, a, tip }); polygon(self, "glass", 3, light, { b, c, tip })
+    -- A face with its edge dark round it, and a band and a gleam within.
+    local function between(from, to, part) return { from[1] + (to[1] - from[1]) * part, from[2] + (to[2] - from[2]) * part, from[3] + (to[3] - from[3]) * part } end
+    local function before(point, step) return { point[1], point[2] + LAYER * step * 0.5, point[3] + LAYER * step } end
+    local function face(left, right, shade, band)
+        polygon(self, "glass", 3, light, { left, right, tip })
+        local p, q = between(between(left, right, 0.06), tip, 0.04), between(between(left, right, 0.94), tip, 0.04)
+        local top = between(between(left, right, 0.5), tip, 0.94)
+        polygon(self, "glass", shade, light, { before(p, 1), before(q, 1), before(top, 1) })
+        polygon(self, "glass", band, light, { before(between(p, top, 0.3), 2), before(between(q, top, 0.12), 2), before(between(q, top, 0.3), 2), before(between(p, top, 0.52), 2) })
+    end
+    face(a, ridge, 0, 1); face(ridge, b, 2, 1)
 end
 
 -- A block one may stand behind but not cross: bevelled, with a boss on its top.
@@ -303,29 +310,43 @@ function Things.block(self, x, z)
     lie(self, "wall", 0, light, x + 0.36, x + 0.64, z + 0.36, z + 0.64, high + 0.09)
 end
 
--- Six-sided stones with an eye that looks one way: one stands up from the floor, one lies in it.
-local function hexagon(self, x, z, high)
-    local cx, cz = x + 0.5, z + 0.5
-    if high > 0 then turned(self, "trim", cx, 0, cz, { { 0.47, 0, 2 }, { 0.47, high - 0.06, 1 }, { 0.43, high, 1 } }, 6) else disc(self, "trim", 3, self:light(cx, 0, cz), cx, LAYER, cz, 0.48, 6) end
-    local light = self:light(cx, high, cz)
-    disc(self, "trim", 0, light, cx, high + LAYER * 2, cz, 0.41, 6)
-    disc(self, "trim", 3, light, cx, high + LAYER * 3, cz, 0.33, 6)
-    disc(self, "glow", 2, light, cx, high + LAYER * 4, cz, 0.29, 6)
-    polygon(self, "glow", 0, { 1, 1, 1 }, { { cx - 0.12, high + LAYER * 5, cz + 0.14 }, { cx + 0.18, high + LAYER * 5, cz }, { cx - 0.12, high + LAYER * 5, cz - 0.14 } })
+-- A coffin lying with its head to the west: broad at the shoulders, narrow at the foot, a plate on its lid. Of the one
+-- that is walked over only the lid lies in the floor.
+local function coffin(self, x, z, high)
+    local cz, light = z + 0.52, self:light(x + 0.5, high, z + 0.5)
+    local front = self:light(x + 0.5, high / 2, z + 1.1)
+    local function outline(inset, y)
+        return { { x + 0.03 + inset, y, cz + 0.2 - inset * 0.7 }, { x + 0.3, y, cz + 0.38 - inset }, { x + 0.97 - inset, y, cz + 0.2 - inset * 0.7 },
+            { x + 0.97 - inset, y, cz - 0.2 + inset * 0.7 }, { x + 0.3, y, cz - 0.38 + inset }, { x + 0.03 + inset, y, cz - 0.2 + inset * 0.7 } }
+    end
+    if high > LAYER * 2 then
+        local foot, rim = outline(0, 0), outline(0, high)
+        for side = 1, 2 do
+            polygon(self, "wood", 3, front, { foot[side], foot[side + 1], rim[side + 1], rim[side] })
+            local function on(point, y) return { point[1], y, point[3] + LAYER } end
+            polygon(self, "wood", 2, front, { on(foot[side], 0.05), on(foot[side + 1], 0.05), on(rim[side + 1], high - 0.05), on(rim[side], high - 0.05) })
+        end
+    end
+    for ring, look in ipairs({ { "wood", 3, 0 }, { "wood", 0, 0.03 }, { "wood", 3, 0.07 }, { "wood", 1, 0.095 } }) do polygon(self, look[1], look[2], light, outline(look[3], high + LAYER * ring)) end
+    lie(self, "gold", 3, light, x + 0.27, x + 0.41, cz - 0.17, cz + 0.17, high + LAYER * 5); lie(self, "gold", 0, light, x + 0.29, x + 0.39, cz - 0.15, cz + 0.15, high + LAYER * 6)
 end
-function Things.hexstone(self, x, z) hexagon(self, x, z, 0.34) end
-function Things.hexplate(self, x, z) hexagon(self, x, z, 0) end
+function Things.coffin(self, x, z) coffin(self, x, z, 0.36) end
+function Things.coffin_lid(self, x, z) coffin(self, x, z, LAYER) end
 
--- An inscribed stone, one cell wide or two.
-local function tablet(self, x, z, wide)
-    local x0, x1, front, high = x + 0.1, x + wide - 0.1, z + 0.72, 0.92
-    box(self, "trim", x + 0.02, x + wide - 0.02, 0, 0.14, z + 0.3, z + 0.92, 1, 2)
+-- An inscribed stone, round-shouldered. FFA has one on a cell and one that stands across two, half on each.
+function Things.tablet(self, x, z)
+    local x0, x1, front, high = x + 0.1, x + 0.9, z + 0.72, 0.96
+    box(self, "trim", x + 0.02, x + 0.98, 0, 0.14, z + 0.3, z + 0.92, 1, 2)
     local light = scaled(self:light((x0 + x1) / 2, 0.6, front + 0.3), 1.05)
     local function face(shade, inset, at)
         local a, b, top = x0 + inset, x1 - inset, high - inset
         polygon(self, "wall", shade, light, { { a, 0.14 + inset, at }, { b, 0.14 + inset, at }, { b, top - 0.16, at }, { b - 0.14, top, at }, { a + 0.14, top, at }, { a, top - 0.16, at } })
     end
-    lie(self, "wall", 1, self:light((x0 + x1) / 2, high, z + 0.5), x0 + 0.14, x1 - 0.14, front - 0.26, front, high)
+    -- Its thickness, seen along the top and down both shoulders.
+    local lid, back = self:light(x + 0.5, high, z + 0.5), front - 0.13
+    for _, edge in ipairs({ { x0, high - 0.16, x0 + 0.14, high }, { x0 + 0.14, high, x1 - 0.14, high }, { x1 - 0.14, high, x1, high - 0.16 } }) do
+        polygon(self, "wall", 0, lid, { { edge[1], edge[2], front }, { edge[3], edge[4], front }, { edge[3], edge[4], back }, { edge[1], edge[2], back } })
+    end
     face(3, 0, front); face(1, 0.035, front + LAYER); face(2, 0.11, front + LAYER * 2)
     for line = 0, 3 do
         local a = x0 + 0.17
@@ -336,15 +357,18 @@ local function tablet(self, x, z, wide)
         end
     end
 end
-function Things.tablet(self, x, z) tablet(self, x, z, 1) end
-function Things.tablet_left(self, x, z) tablet(self, x, z, 2) end
+function Things.tablet_left(self, x, z) Things.tablet(self, x + 0.5, z) end
 function Things.tablet_right() end
 
--- A stone post with a ring of iron, for a chain to catch.
+-- A round wooden post, for a chain to catch.
 function Things.post(self, x, z)
-    turned(self, "trim", x + 0.45, 0, z + 0.55, { { 0.27, 0, 2 }, { 0.25, 0.1, 1 }, { 0.2, 0.14, 1 }, { 0.2, 0.78, 3 }, { 0.24, 0.82, 0 }, { 0.2, 0.98, 0 } }, 14)
-    local light = self:light(x + 0.45, 0.5, z + 1)
-    for _, y in ipairs({ 0.3, 0.56 }) do plate(self, "iron", 3, light, x + 0.26, y, x + 0.64, y + 0.09, z + 0.76); plate(self, "iron", 1, light, x + 0.27, y + 0.05, x + 0.63, y + 0.08, z + 0.77) end
+    local cx, cz = x + 0.45, z + 0.55
+    turned(self, "wood", cx, 0, cz, { { 0.2, 0, 3 }, { 0.2, 0.05, 2 }, { 0.2, 0.86, 3 }, { 0.2, 0.9, 3 } }, 14)
+    local light, front = self:light(cx, 0.9, cz), self:light(cx, 0.5, z + 1)
+    for ring, look in ipairs({ { 0.17, 0 }, { 0.11, 1 }, { 0.08, 0 } }) do disc(self, "wood", look[2], light, cx, 0.9 + LAYER * ring, cz, look[1], 14) end
+    -- Its lit side, and cracks down the grain.
+    plate(self, "wood", 1, front, cx - 0.14, 0.05, cx - 0.02, 0.86, cz + 0.2 + LAYER)
+    for _, crack in ipairs({ { -0.08, 0.2, 0.55 }, { 0.05, 0.4, 0.8 }, { 0.1, 0.08, 0.3 } }) do plate(self, "wood", 3, front, cx + crack[1], crack[2], cx + crack[1] + 0.018, crack[3], cz + 0.2 + LAYER * 2) end
 end
 
 -- What hurts ----------------------------------------------------------------------------------------------
@@ -358,20 +382,22 @@ function Things.spikes(self, x, z)
     end
 end
 
--- A dead briar trained over the floor, thorns out.
-function Things.briar(self, x, z)
-    local light = self:light(x + 0.5, 0.2, z + 0.6)
-    for stem = 0, 4 do
-        local angle = stem * 1.26 + chance(x, z, 131) * 2
-        local cx, cz = x + 0.5, z + 0.58
-        local ex, ez = cx + math.cos(angle) * 0.42, cz + math.sin(angle) * 0.34
-        local mx, mz = (cx + ex) / 2, (cz + ez) / 2
-        for ring, look in ipairs({ { 0.1, 3 }, { 0.045, 1 } }) do
-            bar(self, "wood", look[2], light, cx, 0.05 + ring * LAYER, cz, mx, 0.25 + ring * LAYER, mz, look[1], true)
-            bar(self, "wood", look[2], light, mx, 0.25 + ring * LAYER, mz, ex, 0.04 + ring * LAYER, ez, look[1], true)
+-- Sparks leaping in the air a hand over the floor, their shadow under them. FFA has them between its crystal pyramids.
+function Things.sparks(self, x, z)
+    local bright, cx, cz = { 1, 1, 1 }, x + 0.5, z + 0.62
+    disc(self, "earth", 3, self:light(cx, 0, cz), cx, LAYER, cz + 0.12, 0.32, 10, 0.07)
+    for star, at in ipairs({ { -0.2, 0.36, 0.24 }, { 0.16, 0.54, 0.3 } }) do
+        local sx, sy, turn = cx + at[1], at[2] + 0.12 * (chance(x + star, z, 131) - 0.5), chance(x, z + star, 132) * math.pi
+        for ray = 0, 5 do
+            local angle, long = turn + ray * math.pi / 3, at[3] * (ray % 2 == 0 and 1.25 or 0.8)
+            local mx, my = sx + math.cos(angle + 0.3) * long * 0.5, sy + math.sin(angle + 0.3) * long * 0.5
+            local ex, ey = sx + math.cos(angle) * long, sy + math.sin(angle) * long
+            for ring, look in ipairs({ { 0.085, 2 }, { 0.05, 1 }, { 0.022, 0 } }) do
+                local front = cz + star * 0.05 + ring * LAYER
+                bar(self, "fire", look[2], bright, sx, sy, front, mx, my, front, look[1]); bar(self, "fire", look[2], bright, mx, my, front, ex, ey, front, look[1] * 0.7)
+            end
         end
-        Paint.spike(self, "bone", mx, 0.22, mz, 0.045, 0.24, math.cos(angle) * 0.1, 0, { 0, 1, 2 }, 5)
-        Paint.spike(self, "bone", ex, 0.02, ez, 0.04, 0.18, math.cos(angle) * 0.08, 0, { 0, 1, 2 }, 5)
+        Paint.round(self, "fire", 0, bright, sx, sy, cz + star * 0.05 + LAYER * 4, 0.05, 8)
     end
 end
 
@@ -399,34 +425,33 @@ function Things.rune(self, x, z)
 end
 
 local function carpet(self, x, z, cell_x, cell_z, shade)
-    local function rug(dx, dz) local kind = self:kind(cell_x + dx, cell_z + dz) return kind == "carpet" or kind == "border" or kind:match("^throne") or kind == "bed" or kind == "bedfoot" end
+    local function rug(dx, dz) local kind = self:kind(cell_x + dx, cell_z + dz) return kind == "carpet" or kind == "border" or kind == "diamond" or kind:match("^throne") or kind == "bed" or kind == "bedfoot" end
     local light = self:light(x + 0.5, 0, z + 0.5)
     local a, b = rug(-1, 0) and 0 or 0.04, rug(1, 0) and 1 or 0.96
     local c, d = rug(0, -1) and 0 or 0.04, rug(0, 1) and 1 or 0.96
-    lie(self, "cloth", 3, light, x + a, x + b, z + c, z + d, LAYER * 2)
-    lie(self, "cloth", shade, light, x + (a == 0 and 0 or 0.07), x + (b == 1 and 1 or 0.93), z + (c == 0 and 0 or 0.07), z + (d == 1 and 1 or 0.93), LAYER * 3)
-    if d ~= 1 then for tassel = 0, 6 do lie(self, "gold", 1, light, x + 0.06 + tassel * 0.13, x + 0.1 + tassel * 0.13, z + d, z + d + 0.06, LAYER * 2) end end
+    lie(self, "cloth", 3, light, x + a, x + b, z + c, z + d, LAYER * 4)
+    lie(self, "cloth", shade, light, x + (a == 0 and 0 or 0.07), x + (b == 1 and 1 or 0.93), z + (c == 0 and 0 or 0.07), z + (d == 1 and 1 or 0.93), LAYER * 5)
+    if d ~= 1 then for tassel = 0, 6 do lie(self, "gold", 1, light, x + 0.06 + tassel * 0.13, x + 0.1 + tassel * 0.13, z + d, z + d + 0.06, LAYER * 4) end end
     return light
 end
 
 function Things.carpet(self, x, z, cell_x, cell_z)
     local light = carpet(self, x, z, cell_x, cell_z, 2)
-    for row = 0, 1 do for column = 0, 1 do disc(self, "cloth", 1, light, x + 0.25 + column / 2, LAYER * 4, z + 0.25 + row / 2, 0.05, 4) end end
+    for row = 0, 1 do for column = 0, 1 do disc(self, "cloth", 1, light, x + 0.25 + column / 2, LAYER * 6, z + 0.25 + row / 2, 0.05, 4) end end
 end
 
 -- The woven border of a carpet: a gold line and a flower.
 function Things.border(self, x, z, cell_x, cell_z)
     local light = carpet(self, x, z, cell_x, cell_z, 1)
     for ring, look in ipairs({ { "gold", 1, 0.4 }, { "cloth", 2, 0.35 }, { "cloth", 3, 0.24 }, { "gold", 0, 0.12 } }) do
-        disc(self, look[1], look[2], light, x + 0.5, LAYER * (3 + ring), z + 0.5, look[3], ring == 3 and 8 or 4)
+        disc(self, look[1], look[2], light, x + 0.5, LAYER * (5 + ring), z + 0.5, look[3], ring == 3 and 8 or 4)
     end
 end
 
--- Dark lozenges let into the floor.
-function Things.diamond(self, x, z)
-    local light = self:light(x + 0.5, 0, z + 0.5)
-    lie(self, "trim", 1, light, x, x + 1, z, z + 1, LAYER * 2)
-    for ring, look in ipairs({ { 3, 0.5 }, { 2, 0.45 }, { 3, 0.2 }, { 1, 0.15 } }) do disc(self, "wall", look[1], light, x + 0.5, LAYER * (2 + ring), z + 0.5, look[2], 4) end
+-- A carpet woven in lozenges.
+function Things.diamond(self, x, z, cell_x, cell_z)
+    local light = carpet(self, x, z, cell_x, cell_z, 1)
+    for ring, look in ipairs({ { "cloth", 3, 0.47 }, { "cloth", 2, 0.42 }, { "gold", 1, 0.2 }, { "cloth", 3, 0.15 } }) do disc(self, look[1], look[2], light, x + 0.5, LAYER * (5 + ring), z + 0.5, look[3], 4) end
 end
 
 -- A quarter of the great magic circle: rings, and the five-pointed star that spans all four cells.
@@ -597,11 +622,23 @@ end
 
 -- What grows, and what is no thing at all ------------------------------------------------------------------------
 
-function Things.crystal(self, x, z)
-    for index, at in ipairs({ { 0.5, 0.5, 0.17, 1.05, 0 }, { 0.28, 0.6, 0.12, 0.62, -0.14 }, { 0.74, 0.58, 0.13, 0.72, 0.14 }, { 0.42, 0.8, 0.09, 0.4, -0.05 }, { 0.64, 0.82, 0.08, 0.34, 0.08 } }) do
-        Paint.spike(self, "glass", x + at[1], 0, z + at[2], at[3], at[4] * (0.9 + 0.2 * chance(x, z + index, 161)), at[5], 0, { 0, 1, 2 })
+-- A fir, and the stump an axe leaves of it.
+function Things.fir(self, x, z)
+    local cx, cz, size = x + 0.5, z + 0.58, 0.9 + 0.16 * chance(x, z, 161)
+    turned(self, "wood", cx, 0, cz, { { 0.1, 0, 3 }, { 0.09, 0.3, 3 } }, 8)
+    for tier, bough in ipairs({ { 0.14, 0.44, 0.7 }, { 0.46, 0.36, 1 }, { 0.78, 0.26, 1.36 } }) do
+        local sides, light = 14, self:light(cx, bough[1] * size, cz + 0.4)
+        for step = 0, sides - 1 do
+            local function rim(index)
+                local angle, out = -(index + tier * 0.5) * 2 * math.pi / sides, (index % 2 == 0 and 1 or 0.74) * bough[2] * size
+                return { cx + math.cos(angle) * out, (bough[1] + (index % 2 == 0 and 0 or 0.08)) * size, cz + math.sin(angle) * out }
+            end
+            local across = math.cos(-(step + 0.5 + tier * 0.5) * 2 * math.pi / sides)
+            polygon(self, "leaf", across < -0.3 and 1 or across < 0.55 and 2 or 3, light, { rim(step), rim(step + 1), { cx, bough[3] * size, cz } })
+        end
     end
 end
+function Things.stump(self, x, z) StageFelling.trunk(self, { x = x, y = 0, z = z }) end
 
 -- Ice hung across the way, from vault to floor.
 function Things.icicles(self, x, z)

@@ -14,14 +14,12 @@ starchart 4 0 2
 banner 6 0 2
 rug 4 4 2 3
 
-# Moon crystal, grown in rows.
-room 02 0,6 hour=dark
-gems 2
-gems 3
-gems 6
-gems 7
-shards 3 3
-shards 6 2
+# Firs, grown in rows inside the walls; an axe leaves their stumps.
+room 02 0,6 floor=earth
+slit 2 0 2
+slit 6 0 2
+leaves 3 3
+leaves 6 2
 
 room 02 1,6
 niche 2 0 2

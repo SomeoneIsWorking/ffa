@@ -10,8 +10,8 @@ local HALF = 0.5
 local HIDDEN = 0.32
 local SIDE = 0.5625 -- half a sprite and a pixel of air
 -- Kit pieces (love/world/kit_tiles.lua) as tall as a sprite.
-local TALL = { wall = true, shut = true, pillar = true, statue = true, obelisk = true, boulder = true, rockpile = true,
-    stalagmite = true, diamond = true, idol = true, orb = true }
+local TALL = { wall = true, shut = true, pillar = true, statue = true, obelisk = true, boulder = true, bigleaf = true,
+    outcrop = true, idol = true, orb = true }
 
 local WALLS = { wall = true, shut = true }
 

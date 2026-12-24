@@ -80,7 +80,7 @@ victim 7
 crack 4 3 2
 moss 3 5
 puddle 6 5
-# The garden: bones where the beds would be.
+# The garden, gone to creepers.
 room 08 6,6
 victim 1
 victim 3
