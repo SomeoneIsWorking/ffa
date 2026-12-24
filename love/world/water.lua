@@ -1,4 +1,4 @@
--- The water a chocoboat swims: the navigation of an object in collision mode 5 (checkTileCollision .water 00:1957).
+-- The water a chocoboat and the fish swim: the navigation of an object in collision mode 5 (checkTileCollision .water 00:1957).
 -- FFA's live tiles say where it goes and the hand-designed stage how high the water lies there. It answers
 -- the walk's own queries (love/world/walkability.lua), so the simulation asks it in the terrain's place.
 local Water = {}
@@ -18,10 +18,14 @@ function Water.swims(word, tile_y)
     return bits == 3 or bits == (tile_y % 2 == 0 and 2 or 1)
 end
 
-function Water:_tile(tile_x, tile_y)
+-- The attribute word of an 8px tile of the map, or nil off its rooms.
+function Water:word(tile_x, tile_y)
     local room = { x = math.floor(tile_x / ROOM_COLUMNS), z = math.floor(tile_y / ROOM_ROWS) }
-    if not self.terrain:has_room(self.terrain.map, room) then return false end
-    local word = self.word_at(room, tile_x % ROOM_COLUMNS, tile_y % ROOM_ROWS)
+    return self.terrain:has_room(self.terrain.map, room) and self.word_at(room, tile_x % ROOM_COLUMNS, tile_y % ROOM_ROWS) or nil
+end
+
+function Water:_tile(tile_x, tile_y)
+    local word = self:word(tile_x, tile_y)
     return word ~= nil and Water.swims(word, tile_y)
 end
 
@@ -49,8 +53,15 @@ function Water:ground_at(position)
     return self:open_at(position) and self:floor_at(position) or nil
 end
 
-function Water:floor_for_step(_, destination)
-    return self:ground_at(destination)
+-- processPhysicsForObject 00:06AD asks only the place on the 8px grid a step leads to: a boat turned at the shore half
+-- over the land gets off it.
+function Water:floor_for_step(from, destination)
+    local function ahead(value, before)
+        local line = value * 16 / TILE
+        return (value > before and math.ceil(line) or value < before and math.floor(line) or math.floor(line + 0.5)) * TILE / 16
+    end
+    local place = { x = ahead(destination.x, from.x), z = ahead(destination.z, from.z) }
+    return self:open_at(place) and self:floor_at(destination) or nil
 end
 
 function Water:room_position(position)

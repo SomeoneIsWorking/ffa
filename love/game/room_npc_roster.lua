@@ -4,6 +4,7 @@ local Context = require("love.game.room_npc_context")
 local Placement = require("love.game.room_spawn_placement")
 local Transaction = require("love.game.room_spawn_transaction")
 local CollisionAdapter = require("love.game.npc_collision_adapter")
+local Walkability = require("love.world.walkability")
 
 local RoomRoster = {}
 
@@ -68,10 +69,12 @@ local function nearest_level(world, position)
     return level or water and water.level
 end
 
--- The source entry one spawn request places: its type at its authored position, facing south.
-function RoomRoster.source_entry(world, request)
+-- The source entry one spawn request places: its type at its authored position on the ground, or on what else its
+-- `definition` moves over, facing south.
+function RoomRoster.source_entry(world, request, definition)
     local position = { x = request.position_xz.x, z = request.position_xz.z }
-    position.y = world:floor_at(position) or nearest_level(world, position)
+    local medium = Walkability.medium(world, nil, definition and definition.collision_byte or 0)
+    position.y = medium:floor_at(position) or nearest_level(world, position)
     if position.y == nil then return failure("source NPC has no authored floor") end
     return { kind = "source_npc", actor_id = request.npc_type, position = position, direction = "south",
         out_of_view = request.out_of_view, direction_index = 3, initial_direction = 8 }
@@ -107,7 +110,7 @@ function RoomRoster.from_room(npc_assets, scripts, spawn_table, obstruction, roo
             return placement:allow(actor_id, source_tile, player_tile)
         end,
         function(request)
-            local source_entry, source_error = RoomRoster.source_entry(world, request)
+            local source_entry, source_error = RoomRoster.source_entry(world, request, definitions[request.npc_type])
             if not source_entry then return { ok = false, error = source_error } end
             local created = create(source_entry)
             if created.ok and not created.skipped then entries[#entries + 1] = created.entry end

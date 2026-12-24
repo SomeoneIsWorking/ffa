@@ -50,7 +50,8 @@ function Respawn:tick(player_position, npc_runtime)
     for _, point in ipairs(self.points) do
         if point.occupant.active == false and Respawn.distance(point, player_position) >= Respawn.RESPAWN_DISTANCE
             and self.lifecycle:can_add_source_actor() then
-            local source_entry, source_error = Roster.source_entry(self.world, point.request)
+            local source_entry, source_error = Roster.source_entry(self.world, point.request,
+                self.npc_assets.definitions and self.npc_assets.definitions[point.request.npc_type])
             if not source_entry then return failure(source_error) end
             local created = self.lifecycle:add_source_actor(self.npc_assets, source_entry)
             if not created.ok then return created end

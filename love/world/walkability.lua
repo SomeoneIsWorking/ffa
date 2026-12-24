@@ -18,6 +18,14 @@ function Walkability.ground_at(terrain, obstruction, position)
     return clear(obstruction, position, floor) and floor or nil
 end
 
+-- What an object moves over by its collision mode (checkTileCollision 00:190F), and what stands in its way there: a
+-- swimmer has the water, a flyer the air, all others the ground.
+function Walkability.medium(terrain, obstruction, flags)
+    local medium = terrain and terrain.media and terrain.media[flags % 8]
+    if medium then return medium, nil end
+    return terrain, obstruction
+end
+
 -- A step query bound to one terrain and its props, for owners that take a floor-query callback.
 function Walkability.step_query(terrain, obstruction)
     return function(from, destination)

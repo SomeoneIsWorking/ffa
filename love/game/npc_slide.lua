@@ -26,7 +26,7 @@ end
 -- One tick of action $1B; the NPC keeps the way it looks. A wall ends it, and so does the room's edge: processPhysicsForObject
 -- asks checkPlayfieldBoundaryCollision for what is carried too (00:072D).
 function NpcSlide.tick(entry, world, obstruction, word_at)
-    local way, query = entry.slide, Walkability.step_query(world, obstruction)
+    local way, query = entry.slide, Walkability.step_query(Walkability.medium(world, obstruction, entry.collision_flags))
     local step = NpcSlide.STEPS[way]
     for _ = 1, Slide.SPEED do
         local from = entry.position

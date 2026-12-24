@@ -86,9 +86,14 @@ function NpcActor:refresh_pose(direction)
     return { ok = true, pose_direction = pose_direction, pose_animation = animation }
 end
 
+-- What the NPC moves over: ground, water or air.
+function NpcActor:medium()
+    return Walkability.medium(self.world, self.obstruction, self.entry.collision_flags or 0)
+end
+
 -- A gridless flight keeps the height it began at; its end puts the NPC on the ground there.
 function NpcActor:land()
-    local entry, world = self.entry, self.world
+    local entry, world = self.entry, (self:medium())
     local floor = world and type(world.floor_at) == "function" and world:floor_at(entry.position)
     if floor then
         entry.position = { x = entry.position.x, y = floor, z = entry.position.z }
@@ -214,7 +219,7 @@ function NpcActor:tick(player_position, player_hp, due)
         self.action_phase = 0
     end
     local result = NpcAction.dispatch(self.current_action, self.entry.direction, self.action_phase,
-        self.entry.position, NpcActor.stride_query(self.world, self.obstruction), {
+        self.entry.position, NpcActor.stride_query(self:medium()), {
             actor_source = actor_source,
             player_source = player_source,
             object_speed = self.entry.object_speed,

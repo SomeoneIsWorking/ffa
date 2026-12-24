@@ -69,8 +69,20 @@ function Mutation.open_far_side(world, room, cells, next_room, far)
     end
 end
 
+-- A room's tiles with the few that a hand-designed place draws otherwise.
+local function designed(world, room, tiles)
+    if not world.clearing_at then return tiles end
+    local drawn = {}
+    for index, metatile in ipairs(tiles) do
+        drawn[index] = world:clearing_at(room.x * ROOM_WIDTH + (index - 1) % ROOM_WIDTH,
+            room.z * ROOM_HEIGHT + math.floor((index - 1) / ROOM_WIDTH)) or metatile
+    end
+    return drawn
+end
+
 -- loadMap drawing a room on entry: `tiles` replace the room's art and its cells close where FFA's gates stand.
 function Mutation.install_room(art_runtime, metatile_attributes, world, room, tiles)
+    tiles = designed(world, room, tiles)
     local installed = art_runtime:install_room(room.x, room.z, tiles)
     if not installed.ok then return installed end
     for index, metatile in ipairs(tiles) do

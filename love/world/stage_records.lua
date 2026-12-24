@@ -484,6 +484,12 @@ function Parser.decided(stage, row, where)
     stage.decided[key(row[2], row[3])] = table.concat(row, " ", 4)
 end
 
+-- A picture cell (x row) drawn with another of FFA's tiles, and why: a way that stands for one the design gives up.
+function Parser.clearing(stage, row, where)
+    assert(#row > 4, where .. ": a clearing needs its tile and its reason")
+    stage.clearings[key(row[2], row[3])] = picture(row[4], where)
+end
+
 local function plants(kind)
     return function(stage, row, where)
         assert(#row % 2 == 1, where .. ": plants are x z pairs")

@@ -69,7 +69,7 @@ function StorySpawns:_spawn_column(column)
         function(request)
             -- spawnNPC 03:435B gives up quietly when the object table is full.
             if not self.lifecycle:can_add_source_actor() then return { ok = true, skipped = true } end
-            local source_entry, source_error = Roster.source_entry(self.world, request)
+            local source_entry, source_error = Roster.source_entry(self.world, request, self.npc_assets.definitions[request.npc_type])
             if not source_entry then return failure(source_error) end
             local created = self.lifecycle:add_source_actor(self.npc_assets, source_entry)
             if not created.ok then return created end

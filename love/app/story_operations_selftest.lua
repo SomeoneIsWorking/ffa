@@ -114,7 +114,33 @@ local function assert_scroll(app, operations)
         "$EF names the room the next scroll reaches")
 end
 
+-- The desert cave's corridor: its exit script leads east back to itself, and lets the player out by the north.
+local function assert_endless_corridor(filesystem, rom)
+    local app = Activation.unharmed(Activation.new_session(filesystem, rom))
+    local RoomLoad = require("love.app.room_load")
+    local function leave(button, tile_x, tile_y)
+        assert(RoomLoad.place(app, { map = 0x08, room_x = 0, room_y = 3, tile_x = tile_x, tile_y = tile_y }).ok)
+        Activation.finish_story(app)
+        app.input:keypressed(button)
+        for _ = 1, 400 do
+            local last = app.simulation.position.x
+            app:update(1 / 60)
+            local at, room = app.simulation.position, app.room_session.location.room
+            if room.z ~= 3 or room.x ~= 0 or math.abs(at.x - last) > 5 then
+                app.input:keyreleased(button)
+                return room
+            end
+        end
+        error(string.format("nobody leaves the corridor by the %s, from %.2f %.2f", button, app.simulation.position.x, app.simulation.position.z))
+    end
+    local room = leave("up", 10, 4)
+    assert(room.x == 0 and room.z == 2, "the corridor's north leads back to it")
+    room = leave("right", 16, 8)
+    assert(room.x == 0 and room.z == 3, "the corridor ends in the east")
+end
+
 function Selftest.run(filesystem, rom)
+    assert_endless_corridor(filesystem, rom)
     assert_handlers()
     local app = Activation.unharmed(Activation.new_session(filesystem, rom))
     Activation.finish_story(app)

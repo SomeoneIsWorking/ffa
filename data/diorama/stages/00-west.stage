@@ -13,6 +13,8 @@
 #   at row 37, so there it is a balcony (3): a vine of 5, three cells of ground, a vine of 4.
 # - The top meadow and the croft are 7 apart with room for a cliff of 4: the meadow's south-east corner, a wood nobody
 #   passes, gives way to the hut and the cliff behind it.
+# - FFA leaves the vine's top by the small wood west of it, which 00-northwest.stage gives up. So the row of dark firs across the
+#   meadow has a gap at x 33, with a fir the axe fells behind it: the only way north, to the pass and the desert cave's far side.
 # - The alp hangs on no climb in these rooms. At 17 it is where the fall comes from: a tarn in a notch of its edge, which
 #   FFA draws as bare rock.
 # - One stairs has a run of one cell (the gallery's), so what is north of it lies one cell nearer the south.
@@ -185,7 +187,7 @@ hut 35 37 42 C 36
 hut 53 55 40 Y 54
 
 # FFA's plants, in its own places.
-tree 30 41  30 42  31 42  32 42  33 42  49 47  50 47  51 47  52 47  53 47  54 47  55 47
+tree 30 41  30 42  31 42  32 42  49 47  50 47  51 47  52 47  53 47  54 47  55 47
 tree 56 47  57 47  58 47  59 47  49 48  50 48  51 48  52 48  53 48  54 48  55 48  56 48
 tree 57 48  58 48  59 48  49 49  50 49  51 49  58 49  59 49  49 50  50 50  59 50  49 51
 tree 50 51  59 52  58 53  59 53  49 54  50 54  54 54  55 54  56 54  57 54  58 54  59 54
@@ -232,6 +234,7 @@ decided 35 18 the meadow's corner gives way to the croft
 decided 36 18 the meadow's corner gives way to the croft
 decided 37 18 the meadow's corner gives way to the croft
 decided 38 18 the meadow's corner gives way to the croft
+clearing 33 19 $00 the gap in the firs that stands for the small wood's way round
 decided 34 19 the meadow's corner gives way to the croft
 decided 35 19 the meadow's corner gives way to the croft
 decided 36 19 the meadow's corner gives way to the croft

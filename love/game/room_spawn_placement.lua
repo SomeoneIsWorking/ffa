@@ -34,8 +34,9 @@ function Placement:allow(actor_id, source_tile, player_tile)
     if verdict == CollisionMode.WORLD then
         local coordinates = Coordinates.to_authored(self.room, source_tile)
         if not coordinates.ok then return coordinates end
-        if Walkability.ground_at(self.world, self.obstruction, coordinates.position_xz) == nil
-            or not lower_half_grounded(self.world, self.obstruction, coordinates.position_xz) then
+        local world, obstruction = Walkability.medium(self.world, self.obstruction, definition.collision_byte)
+        if Walkability.ground_at(world, obstruction, coordinates.position_xz) == nil
+            or not lower_half_grounded(world, obstruction, coordinates.position_xz) then
             return { ok = true, allowed = false, reason = "authored_ground" }
         end
     end

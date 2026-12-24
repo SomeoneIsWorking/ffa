@@ -69,7 +69,7 @@ function Stage.compose(sources, lend)
     local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {},
         plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, sands = {}, footbridges = {}, caves = {}, vaults = {}, moats = {}, skulls = {}, vapours = {}, pools = {}, castles = {},
         village = {}, things = {}, masonry = {},
-        raised = {}, heights = {}, creepers = {}, torches = {}, blocked = {}, decided = {}, drawn = {}, town = {}, walls = {}, works = {},
+        raised = {}, heights = {}, creepers = {}, torches = {}, blocked = {}, decided = {}, clearings = {}, drawn = {}, town = {}, walls = {}, works = {},
         x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
     local by_name = {}
     for _, source in ipairs(sources) do
@@ -342,6 +342,10 @@ end
 -- The plant standing on a picture cell, or nil. Its ground is walked only once its FFA tile is gone.
 function Stage:plant_at(column, row)
     return self.plant_rows[key(column, row)]
+end
+
+function Stage:clearing_at(column, row)
+    return self.clearings[key(column, row)]
 end
 
 function Stage:covers(position)

@@ -212,6 +212,15 @@ function Terrain:plant_at(cell_x, cell_z)
     return nil
 end
 
+-- The tile a designed place draws on a map cell instead of FFA's own, or nil.
+function Terrain:clearing_at(cell_x, cell_z)
+    for _, stage in ipairs(self.stages) do
+        local tile = stage:clearing_at(cell_x, cell_z)
+        if tile then return tile end
+    end
+    return nil
+end
+
 -- The kit of the dungeon room a map cell is in, or nil: FFA's tiles alone say where one walks there.
 function Terrain:kit_at(cell_x, cell_z)
     for _, stage in ipairs(self.stages) do

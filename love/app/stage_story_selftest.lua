@@ -2,6 +2,7 @@
 -- every tile a script puts down opens or shuts its cell and is drawn by the model made for it.
 local Activation = require("love.app.room_story_activation_selftest")
 local RoomLoad = require("love.app.room_load")
+local Reach = require("love.game.navigation_reach")
 local StageArt = require("love.render.stage_art")
 local TerrainArtGeometry = require("love.render.terrain_art_geometry")
 local StageGeometry = require("love.render.stage_geometry")
@@ -56,6 +57,21 @@ local function assert_desert_cave(app)
     assert(slab == 0 and mouth == 1, "the desert's cave stays hidden in its rock")
 end
 
+-- From the vine's top on map $00 the way north to the pass is shut by one fir, which the axe fells.
+local function assert_top_meadow(app)
+    assert(RoomLoad.place(app, { map = 0x00, room_x = 3, room_y = 2, tile_x = 4, tile_y = 10 }).ok)
+    local function reaches_pass()
+        for _, node in pairs(Reach.search(app.world, app.prop_collision, app.simulation.position)) do
+            if node.position.z < 16 and math.floor(node.position.x / 10) == 3 then return true end
+        end
+        return false
+    end
+    assert(not reaches_pass(), "the top meadow's fir shuts nothing")
+    local cut = TileMutation.apply(app.room_art_runtime, app.map_collision.metatile_attributes, app.world, { x = 3, z = 2 }, { x = 3, y = 2, tile = 0x00 })
+    assert(cut.ok, cut.error)
+    assert(reaches_pass(), "the top meadow has no way north")
+end
+
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     for _, landing in ipairs(LANDINGS) do
@@ -85,6 +101,7 @@ function Selftest.run(filesystem, rom)
         else assert(more > FLAT, where .. " has no model") end
     end
     assert_desert_cave(app)
+    assert_top_meadow(app)
     print(string.format("map $01's stories: %d landings and %d changed tiles hold on its designed ground", #LANDINGS, #TILES))
     return true
 end
