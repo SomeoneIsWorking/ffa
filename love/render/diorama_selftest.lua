@@ -35,12 +35,14 @@ local function assert_clear_of_walls()
         end
     end
     local stage = { cells = cells, key = function(x, z) return x .. "," .. z end }
-    local function at(x, z) local anchor = OutdoorPlace.anchor(stage, { x = x, y = 0, z = z }) return anchor.x, anchor.z end
+    local function at(x, z) local anchor = OutdoorPlace.anchor(stage, { x = x, y = 0, z = z }, { x = x, y = 0, z = z }) return anchor.x, anchor.z end
     local function z(x, feet) return select(2, at(x, feet)) end
     assert(math.abs(z(3, 7) - 6.75) < 1e-9 and math.abs(z(3, 6.875) - 6.75) < 1e-9 and z(3, 6.5) == 6.5, "a parapet hides the feet behind it")
     assert(z(6, 7) == 7 and z(5.5, 7) == 7, "a wall that ends moves nobody beyond it")
     assert(z(3, 2) == 2.25 and z(3, 2.5) == 2.5, "a sprite lies in the face of the wall behind it")
     assert(at(9, 5) == 8.4375 and at(8, 5) == 8 and at(8.9, 2) == 8.4375, "a wall beside it hides half a sprite")
+    stage.walk = { ["3,1"] = { climb = {} } }
+    assert(z(3.5, 2) == 2 and z(6, 2) == 2.25, "nobody is moved off the foot of a stair")
 end
 
 -- A boss's room is shown whole and still wherever the hero stands in it; without one the camera is on him.

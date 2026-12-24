@@ -23,6 +23,7 @@ function Saves.load(app, path)
     file:close()
     local decoded = SaveCodec.decode(bytes)
     assert(decoded.ok, decoded.error)
+    SessionLifecycle.clear(app) -- the opening that New Game began
     local started = SessionLifecycle.start_new_game(app)
     assert(started.ok, started.error)
     local restored = SessionLifecycle.restore_save(app, decoded.snapshot)

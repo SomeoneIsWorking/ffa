@@ -21,5 +21,5 @@ the status bar while the hero stood at the bottom.
 
 ## Fix
 
-`love/render/outdoor_place.lua` draws a sprite clear of the walls its feet touch, by at most half a cell; where it stands for the game
+`love/render/outdoor_place.lua` draws a sprite clear of the walls its feet touch, wooded ledges included, by at most half a cell; where it stands for the game
 does not change. While a boss is fought `love/render/boss_camera.lua` shows the whole room, still, as FFA's screen does.

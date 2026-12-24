@@ -81,12 +81,14 @@ function Diorama.jump_anchors(world, item, stage, art)
     local outdoors = art and stage and not stage.indoors
     if height == 0 then
         local anchor = Diorama.sprite_anchor(world, position, stage)
-        if anchor and outdoors then anchor = OutdoorPlace.anchor(stage, anchor) end
+        if anchor and outdoors then anchor = OutdoorPlace.anchor(stage, position, anchor) end
         return anchor and anchor.on_vine and before_leaves(anchor) or anchor, anchor
     end
     local ground = Diorama.sprite_anchor(world, { x = position.x, y = position.y, z = position.z + height }, stage)
     if not ground then return nil end
-    if outdoors then ground = OutdoorPlace.anchor(stage, ground) end
+    if outdoors then
+        ground = OutdoorPlace.anchor(stage, { x = position.x, y = position.y, z = position.z + height }, ground)
+    end
     return { x = ground.x, y = ground.y + height * Projection.UPRIGHT, z = ground.z, climbing = ground.climbing }, ground
 end
 

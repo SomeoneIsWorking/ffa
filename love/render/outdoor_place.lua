@@ -12,14 +12,23 @@ local FARTHEST_BACK = 0.5
 -- Air before a wall's face, for what hangs on it.
 local BEFORE = 0.25
 -- What is lower than this over the feet hides nothing.
-local LEAST = 0.1
+local LEAST = 0.2
 
--- How far the rock of a cell rises over the feet; a cell cut along its diagonal is half open.
-local function rises(stage, anchor, column, row)
+-- Whether stairs, a vine, a trail or a bridge leads up or down this column of FFA's picture by the sprite's row.
+local function way(stage, position, column)
+    for row = math.floor(position.z) - 1, math.floor(position.z) + 1 do
+        local walked = stage.walk and stage.walk[stage.key(column, row)]
+        if walked and (walked.climb or walked.trail or walked.bridge or walked.drawbridge) then return true end
+    end
+    return false
+end
+
+-- How far a cell's rock or ledge rises over the feet. A cell cut along its diagonal is half open, a slope and a way up all.
+local function rises(stage, position, anchor, column, row)
     local cell = stage.cells[stage.key(column, row)]
-    local area = cell and not cell.corner and cell.area
-    local high = area and area.kind == "rock" and area.level - anchor.y or 0
-    return high >= LEAST and high or 0
+    local area = cell and not cell.corner and not cell.rises and cell.area
+    local high = area and (area.kind == "rock" or area.kind == "walk") and area.level - anchor.y or 0
+    return high >= LEAST and not way(stage, position, column) and high or 0
 end
 
 -- `shift` for the wider of the two columns the sprite stands over, less where it only touches one.
@@ -29,10 +38,11 @@ local function over_columns(x, shift)
     return math.max(math.min(1, 2 * (1 - east)) * shift(column), east > 0 and math.min(1, 2 * east) * shift(column + 1) or 0)
 end
 
--- `place` is where the sprite stands for the game, for the camera, which stays with that.
-function OutdoorPlace.anchor(stage, anchor)
+-- `position` is the sprite's in FFA's picture, `anchor` that in the stage. `place` is where the sprite
+-- stands for the game, for the camera, which stays with that.
+function OutdoorPlace.anchor(stage, position, anchor)
     if anchor.climbing or not stage.cells then return anchor end
-    local function wall(column, row) return rises(stage, anchor, column, row) > 0 end
+    local function wall(column, row) return rises(stage, position, anchor, column, row) > 0 end
     local west, east = math.floor(anchor.x - HALF), math.ceil(anchor.x + HALF) - 1
     local x = IndoorPlace.beside(function(column, row)
         -- With a wall behind it across its whole width it stands in the row before that.
@@ -40,11 +50,11 @@ function OutdoorPlace.anchor(stage, anchor)
     end, anchor)
     local line = math.ceil(anchor.z - 1 / 64)
     local z = anchor.z - over_columns(x, function(column)
-        return math.max(0, math.min(FARTHEST_BACK, HIDDEN * rises(stage, anchor, column, line) - (line - anchor.z)))
+        return math.max(0, math.min(FARTHEST_BACK, HIDDEN * rises(stage, position, anchor, column, line) - (line - anchor.z)))
     end)
     local edge = math.floor(anchor.z + 1 / 64)
     z = z + over_columns(x, function(column)
-        return rises(stage, anchor, column, edge - 1) > 0 and math.max(0, edge + BEFORE - z) or 0
+        return rises(stage, position, anchor, column, edge - 1) > 0 and math.max(0, edge + BEFORE - z) or 0
     end)
     if x == anchor.x and z == anchor.z then return anchor end
     return { x = x, y = anchor.y, z = z, place = anchor }
