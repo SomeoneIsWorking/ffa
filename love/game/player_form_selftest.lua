@@ -22,6 +22,7 @@ function Selftest.run()
             assert(room.x == 0 and room.z == 0 and source.x == 8 and source.y == 16)
             return { x = 0.5, y = 0, z = 1 }
         end,
+        ground_at = function() return 0 end,
     }
     local simulation = Simulation.new({ x = 0.3125, y = 0, z = 0.8125 }, navigation)
     local mounted = simulation:set_form(PlayerForm.CHOCOBO)

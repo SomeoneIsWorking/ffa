@@ -639,6 +639,9 @@ assert(free_tick.ok and free_tick.phase == "moved")
 local melee_projectile = NpcProjectile.create(projectile_tables.definitions[0x10],
     { x = 1, y = 0, z = 1 }, 1, 7)
 assert(melee_projectile)
+-- A flyer shoots over water at any height (issue 0225); a place between two pixels is still refused.
+assert(NpcProjectile.create(projectile_tables.definitions[0x10], { x = 1, y = -0.4, z = 1 }, 1, 7)
+    and not NpcProjectile.create(projectile_tables.definitions[0x10], { x = 1.01, y = 0, z = 1 }, 1, 7))
 local melee_tick = melee_projectile:tick(function() return 0 end,
     { x = 99, y = 0, z = 99 }, { ok = true, active = true,
         position = { x = 1, y = 0, z = 1 }, direction = 1 })

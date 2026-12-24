@@ -13,7 +13,7 @@ end
 function Voyage:ask()
     if self:busy() then self:settle() end
     local menu = self.app.player_menu
-    for _ = 1, 60 do if menu:is_open() then break end press(self, "m") end
+    for _ = 1, 600 do if menu:is_open() then break end press(self, "m") end
     if not menu:is_open() then self:fail("the menu does not open") end
     while menu.page ~= NativeMenu.SYSTEM do press(self, "left") end
     for _ = 1, #menu:entries() do

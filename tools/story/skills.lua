@@ -44,7 +44,7 @@ function Skills:equip(name, id)
     local page, row = find(self, name, id)
     if not page then self:fail("no %s in the pack", name) end
     if self.chosen == name then return end
-    for _ = 1, 60 do if menu:is_open() then break end press(self, "m") end
+    for _ = 1, 600 do if menu:is_open() then break end press(self, "m") end
     if not menu:is_open() then self:fail("the menu does not open") end
     while menu.page ~= page do press(self, "right") end
     while menu.cursor ~= row do press(self, "down") end
@@ -219,25 +219,52 @@ function Skills:breaker()
     return self:has("Mattok") and "s" or nil
 end
 
--- With the way to `target` in this room blocked, clears the rock, tree or plant in reach that lies nearest to it; false with none.
+-- Clears the first thing on the shortest way over this room's tiles to a place in it, whatever the player can clear counting as
+-- some steps more. Answers whether something gave way.
 function Skills:break_rock(target)
     local button, weapon = self:breaker()
     local clears = { [ROCK] = button and { button, weapon }, [TREE] = self:has("Battle") and { "z", "Battle" },
         [PLANT] = self:has("Sickle") and { "z", "Sickle" } }
-    local room = self:here().room
-    local best, least
-    for tile_y = 0, 7 do
-        for tile_x = 0, 9 do
-            local word = tile_word(self, room.x, room.z, tile_x, tile_y)
-            if word < STAIRS and word % 0x40 < 0x30 and clears[word % 8] then
-                local spot = self:spot(room.x, room.z, tile_x, tile_y)
-                local off = math.abs(spot.x - target.x) + math.abs(spot.z - target.z)
-                local _, short = self:path(function(at) return math.abs(at.x - spot.x) + math.abs(at.z - spot.z) end, 1.3)
-                if not short and (not least or off < least) then best, least = { tile_x, tile_y, clears[word % 8] }, off end
-            end
+    local here = self:here().room
+    -- On the line between two tiles one stands on whichever is open.
+    local function tile_of(at)
+        local tile_x, tile_y
+        for _, off in ipairs({ { 0, 0.01 }, { 0.01, 0.01 }, { 0, 0 }, { 0.01, 0 } }) do
+            tile_x, tile_y = math.floor(at.x - off[1]) - here.x * 10, math.floor(at.z - off[2]) - here.z * 8
+            if self:is_open(here.x, here.z, tile_x, tile_y) then break end
+        end
+        return tile_x, tile_y
+    end
+    local from_x, from_y = tile_of(self.app.simulation.position)
+    local to_x, to_y = tile_of(target)
+    local cost, before, done = { [from_y * 10 + from_x] = 0 }, {}, {}
+    local function step(tile_x, tile_y)
+        local word = tile_word(self, here.x, here.z, tile_x, tile_y)
+        if word % 0x40 >= 0x30 then return 1 end
+        return word < STAIRS and clears[word % 8] and 12 or nil, clears[word % 8]
+    end
+    while true do
+        local at
+        for tile, spent in pairs(cost) do if not done[tile] and (not at or spent < cost[at]) then at = tile end end
+        if not at then return false end
+        if at == to_y * 10 + to_x then break end
+        done[at] = true
+        for _, side in ipairs(SIDES) do
+            local tile_x, tile_y = at % 10 + side[1], math.floor(at / 10) + side[2]
+            local more = tile_x >= 0 and tile_x < 10 and tile_y >= 0 and tile_y < 8 and step(tile_x, tile_y)
+            local tile = tile_y * 10 + tile_x
+            if more and (not cost[tile] or cost[at] + more < cost[tile]) then cost[tile], before[tile] = cost[at] + more, at end
         end
     end
-    return best ~= nil and self:clear_tile(room.x, room.z, best[1], best[2], best[3][1], best[3][2])
+    local first
+    local at = to_y * 10 + to_x
+    while before[at] do
+        if step(at % 10, math.floor(at / 10)) > 1 then first = at end
+        at = before[at]
+    end
+    if not first then return false end
+    local _, tool = step(first % 10, math.floor(first / 10))
+    return self:clear_tile(here.x, here.z, first % 10, math.floor(first / 10), tool[1], tool[2])
 end
 
 -- Someone in the way, just spoken to, walks on when left alone for a while.
@@ -554,12 +581,16 @@ end
 
 -- Swings the Chain at a post from a tile, over whatever lies between.
 function Skills:chain(x, z, tile_x, tile_y, button)
-    for try = 1, 7 do
+    for try = 1, 21 do
         if #self:enemies() > 0 then self:fight(1500) end
-        self:walk(self:spot(x, z, tile_x, tile_y), 0.3)
+        local stand = self:spot(x, z, tile_x, tile_y)
+        -- Then half a step to either side, for the post may stand a little higher or lower than the hero.
+        local aside = try > 14 and -0.25 or try > 7 and 0.25 or 0
+        if button == "left" or button == "right" then stand.z = stand.z + aside else stand.x = stand.x + aside end
+        self:walk(stand, aside == 0 and 0.3 or 0.1)
         self:equip("Chain")
         -- From the brink the chain, three tiles long, reaches farthest; a nearer post it only catches from farther back.
-        for _ = 1, ({ 8, 10, 1, 4, 16, 12, 2 })[try] do self:tick(button) end
+        for _ = 1, ({ 8, 10, 1, 4, 16, 12, 2 })[(try - 1) % 7 + 1] do self:tick(button) end
         local from = self.app.simulation.position
         from = { x = from.x, z = from.z }
         self:tick(button, "z")

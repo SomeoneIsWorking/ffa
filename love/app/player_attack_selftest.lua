@@ -272,6 +272,12 @@ local function assert_snowman(app, home)
     app.input:keyreleased("right")
     assert(snowman.active ~= false and snowman.position.x - math.floor(home.x / 10) * 10 <= Playfield.MAX_X / 16,
         "a snowman leaves the room")
+    -- Where it goes no further it holds nobody (issue 0226).
+    local x = app.simulation.position.x
+    app.input:keypressed("left")
+    step(app, 20)
+    app.input:keyreleased("left")
+    assert(app.simulation.position.x < x - 0.5, "a snowman that cannot move holds the hero fast")
 end
 
 -- The river of map $00 (8,10) is as wide as the chain is long, from its very brink.

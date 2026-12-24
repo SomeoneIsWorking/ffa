@@ -56,7 +56,8 @@ function PushObject.after_move(app, before, stepped)
             local facing = PlayerHurt.facing_of(side)
             -- An object made on top of the player lets it walk off.
             if facing ~= app.simulation.facing then return end
-            push(app, target, facing)
+            -- Before what gives no way the step begun is over, or it would go on against it for ever.
+            if not push(app, target, facing) then app.simulation.stride = nil end
             app.simulation.position = before
             return
         end

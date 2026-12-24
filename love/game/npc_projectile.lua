@@ -33,13 +33,13 @@ local function is_byte(value)
     return type(value) == "number" and value == math.floor(value) and value >= 0 and value <= 0xFF
 end
 
+-- On the ground plan a place lies on a picture pixel; its height is whatever the water or the ledge there has.
 local function is_position(position)
     return type(position) == "table" and type(position.x) == "number"
         and type(position.y) == "number" and type(position.z) == "number"
         and position.x == position.x and position.y == position.y and position.z == position.z
         and math.abs(position.x) < math.huge and math.abs(position.y) < math.huge
         and math.abs(position.z) < math.huge and position.x * 16 == math.floor(position.x * 16)
-        and position.y * 16 == math.floor(position.y * 16)
         and position.z * 16 == math.floor(position.z * 16)
 end
 
