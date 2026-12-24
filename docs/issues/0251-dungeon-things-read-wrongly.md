@@ -39,3 +39,6 @@ pictures of its sparks, a four-pointed star and a small eight-pointed one; both 
 On map `$00`, from the same comparison: rocks invented in the northern sea stood on the southern shore, since the world is round (z -7 is drawn at
 z 121): taken away or made low. The river along the wood at rows 86-88 no longer hides behind crags. Crystals invented outside the desert are
 shrubs or stones.
+
+Map `$0F`, laid beside the original alone (few of its rooms are matched in Adventures of Mana): the leafy lumps on the strand below the
+sea cliff ($1a, Wendel's hedge) had been built as firs and are shrubs now.
