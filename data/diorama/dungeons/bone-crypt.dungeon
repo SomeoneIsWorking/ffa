@@ -1,6 +1,6 @@
-# The crypt the Bone Key opens ($00 (15,0)): one climbs down among the shelves of the dead, past the seeping trenches, to the tomb at the end.
+# The crypt the Bone Key opens ($00 (15,0)): one climbs down among the shelves of the dead, past the flooded trenches, to the tomb at the end.
 dungeon bone-crypt
-look wall=rock floor=earth hour=dark mire=ooze
+look wall=rock floor=earth hour=dark
 colour wall=masonry trim=masonry earth=stone floor=stone bone=ivory glow=venom iron=steel cloth=clay
 
 # The tomb itself: signs burning between two flames, the dead stacked on either side.

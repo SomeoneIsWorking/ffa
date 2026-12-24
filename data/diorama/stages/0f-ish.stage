@@ -94,7 +94,7 @@ townhouse 21 23 53 g 22
 townhouse 41 43 53 g 42
 townhouse 44 46 51 g 45 sign=$8e gables=44
 townhouse 47 48 51 g 47 sign=$8f gables=48
-barrel 48 52 full
+townwell 48 52
 
 wedge 23 50 nw g  25 50 ne g
 

@@ -12,6 +12,7 @@
 # - The river from the south sheet runs under two bridges, turns east and meets the sea at x 65; the other falls out east at z 108.
 # What was decided
 # - A bank has one cell more behind its trees than FFA has rows: the shift between the wood's picture row and the plain's.
+# - The skull's mountain is low at its back (1 at z 87) and bare of crags over the skull (3), so that the river north of it stays in view.
 # - The ridges' heights (0 to 4), their green shelves and all that grows on those, and the stones in the sea are invented.
 # - Two islets and six cells of open sea lie south of FFA's last row, so that the beach does not look off the table.
 #
@@ -46,8 +47,8 @@ area e farsouth-green-3 3 $00 -  rock
 
 #         x 30        40        50        60        70        80
 #           |         |         |         |         |         |
-plan 87   1110sssss22ppp~ppp12222111112222kkkkkkkkkkpkkkkkkkkkp~133322
-plan 88   11sssssss22ppp~pppp2dd2qqq0kkkkkwwwwwwwwwwpkwwwwwwwwp~133322
+plan 87   1110sssss22ppp~ppp12222111112222kkkkkkkkkkpkkkkkkkkkp~111111
+plan 88   11sssssss22ppp~pppp2dd2qqq0kkkkkwwwwwwwwwwpkwwwwwwwwp~12eee2
 plan 89   1ssssssssssppp~pppp2221ppppwwwwwwwwwpppppppppppkwwwkp~pppp12
 plan 90   1ssssssssssspp~~~pp221ppppppppppkwwwppkkkkppppppppppp~ppppp2
 plan 91   sssssssss11ppppp~pp111pppppppkkppwwwppwwwwppppppppppp~~~~ppb
@@ -306,16 +307,16 @@ wedge 74 130 ne ~
 wedge 72 131 sw ~
 wedge 73 131 se ~
 
-# Invented: firs and shrubs on the green shelves toward the meadow, palms and desert plants toward the sand.
+# Invented: firs and shrubs on the green shelves toward the meadow, palms and shrubs toward the sand.
 tree 50 88  51 88  44 94  46 94  48 94  49 94  50 98  49 99  43 102  46 102  50 102  54 102  56 102  44 110  47 111
 tree 79 104  81 104  83 104  77 102  80 105  84 110  89 91  89 93
 bush 58 88  60 88  45 95  57 103  60 102  62 102  46 111  81 105  85 110  80 119  82 119  79 118  77 118
 bush 80 103  82 103  44 103
 palm 42 95  53 103  55 103  59 103  61 103  45 112  43 112  48 112  33 112  34 113  39 115  41 114  30 98  47 128  48 129  46 103
-crystal 32 111  34 111  38 114  40 115  30 99  42 103  47 129  50 97
+bush 32 111  34 111  38 114  40 115  30 99  42 103  47 129  50 97
 stone 31.5 87.5 0.5  39.6 95.5 0.5  37.3 94.6 0.5  47.5 95.5 0.6  49.4 96.6 0.45  30.5 95.6 0.6  30.6 102.5 0.5  34.5 106.4 0.5
 stone 39.6 102.6 0.6  40.4 103.4 0.4  49.4 105.4 0.5  37.6 112.5 0.7  38.6 113.4 0.5  30.7 111.6 0.5  49.5 108.6 0.5  50.4 111.5 0.45
-stone 53.5 87.5 0.5  59.6 87.4 0.6  87.4 88.4 0.5  85.5 87.5 0.6  75.5 103.4 0.5  79.5 107.5 0.5  79.6 112.5 0.5  80.4 120.5 0.6  82.4 120.4 0.4
+stone 53.5 87.5 0.5  59.6 87.4 0.6  87.4 87.4 0.35  85.5 87.5 0.4  75.5 103.4 0.5  79.5 107.5 0.5  79.6 112.5 0.5  80.4 120.5 0.6  82.4 120.4 0.4
 stone 85.4 119.6 0.45  84.6 104.6 0.5
 # Stones off the beaches.
 stone 71.4 104.6 0.6  71.9 105.2 0.4  55.7 110.4 0.55  35.4 124.6 0.6  34.7 125 0.4  33.2 119.5 0.5  64.5 124.7 0.6  74.6 125.4 0.55  71.6 119.6 0.5

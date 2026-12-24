@@ -1,13 +1,13 @@
-# The hole by the torrent ($01 (7,0)).
+# The hole by the torrent ($01 (7,0)): a lake of molten rock below the stair.
 dungeon torrent-hole
-look wall=rock floor=earth hour=dusk burn=ooze
-colour wall=steel earth=stone floor=stone leaf=ivy glass=lake glow=glaze
+look wall=rock floor=earth hour=dusk
+colour wall=steel earth=stone floor=stone leaf=ivy glass=lake
 
 room 0c 4,3
-trickle 3
-moss 1 0 2
+fissure 3
+crack 1
 stalactites 5 0 3
-moss 2 3
-puddle 7 3
-tuft 2 5
+scatter 2 3
+embers 7 3
+embers 2 5
 crack 5 6 2

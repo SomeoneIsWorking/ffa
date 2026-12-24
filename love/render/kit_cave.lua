@@ -12,7 +12,7 @@ local disc, bar = Paint.disc, Paint.bar
 -- Pits. FFA draws a pit's sides with the pictures of its walls, turned to face the hole: which of them lie so, and to
 -- which side the hole is.
 Cave.PIT = 0.95
-local SUNKEN = { chasm = true, water = true, mud = true, lava = true, ooze = true }
+local SUNKEN = { chasm = true, water = true, lava = true }
 local TOWARD = { [0x16] = { 1, 1 }, [0x01] = { 0, 1 }, [0x04] = { 0, 1 }, [0x05] = { -1, 1 }, [0x10] = { 1, 0 }, [0x40] = { 1, 0 }, [0x15] = { -1, 0 }, [0x45] = { -1, 0 },
     [0x50] = { 1, -1 }, [0x51] = { 0, -1 }, [0x54] = { 0, -1 }, [0x55] = { -1, -1 } }
 -- By the cell's number in the room: "side" where rock goes down, "well" what it goes down to, bridges over it included.
@@ -136,36 +136,6 @@ function Cave.sand(self, x, z, cell_x, cell_z)
     end
 end
 
--- Deep mud: a wet skin, drying plates of it, a gleam of water between.
-function Cave.mud(self, x, z, cell_x, cell_z)
-    local light, y = self:light(x + 0.5, 0, z + 0.5), self:sunk(cell_x, cell_z, -0.06)
-    lie(self, "earth", 3, light, x, x + 1, z, z + 1, y)
-    for plate_of = 0, 3 do
-        local cx, cz = x + 0.25 + (plate_of % 2) * 0.5 + 0.16 * (chance(x + plate_of, z, 221) - 0.5), z + 0.25 + math.floor(plate_of / 2) * 0.5 + 0.16 * (chance(x, z + plate_of, 222) - 0.5)
-        local wide, deep = 0.14 + 0.12 * chance(x, z + plate_of, 223), 0.1 + 0.1 * chance(x + plate_of, z, 224)
-        disc(self, "earth", 2, scaled(light, 0.8), cx, y + LAYER, cz, wide, 7, deep)
-        if chance(x + plate_of, z, 225) > 0.6 then disc(self, "glass", 1, scaled(light, 0.8), cx + 0.2, y + LAYER, cz + 0.16, 0.08, 7, 0.035) end
-    end
-    if y > -0.2 then Rock.crumbs(self, x, z, joining(self, cell_x, cell_z, "mud")) end
-end
-
--- Something that should not be drunk, with bubbles standing in it.
-function Cave.ooze(self, x, z, cell_x, cell_z)
-    local light, y = scaled(self:light(x + 0.5, 0, z + 0.5), 1.1), self:sunk(cell_x, cell_z, -0.08)
-    lie(self, "glow", 2, light, x, x + 1, z, z + 1, y)
-    for swirl = 0, 1 do
-        local cx, cz = x + 0.2 + 0.6 * chance(x + swirl, z, 226), z + 0.2 + 0.6 * chance(z, x + swirl, 226)
-        disc(self, "glow", 3, light, cx, y + LAYER, cz, 0.2, 9, 0.1); disc(self, "glow", 2, light, cx, y + LAYER * 2, cz + 0.02, 0.15, 9, 0.06)
-    end
-    for bubble = 0, 2 do
-        if chance(x + bubble, z, 227) > 0.4 then
-            local cx, cz, size = x + 0.15 + 0.7 * chance(x + bubble, z, 228), z + 0.15 + 0.7 * chance(x, z + bubble, 229), 0.03 + 0.05 * chance(bubble, x + z, 230)
-            disc(self, "glow", 1, { 1, 1, 1 }, cx, y + LAYER * 3, cz, size, 8, size * 0.8); disc(self, "glow", 0, { 1, 1, 1 }, cx - size * 0.3, y + LAYER * 4, cz - size * 0.3, size * 0.4, 6)
-        end
-    end
-    if y > -0.2 then Rock.crumbs(self, x, z, joining(self, cell_x, cell_z, "ooze")) end
-end
-
 -- Molten rock a little under the floor: dark plates of crust adrift on it, the fire showing between them.
 function Cave.lava(self, x, z, cell_x, cell_z)
     local bright, y = { 1, 1, 1 }, self:sunk(cell_x, cell_z, -0.1)
@@ -228,6 +198,40 @@ function Cave.idol(self, x, z)
     for tooth = -2, 2 do polygon(self, "bone", 0, light, { { cx + tooth * 0.06 - 0.028, 1.1, cz + 0.33 }, { cx + tooth * 0.06, 1.01, cz + 0.33 }, { cx + tooth * 0.06 + 0.028, 1.1, cz + 0.33 } }) end
     Paint.turned(self, "iron", cx, 0.2, z + 0.7, { { 0.1, 0, 2 }, { 0.24, 0.16, 1 }, { 0.24, 0.2 } }, 12)
     Paint.flame(self, cx, 0.4, z + 0.74, 0.62)
+end
+
+-- Flowers of the dark: round heads of petals over a few leaves.
+function Cave.blossoms(self, x, z)
+    local light = self:light(x + 0.5, 0.2, z + 0.7)
+    for index, at in ipairs({ { 0.72, 0.24, 0.17 }, { 0.26, 0.42, 0.19 }, { 0.72, 0.62, 0.18 }, { 0.28, 0.82, 0.16 } }) do
+        local cx, cz, size, y = x + at[1], z + at[2], at[3], 0.16 + 0.1 * chance(x + index, z, 263)
+        for _, side in ipairs({ -1, 1 }) do
+            polygon(self, "leaf", 2, light, { { cx, LAYER, cz + 0.04 }, { cx + side * size * 1.5, 0.05, cz + 0.12 }, { cx + side * size * 0.8, 0.07, cz - 0.06 } })
+        end
+        bar(self, "leaf", 2, light, cx, 0, cz, cx, y, cz, 0.05)
+        for petal = 0, 4 do
+            local angle = (petal + 0.3 * index) * 2 * math.pi / 5
+            local px, pz = cx + math.cos(angle) * size * 0.6, cz + math.sin(angle) * size * 0.55
+            disc(self, "bone", 3, light, px, y, pz, size * 0.56, 9)
+            disc(self, "bone", 0, light, px, y + LAYER, pz, size * 0.42, 9)
+        end
+        disc(self, "gold", 1, light, cx, y + LAYER * 2, cz, size * 0.32, 8)
+    end
+end
+
+-- A skull and what is left with it.
+function Cave.bones(self, x, z)
+    local light = self:light(x + 0.5, 0.1, z + 0.6)
+    for index, at in ipairs({ { 0.14, 0.3, 0.6, 0.72 }, { 0.2, 0.84, 0.8, 0.5 }, { 0.5, 0.92, 0.9, 0.8 } }) do
+        local y = LAYER * index * 3
+        bar(self, "bone", 3, light, x + at[1], y, z + at[2], x + at[3], y, z + at[4], 0.12, true)
+        bar(self, "bone", 0, light, x + at[1], y + LAYER, z + at[2], x + at[3], y + LAYER, z + at[4], 0.065, true)
+        for _, tip in ipairs({ { at[1], at[2] }, { at[3], at[4] } }) do
+            disc(self, "bone", 3, light, x + tip[1], y + LAYER, z + tip[2], 0.09, 8); disc(self, "bone", 0, light, x + tip[1], y + LAYER * 2, z + tip[2], 0.06, 8)
+        end
+    end
+    local cx, cz = x + 0.64, z + 0.4
+    Paint.skull(self, cx, 0.02, cz, 0.21, light)
 end
 
 -- A switch for the rails: a lever in its slotted box, leaning one way or the other.
@@ -293,6 +297,12 @@ function Cave.rail(self, x, z, cell_x, cell_z)
         elseif down and to.west then track({ { 0, 0.5 }, { 0.5, 0.5 } }) elseif down and to.east then track({ { 0.5, 0.5 }, { 1, 0.5 } })
         elseif not across and not down then track((to.north or to.south) and { { 0.5, 0 }, { 0.5, 1 } } or { { 0, 0.5 }, { 1, 0.5 } }) end
     end
+    -- Where it ends against a rail that runs past, it goes on to meet that.
+    for _, way in ipairs({ { "west", -1, 0, "east" }, { "east", 1, 0, "west" }, { "north", 0, -1, "south" }, { "south", 0, 1, "north" } }) do
+        if to[way[1]] and self:kind(cell_x + way[2], cell_z + way[3]) == "rail" and not runs(self, self:tile(cell_x + way[2], cell_z + way[3]))[way[4]] then
+            track({ { 0.5 + way[2] * 0.5, 0.5 + way[3] * 0.5 }, { 0.5 + way[2] * 0.76, 0.5 + way[3] * 0.76 } })
+        end
+    end
 end
 
 -- Bridges of planks on ropes over the dark or the water below: `across` runs west to east.
@@ -303,7 +313,7 @@ local function bridge(self, x, z, cell_x, cell_z, across)
     if beside == "water" then
         local area = { level = deep < 0 and deep + 0.12 or -0.2, kind = "water" }
         self.water_tops[#self.water_tops + 1] = { x = x, z = z, cell = { area = area }, area = area }
-    elseif deep < 0 and (beside == "mud" or beside == "lava" or beside == "ooze") then Cave[beside](self, x, z, cell_x, cell_z)
+    elseif deep < 0 and beside == "lava" then Cave.lava(self, x, z, cell_x, cell_z)
     else lie(self, "wall", 3, { 0, 0, 0 }, x, x + 1, z, z + 1, deep < 0 and deep or -1.7) end
     for plank = 0, 3 do
         local a, b = plank / 4 + 0.02, (plank + 1) / 4 - 0.02

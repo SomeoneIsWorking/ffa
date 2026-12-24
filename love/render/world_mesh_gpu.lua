@@ -47,6 +47,12 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vec3 at = vertex_position.xyz + authored_origin;
     float sway = 1.0 - VertexColor.a;
+    // The first and second of two pictures that take turns, by sways of 1 and 251/255.
+    if (sway > 0.98) {
+        float turn = sway > 0.995 ? 0.0 : 1.0;
+        if (mod(floor(wind_time * 3.0), 2.0) != turn) at.y -= 1000.0;
+        sway = 0.0;
+    }
     float gust = 0.6 + 0.4 * sin(wind_time * 0.37 + at.x * 0.21);
     at.x += sway * gust * 0.22 * sin(wind_time * 1.9 + at.x * 0.9 + at.z * 0.6);
     at.y -= sway * gust * 0.05 * sin(wind_time * 2.3 + at.x * 1.7);

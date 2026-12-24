@@ -14,6 +14,7 @@
 # - The marsh's pools are invented. They are shallow and waded through, since FFA walks there; most lie where the big leaves grow.
 # - The shelf's ridge rises to 3 against the manor's west tower. The marsh's rock is one ridge at 2 with a spur at 3 running south.
 #   No rock right south of a walk is higher than one level over it, or it would hide the player.
+# - The cave's mountain is low at its north-western corner (z 86-88), so that the river's bend behind it stays in view.
 # - The manor is lower (wall 3) and shallower than the other castles, because FFA walks close behind it.
 # - Firs, ivy and stones on the rock are invented.
 #
@@ -79,9 +80,9 @@ plan 82  p~ppppppppppp~ppbbbpdhhh~mhhhffmmmmmmmm2
 plan 83  p~ppppppppppp~pppppphhhh~mhhhffmmmmmmmmm
 plan 84  p~ppppppppppp~pppppppppp~mmmm33mmmmmmmmm
 plan 85  ~~11ppppppppp~~~~~~~~~~~~mmmm220mmmmmmm1
-plan 86  111101pppppppppppppppppp~mmmm2dd01mmmm22
-plan 87  333311pppppppppppppppppp~mmmm22222mmmm23
-plan 88  3ffff3pppppppppppppppppp~mmmm22mmmmmmmm3
+plan 86  vv1101pppppppppppppppppp~mmmm2dd01mmmm22
+plan 87  113311pppppppppppppppppp~mmmm22222mmmm23
+plan 88  2dfff3pppppppppppppppppp~mmmm22mmmmmmmm3
 plan 89  333333pppppppppppppppppp~mmmmmmmmmmmmmm3
 plan 90  33eeeepppppppppppppppppp~mmmmmmmmmmmmmm3
 plan 91  2eeepppppppppppppppppppp~~~~~~~~~~~~~~~2
@@ -193,11 +194,11 @@ post 95 75  113 82  115 84
 # Invented: firs and rocks on the ridges' green shelves and behind the shelf's ridge.
 tree 91 71  93 71  93 72  95 72  93 73  97 72  99 72
 tree 110 80  112 80  113 81  116 79  118 80  117 81  125 79  126 79
-tree 120 82  119 81  121 86  91 88  93 88  90 92  93 94  95 94  100 94
+tree 120 82  119 81  121 86  92 88  94 88  90 92  93 94  95 94  100 94
 stone 90.5 73.5 0.5  92.4 72.5 0.4  96.4 72.6 0.6  98.6 73.5 0.5  100.6 72.5 0.7  95.4 73.5 0.4
 stone 110.6 79.6 0.4  111.5 81.5 0.5  112.5 79.5 0.35  115.6 80.4 0.6  115.4 79.5 0.4  120.4 84.4 0.6  119.5 86.5 0.7  122.4 86.6 0.6  122.6 87.4 0.35
 stone 122.5 79.5 0.7  123.4 79.5 0.4  121.5 78.5 0.5  129.5 79.6 0.7  129.4 81.5 0.5  129.5 87.6 0.8  129.4 89.5 0.5  129.5 90.7 0.4
-stone 124.6 71.4 0.8  125.4 71.5 0.5  129.4 70.6 0.8  124.5 70.5 0.4  90.6 87.5 0.7  92.6 87.4 0.5  94.6 87.6 0.6  90.4 90.6 0.5  97.5 94.5 0.5  99.6 94.5 0.7
+stone 124.6 71.4 0.8  125.4 71.5 0.5  129.4 70.6 0.8  124.5 70.5 0.4  90.6 87.5 0.4  92.6 87.4 0.5  94.6 87.6 0.6  90.4 90.6 0.5  97.5 94.5 0.5  99.6 94.5 0.7
 
 ivy 124 79 2 0.2
 ivy 98 73 3 0.6

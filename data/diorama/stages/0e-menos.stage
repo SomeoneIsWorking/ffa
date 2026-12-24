@@ -12,6 +12,7 @@
 # - The two eastern houses stand corner to corner in FFA; here the southern one's back corner is let into the other's side.
 stage menos map=0e rooms=5,3:6,3 origin=40,12 colours=hillside apart=1
 
+colour castle $0a
 colour lawn    $24
 colour village $05
 colour bloom   $4a
@@ -142,8 +143,8 @@ cottage  56 58 28 l 57 3
 cottage  59 60 27 l - 3
 cottage  64 66 26 l 65 3
 cottage  66 68 28 l 67 3 $8f
-barrel 51 26 full
-barrel 63 29 full
+townwell 51 26
+townwell 63 29
 barrel 59 28
 barrel 60 28
 

@@ -471,13 +471,14 @@ function Parser.townhouse(stage, row, where)
     stage.town[#stage.town + 1] = house
 end
 
--- A barrel, closed or `full` of water, on a cell of its own.
-function Parser.barrel(stage, row, where)
-    local x, z = tonumber(row[2]), tonumber(row[3])
-    local area = assert(stage:area_at(x, z), where .. ": the barrel is off the plan")
-    assert(row[4] == nil or row[4] == "full", where .. ": unknown barrel " .. tostring(row[4]))
-    stage.blocked[key(x, z)] = true
-    stage.town[#stage.town + 1] = { kind = "barrel", x = x, z = z, y = area.level, full = row[4] == "full" }
+-- A closed barrel, and the stone well of a town, each on a cell of its own.
+for _, kind in ipairs({ "barrel", "townwell" }) do
+    Parser[kind] = function(stage, row, where)
+        local x, z = tonumber(row[2]), tonumber(row[3])
+        local area = assert(stage:area_at(x, z), where .. ": the " .. kind .. " is off the plan")
+        stage.blocked[key(x, z)] = true
+        stage.town[#stage.town + 1] = { kind = kind, x = x, z = z, y = area.level }
+    end
 end
 
 -- The picture this place's map draws a plant with, where it is not the overworld's.

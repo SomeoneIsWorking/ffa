@@ -32,9 +32,9 @@ KitTiles.castle = set({
 KitTiles.cave = set({
     wall = "01 04 05 08 0a 10 15 16 17 1b 37 3b 40 45 48 4a 50 51 54 55", open = OPEN .. " 6c 6d 6e 6f 71 72", shut = SHUT,
     floor = "00 06 3f 76 77 78", sand = "28", stairs_down = "02", stairs_up = "11", chasm = "07 3e 79 7a", hole = "33",
-    water = "09", mud = "0b", idol_top = "0c", idol = "1c", stool = "0d", ["table"] = "1d", throne_top = "0e", throne = "1e",
+    water = "09 0b", idol_top = "0c", idol = "1c", stool = "0d", ["table"] = "1d", throne_top = "0e", throne = "1e",
     bed = "0f", bedfoot = "1f", crate = "18", straw = "19", lever = "1a 73", lava = "22 23", haze = "26 27", bridge_across = "29", bridge_down = "2b",
-    pot = "2a 6b", boulder = "2c 6a", counter = "2d 2e 2f 74", plate = "32 4e 75", rubble = "41 44", bigleaf = "47",
+    pot = "2a 6b", boulder = "2c 6a", counter = "2d 2e 2f 74", plate = "32 4e 75", bones = "41", blossoms = "44", bigleaf = "47",
     rail = "36 38 39 3a 3c 3d 46 49 4b 4c 4d 60 61 62 63 64 65 66 67 68 69 70", outcrop = "4f 5f", fang = "5a", pebbles = "5b", creeper = "5c",
     steps = "5d", post = "5e", ice = "56 57 58 59",
 })

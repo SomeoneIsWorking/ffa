@@ -1,7 +1,7 @@
-# The caves of fangs ($01 (3,1)): a gullet of stone, teeth in its floor and something green standing in its low places.
+# The caves of fangs ($01 (3,1)): a gullet of stone, teeth in its floor and molten rock in its low places.
 dungeon fang-caves
-look wall=rock floor=earth hour=dark burn=ooze
-colour wall=clay earth=stone floor=stone bone=ivory leaf=sedge glow=bogleaf
+look wall=rock floor=earth hour=dark
+colour wall=clay earth=stone floor=stone bone=ivory leaf=sedge
 
 room 0c 3,3
 roots 1 0 2
@@ -29,30 +29,30 @@ torch 7
 bones 7 3
 moss 8 1
 stain 6 6
-# The first pit of slime.
+# The first pit of fire.
 room 0c 3,5
-moss 2 0 2
+fissure 2
 claws 6
-moss 7 0 2
+crack 8
 stain 1 4
 bones 7 6
-tuft 8 3
+embers 8 3
 room 0c 2,6
 stalactites 5 0 3
 fossil 2
 bones 2 2
 stain 7 4
 crack 2 5 2
-# The slime has eaten half the floor.
+# The fire has eaten half the floor.
 room 0c 3,6
-trickle 2
-trickle 7
-moss 1
-moss 8
+fissure 2
+fissure 7
+crack 1
+crack 8
 bones 5 1
 bones 2 5
 stain 6 6
-tuft 8 5
+embers 8 5
 room 0c 4,6
 column 2
 stalactites 3 0 4

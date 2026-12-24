@@ -25,6 +25,9 @@ local SUN = { -0.66, 0.68, 0.32 }
 -- How far a leaf's tip moves in the wind, as the vertex's sway weight (love/render/stage_gpu.lua).
 local TREE_SWAY, GRASS_SWAY = 0.5, 0.6
 
+-- Two sways no wind has: what wears one shows while what wears the other hides (love/render/world_mesh_gpu.lua).
+StageModels.TURNS = { 1, 251 / 255 }
+
 -- A repeatable random number from 0 to 1 for a place.
 local function chance(x, z, salt)
     local value = math.sin(x * 127.1 + z * 311.7 + salt * 74.7) * 43758.5453

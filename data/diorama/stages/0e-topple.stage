@@ -6,13 +6,14 @@
 #   the one way in crosses it on planks from the south.
 # - FFA's white ground ($00) joins the bridge and the five doors and nothing else: those are the trodden lanes. The hatched ground ($2d) is lawn.
 # - The houses: a plain one by the bridge, the inn, one in the north-west, and two shops side by side: the kettle and the sword.
-# - $0a and $1e are barrels, one full of rainwater by a wall, one closed.
+# - $0a is a stone well, $1e a closed barrel.
 # What was decided
 # - All of it is one level, as FFA's is. The wood, the stream and the lane go on past FFA's edge, so the village lies in a land and not on a table.
 # - Invented: flowers on the lawn, and all that a house has beyond FFA's drawing (chimney, shutters, boxes of flowers).
 # The houses' doors lead to the seven rooms that all villages share (maps $02-$04).
 stage topple map=0e rooms=0,0:1,1 origin=-10,-8 colours=hillside apart=1
 
+colour castle $0a
 colour lawn    $24
 colour village $05
 colour bloom   $4a
@@ -72,7 +73,7 @@ townhouse 12 14  3  a 13 sign=$8f
 townhouse 15 17  4  a 16 sign=$8e
 townhouse  6  8 10  a 7  sign=$9d
 townhouse  2  4 12  a 3  gables=-
-barrel 4 2 full
+townwell 4 2
 barrel 14 4
 
 # The wood round the village, as FFA draws it.

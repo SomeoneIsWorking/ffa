@@ -79,7 +79,7 @@ townhouse 4 5 50 g 5 sign=$8f gables=4
 townhouse 6 8 50 g 7 sign=$8e gables=8
 townhouse -12 -5 51 G - storeys=3 gables=-
 townhouse -3 -1 50 G -
-barrel 8 51 full
+townwell 8 51
 
 parapet -14 55 9 55 s  9 48 9 54 e
 ivy -10 55 1 -1

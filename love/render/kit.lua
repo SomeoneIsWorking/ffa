@@ -25,8 +25,8 @@ local ROUGH = { rock = "wall", crystal = "wall", ice = "bone", bark = "wood" }
 -- How bright a room is away from every flame, by the hour its look names.
 local AMBIENT = { day = { 0.90, 0.88, 0.86 }, dusk = { 0.78, 0.75, 0.76 }, dark = { 0.66, 0.64, 0.70 } }
 local GLOW = { brazier = { 0.30, 0.24, 0.10, height = 1, reach = 5.5 }, torch = { 0.30, 0.24, 0.10, height = 1.5, reach = 4.5, before = 0.9 },
-    ooze = { 0.05, 0.12, 0.03, height = 0.1, reach = 2 }, candles = { 0.2, 0.16, 0.06, height = 0.8, reach = 3, before = 0.8 }, window = { 0.15, 0.18, 0.22, height = 0.4, reach = 3.6, before = 1.3 },
-    lava = { 0.34, 0.12, 0, height = 0.1, reach = 2.6 }, obelisk = { 0.06, 0.14, 0.2, height = 0.5, reach = 2.4 }, sparks = { 0.24, 0.2, 0.06, height = 0.4, reach = 2 },
+    candles = { 0.2, 0.16, 0.06, height = 0.8, reach = 3, before = 0.8 }, window = { 0.15, 0.18, 0.22, height = 0.4, reach = 3.6, before = 1.3 },
+    lava = { 0.34, 0.12, 0, height = 0.1, reach = 2.6 }, obelisk = { 0.06, 0.14, 0.2, height = 0.5, reach = 2.4 }, sparks = { 0.07, 0.14, 0.2, height = 0.4, reach = 2 },
     fissure = { 0.3, 0.13, 0.02, height = 1.1, reach = 3.4, before = 0.8 }, embers = { 0.24, 0.09, 0, height = 0.1, reach = 1.9 }, gems = { 0.05, 0.12, 0.17, height = 0.9, reach = 2.6, before = 0.8 },
     runes = { 0.12, 0.06, 0.2, height = 1.1, reach = 3, before = 0.8 }, circle_nw = { 0.08, 0.1, 0.24, height = 0.1, reach = 3 } }
 for kind, glow in pairs(KitHangings.glow) do GLOW[kind] = glow end
@@ -56,8 +56,7 @@ function Builder:kind(x, z)
     local tile = self:tile(x, z)
     if not tile then return "outside" end
     local kind = self.pits[z * WIDTH + x] == "side" and "pitside" or self.kit.tiles[tile] or "floor"
-    -- What stands in a sump (`mire`), and what burns whoever walks on it (`burn`), is the dungeon's own: mud, molten rock or ooze.
-    return kind == "mud" and self.kit.look.mire or kind == "lava" and self.kit.look.burn or kind
+    return kind
 end
 
 -- Whether a cell is wall from floor to top: a door in the far wall is an arch in it, the others stand in gaps.
@@ -178,7 +177,7 @@ local function wall_face(self, x, z, low)
 end
 
 -- The floor of a cell, or what is instead of one.
-local SUNKEN = { chasm = true, water = true, lava = true, ooze = true, stairs_down = true, grating = true, bridge_across = true, mud = true, hole = true, pitside = true }
+local SUNKEN = { chasm = true, water = true, lava = true, stairs_down = true, grating = true, bridge_across = true, hole = true, pitside = true }
 local function ground(self, x, z, kind)
     local wx, wz = self.x0 + x, self.z0 + z
     if not SUNKEN[kind] then KitFloors[self.kit.look.floor](self, wx, wz) end

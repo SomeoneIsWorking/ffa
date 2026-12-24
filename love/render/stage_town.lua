@@ -9,7 +9,7 @@ local StageTown = {}
 local painted, polygon, scaled, chance = StageModels.painted, StageModels.polygon, StageModels.scaled, StageModels.chance
 local HERO = Projection.UPRIGHT
 -- Pictures of the overworld whose slots carry the roofs' and the walls' colours; and FFA's pantiles.
-local ROOF, WALL, BLOOM = 0x0D, 0x0E, 0x4A
+local ROOF, WALL, BLOOM, WELL = 0x0D, 0x0E, 0x4A, 0x0A
 local ROCK, ROCK_SHADE, DOOR, LEAVES = StageModels.PICTURES.rock, StageModels.PICTURES.rock_shade, StageModels.PICTURES.door, StageModels.PICTURES.bush
 local PIXEL = 1 / 16
 -- How far a layer lies before the one it is painted over.
@@ -223,7 +223,46 @@ function StageTown.townhouse(builder, house)
     chimney(builder, house, front, ground)
 end
 
--- A cooper's barrel: staves between iron hoops, under a lid or brimming with rainwater.
+-- A town's well as FFA draws it, in its picture's own colours: courses of dressed stone, their joints dark, a broad pale rim and a black mouth with a glint of water.
+function StageTown.townwell(builder, well)
+    local x, z, ground, sides, courses, high = well.x + 0.5, well.z + 0.52, well.y, 24, 3, 0.2
+    local light = builder:light(x, ground + 0.4, z + 0.6)
+    local function at(angle, radius, up) return { x + math.cos(angle) * radius, ground + up, z + math.sin(angle) * radius * 0.94 } end
+    local function round(radius, up, id, number, from, to)
+        local points = {}
+        for step = 0, sides do points[#points + 1] = at((from or 0) + ((to or 2 * math.pi) - (from or 0)) * step / sides, radius, up) end
+        painted(builder, id, number, light, points)
+    end
+    -- Only the half toward the camera is seen.
+    for step = 0, sides - 1 do
+        local a, b = step * math.pi / sides, (step + 1) * math.pi / sides
+        painted(builder, WELL, 3, light, { at(a, 0.45, 0), at(b, 0.45, 0), at(b, 0.45, courses * high), at(a, 0.45, courses * high) })
+    end
+    local stones = 6
+    for course = 0, courses - 1 do
+        for stone = -1, stones do
+            local from, to = (stone + course % 2 * 0.5) * math.pi / stones + 0.035, (stone + 1 + course % 2 * 0.5) * math.pi / stones - 0.035
+            from, to = math.max(0, from), math.min(math.pi, to)
+            local number = (stone * 3 + course * 5 + well.x) % 4 == 0 and 2 or 1
+            for part = 0, 2 do
+                local a, b = from + (to - from) * part / 3, from + (to - from) * (part + 1) / 3
+                if b > a then painted(builder, WELL, number, light, { at(a, 0.462, course * high + 0.025), at(b, 0.462, course * high + 0.025), at(b, 0.462, (course + 1) * high - 0.01), at(a, 0.462, (course + 1) * high - 0.01) }) end
+            end
+        end
+    end
+    local rim = courses * high
+    round(0.5, rim, WELL, 3); round(0.475, rim + 0.01, WELL, 0); round(0.35, rim + 0.02, WELL, 3)
+    for joint = 0, 8 do
+        local angle = joint * 2 * math.pi / 9 + 0.2
+        painted(builder, WELL, 2, light, { at(angle - 0.02, 0.36, rim + 0.02), at(angle - 0.02, 0.47, rim + 0.02), at(angle + 0.02, 0.47, rim + 0.02), at(angle + 0.02, 0.36, rim + 0.02) })
+    end
+    for _, glint in ipairs({ { -0.14, 0.05 }, { 0.06, 0.1 } }) do
+        painted(builder, StageTown.WATER, 1, light, { { x + glint[1] - glint[2], ground + rim + 0.03, z - 0.1 }, { x + glint[1] + glint[2], ground + rim + 0.03, z - 0.1 },
+            { x + glint[1] + glint[2] * 0.6, ground + rim + 0.03, z - 0.17 }, { x + glint[1] - glint[2] * 0.6, ground + rim + 0.03, z - 0.17 } })
+    end
+end
+
+-- A cooper's barrel: staves between iron hoops, under a lid.
 function StageTown.barrel(builder, barrel)
     local x, z, ground = barrel.x + 0.5, barrel.z + 0.52, barrel.y
     local light = builder:light(x, ground + 0.5, z + 0.5)
@@ -248,11 +287,9 @@ function StageTown.barrel(builder, barrel)
         painted(builder, id, number, light, points)
     end
     lid(0.37, 0.95, WALL, 3)
-    lid(0.31, 0.96, barrel.full and StageTown.WATER or WALL, barrel.full and 1 or 1)
-    if not barrel.full then
-        for _, across in ipairs({ -0.1, 0.1 }) do
-            painted(builder, WALL, 3, light, { { x + across - 0.012, ground + 0.97, z + 0.28 }, { x + across + 0.012, ground + 0.97, z + 0.28 }, { x + across + 0.012, ground + 0.97, z - 0.28 }, { x + across - 0.012, ground + 0.97, z - 0.28 } })
-        end
+    lid(0.31, 0.96, WALL, 1)
+    for _, across in ipairs({ -0.1, 0.1 }) do
+        painted(builder, WALL, 3, light, { { x + across - 0.012, ground + 0.97, z + 0.28 }, { x + across + 0.012, ground + 0.97, z + 0.28 }, { x + across + 0.012, ground + 0.97, z - 0.28 }, { x + across - 0.012, ground + 0.97, z - 0.28 } })
     end
 end
 StageTown.WATER = 0x17

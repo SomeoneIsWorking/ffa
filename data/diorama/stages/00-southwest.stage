@@ -320,7 +320,8 @@ wedge 16 129 se ~
 # Invented: what grows on the mesas and shelves, and what lies on the sand and in the surf.
 palm 12 79  15 79  16 79
 palm 22 94  24 94  9 119  11 120
-crystal 11 79  14 80  17 79  19 87  15 88  28 94  26 94  9 120  8 119
+bush 9 120  8 119
+stone 11.5 79.5 0.4  14.5 80.5 0.45  17.5 79.5 0.4  19.5 87.5 0.45  15.5 88.5 0.4  28.5 94.5 0.5  26.5 94.5 0.4
 tree 5 63  7 63
 flowers 10 68  11 68  12 68  17 68  18 68  19 68
 flowers 5 64  6 63  24 99  27 101

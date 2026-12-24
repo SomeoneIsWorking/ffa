@@ -33,7 +33,7 @@ over water the river runs in; needs a `decided` for its picture cell),
 the cells between its two grounds, `row` and `rows` its picture rows), `vault x z` (a shut door in that cell's south face; needs a `decided`), on the sands `ripples|shells|bones|pit x z…` (walked through) and `driftwood|obelisk x z…` (not), plants `tree|fellable|bush|crystal|tusks|palm|deadwood|drift|mound|snowpine|snag|marshleaf|shell|boulder|post|palisade|entrance x z…` in world cells (`StageRecords.PLANTS`), `stone x z size…`,
 `pool x z width length…` (a marsh's shallow water, waded through; the sizes are its reach from the middle), `vapour x z size over…` on a chasm's floor (ground below -4 lies in the dark), villages `house|well|sapling`,
 towns `townhouse x0 x1 z area door|- [sign=$xx] [storeys=2] [depth=4] [gables=15,17|-]` (z is its front wall's cell; it is three cells deep,
-with a gable over either end, unless told otherwise; the sign is FFA's picture of the trade) and `barrel x z [full]`,
+with a gable over either end, unless told otherwise; the sign is FFA's picture of the trade) and `barrel x z`, `townwell x z` (a stone well filling its cell),
 `hedge x z…` (clipped low, joined to its neighbours), `drawn KIND $xx` (the picture this town's map draws a plant with), `clearing x row $xx reason` (this picture cell is drawn and walked as another of FFA's tiles: a way that stands for one the design gives up), `decided x row reason` where the
 walk leaves FFA on purpose.
 on walls and sands (`love/render/stage_works.lua`): `battlement x0 z0 x1 z1 n|s|w|e` (a merlon to a cell along that edge of a wall), `dune x z width length height…` (unwalked).

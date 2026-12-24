@@ -1,4 +1,4 @@
-# The cave under the mountain village ($0E (5,4)): a frozen stream looped through it, meltwater, and the slough where it ends.
+# The cave under the mountain village ($0E (5,4)): a frozen stream looped through it, and meltwater standing where it ends.
 dungeon marsh-cave
 look wall=rock floor=earth hour=dark
 colour wall=cavern earth=stone floor=stone leaf=sedge glass=lake bone=ivory trim=masonry glow=venom

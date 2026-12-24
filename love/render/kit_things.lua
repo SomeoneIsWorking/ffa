@@ -5,6 +5,10 @@ local Paint = require("love.render.kit_paint")
 local Rock = require("love.render.kit_rock")
 local StageFelling = require("love.render.stage_felling")
 local StageFurniture = require("love.render.stage_furniture")
+local StageModels = require("love.render.stage_models")
+
+-- The way the camera looks.
+local FORWARD = require("love.render.projection").FORWARD
 
 local Things = {}
 
@@ -382,22 +386,29 @@ function Things.spikes(self, x, z)
     end
 end
 
--- Sparks leaping in the air a hand over the floor, their shadow under them. FFA has them between its crystal pyramids.
-function Things.sparks(self, x, z)
-    local bright, cx, cz = { 1, 1, 1 }, x + 0.5, z + 0.62
-    disc(self, "earth", 3, self:light(cx, 0, cz), cx, LAYER, cz + 0.12, 0.32, 10, 0.07)
-    for star, at in ipairs({ { -0.2, 0.36, 0.24 }, { 0.16, 0.54, 0.3 } }) do
-        local sx, sy, turn = cx + at[1], at[2] + 0.12 * (chance(x + star, z, 131) - 0.5), chance(x, z + star, 132) * math.pi
-        for ray = 0, 5 do
-            local angle, long = turn + ray * math.pi / 3, at[3] * (ray % 2 == 0 and 1.25 or 0.8)
-            local mx, my = sx + math.cos(angle + 0.3) * long * 0.5, sy + math.sin(angle + 0.3) * long * 0.5
-            local ex, ey = sx + math.cos(angle) * long, sy + math.sin(angle) * long
-            for ring, look in ipairs({ { 0.085, 2 }, { 0.05, 1 }, { 0.022, 0 } }) do
-                local front = cz + star * 0.05 + ring * LAYER
-                bar(self, "fire", look[2], bright, sx, sy, front, mx, my, front, look[1]); bar(self, "fire", look[2], bright, mx, my, front, ex, ey, front, look[1] * 0.7)
+-- The magic between crystal pyramids: a four-pointed star and a small eight-pointed one over the floor, white with a dark edge. FFA has
+-- two pictures of it side by side; here both are in every cell and take turns (`StageModels.TURNS`), so that they twinkle.
+local STARS = { { { 0.16, 0.5, 0.33, 0.085, 4 }, { -0.26, 0.3, 0.2, 0.1, 8 } }, { { -0.14, 0.32, 0.33, 0.085, 4 }, { 0.26, 0.56, 0.2, 0.1, 8 } } }
+
+function Things.sparks(self, x, z, cell_x, cell_z)
+    local cx, cz = x + 0.5, z + 0.72
+    for _, at in ipairs({ -0.2, 0.2 }) do disc(self, "earth", 3, self:light(cx, 0, cz), cx + at, LAYER, cz, 0.16, 10, 0.035) end
+    for turn = 1, 2 do
+        local picture = (cell_x + cell_z + turn) % 2 + 1
+        for _, star in ipairs(STARS[picture]) do
+            -- It faces the camera, whatever that looks down from.
+            local function point(angle, reach, step)
+                local across, up = math.sin(angle) * reach, star[2] + math.cos(angle) * reach
+                return { cx + star[1] + across, 0.2 + up * -FORWARD[3] - FORWARD[2] * step * LAYER, cz - up * -FORWARD[2] - FORWARD[3] * step * LAYER, StageModels.TURNS[turn] }
+            end
+            for step, look in ipairs({ { 1, 3 }, { 0.72, 0 }, { 0.3, 1 } }) do
+                for ray = 0, star[5] - 1 do
+                    local angle, half = ray * 2 * math.pi / star[5], math.pi / star[5]
+                    local valley = star[4] * (step == 1 and 1 or look[1] * 0.8)
+                    polygon(self, "glass", look[2], { 1, 1, 1 }, { point(0, 0, step), point(angle - half, valley, step), point(angle, star[3] * look[1], step), point(angle + half, valley, step) })
+                end
             end
         end
-        Paint.round(self, "fire", 0, bright, sx, sy, cz + star * 0.05 + LAYER * 4, 0.05, 8)
     end
 end
 
@@ -558,17 +569,32 @@ function Things.crate(self, x, z)
     end
 end
 
--- An iron bowl of fire on three legs.
+-- A standing brazier: a flared bronze cup with a pointed rim on a slim dark column, a tall flame in it.
+-- Its flame's outline as { across, up }, a main tongue drawn aside and a small one on either side.
+local FLAME = { { -0.5, 0 }, { 0.5, 0 }, { 0.95, 0.2 }, { 0.92, 0.5 }, { 0.62, 0.36 }, { 0.6, 0.62 }, { 0.3, 1 }, { 0.12, 0.72 }, { -0.35, 0.58 }, { -0.5, 0.38 }, { -0.9, 0.52 }, { -0.95, 0.2 } }
+
 function Things.brazier(self, x, z)
-    local cx, cz = x + 0.5, z + 0.55
-    local light = self:light(cx, 0.3, cz + 0.4)
-    for _, leg in ipairs({ { -0.26, 0.16 }, { 0.26, 0.16 }, { 0, -0.2 } }) do
-        bar(self, "iron", 3, light, cx + leg[1], 0, cz + leg[2], cx + leg[1] * 0.4, 0.5, cz + leg[2] * 0.6, 0.075)
-        bar(self, "iron", 1, light, cx + leg[1] - 0.012, 0, cz + leg[2] + 0.01, cx + leg[1] * 0.4 - 0.012, 0.5, cz + leg[2] * 0.6 + 0.01, 0.025)
+    local cx, cz, bright = x + 0.5, z + 0.6, { 1, 1, 1 }
+    turned(self, "gold", cx, 0, cz, { { 0.21, 0, 3 }, { 0.21, 0.05, 1 }, { 0.14, 0.1, 2 }, { 0.08, 0.19, 2 }, { 0.08, 0.22 } }, 14)
+    turned(self, "iron", cx, 0.18, cz, { { 0.075, 0, 2 }, { 0.06, 0.25, 2 }, { 0.075, 0.54 } }, 10)
+    turned(self, "gold", cx, 0.7, cz, { { 0.1, 0, 1 }, { 0.1, 0.05, 3 }, { 0.12, 0.09, 2 }, { 0.22, 0.17, 3 }, { 0.225, 0.19, 1 }, { 0.24, 0.27, 0 }, { 0.255, 0.3 } }, 14)
+    local rim, light = 1, self:light(cx, 0.7, cz + 0.4)
+    disc(self, "gold", 3, light, cx, rim, cz, 0.255, 14); disc(self, "fire", 2, bright, cx, rim + LAYER, cz, 0.21, 14)
+    -- A point at the front of the rim and one at either side.
+    for _, at in ipairs({ { 0, 0.262, 0.1 }, { -0.235, 0.06, 0.055 }, { 0.235, 0.06, 0.055 } }) do
+        for ring, look in ipairs({ { 1, 3 }, { 0.66, 0 } }) do
+            local wide, px, front = at[3] * look[1], cx + at[1], cz + at[2] + ring * LAYER
+            polygon(self, "gold", look[2], light, { { px - wide, rim - 0.03, front }, { px, rim - 0.03 - at[3] * look[1], front }, { px + wide, rim - 0.03, front }, { px, rim + 0.12 * look[1], front } })
+        end
     end
-    turned(self, "iron", cx, 0.36, cz, { { 0.08, 0, 2 }, { 0.24, 0.12, 2 }, { 0.32, 0.27, 1 }, { 0.35, 0.33, 0 }, { 0.35, 0.37 } }, 14)
-    disc(self, "iron", 3, light, cx, 0.72, cz, 0.35, 14); disc(self, "fire", 3, { 1, 1, 1 }, cx, 0.72 + LAYER, cz, 0.3, 14); disc(self, "fire", 2, { 1, 1, 1 }, cx, 0.72 + LAYER * 2, cz, 0.22, 10)
-    Paint.flame(self, cx, 0.72, cz + 0.06, 1.15)
+    for ring, look in ipairs({ { 1, 3 }, { 0.86, 2 }, { 0.62, 1 }, { 0.36, 0 } }) do
+        local front, base = cz + 0.04 + ring * 0.02, { cx, rim + 0.25 * look[1], cz + 0.04 + ring * 0.02 }
+        for index, from in ipairs(FLAME) do
+            local to = FLAME[index % #FLAME + 1]
+            local function at(point) return { cx + point[1] * 0.25 * look[1], rim + 0.01 + point[2] * 0.9 * look[1], front, 0.55 * point[2] * look[1] } end
+            polygon(self, "fire", look[2], bright, { base, at(from), at(to) })
+        end
+    end
 end
 
 -- A high-backed throne on a step. `wide` is one cell, or two for a pair of rulers.

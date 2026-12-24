@@ -5,7 +5,7 @@ One file is one dungeon: the rooms of maps `$02`-`$06` (castles, towers, houses)
 
 ```
 dungeon NAME
-look    wall=WALL floor=FLOOR hour=HOUR [mire=THING] [burn=THING]
+look    wall=WALL floor=FLOOR hour=HOUR
 colour  ROLE=PALETTE ...
 room    MAP X,Z [wall=…] [floor=…] [hour=…]
 colour  ROLE=PALETTE ...       after a room's line: that room's own, over the dungeon's
@@ -19,8 +19,6 @@ KIND    COLUMN ROW WIDTH DEPTH a broad piece on the floor
 - `FLOOR`: `cobble` and `earth` (FFA's own pictures), `flags`, `tiles`, `chequer`, `boards`, `bricks` set on edge, `paving` great dark slabs for
   halls whose walls are pale.
 - `HOUR`: `day`, `dusk`, `dark`: how light the room is away from its flames, windows and lava.
-- `mire`: what stands in FFA's sumps ($0B of the caves) in this dungeon: `mud` if nothing is said, `lava`, `ooze` (in the `glow` palette) or `water`.
-  `burn`: what its floor that hurts is ($22, $23): `lava` if nothing is said, or `ooze`.
 - `ROLE`: `wall trim wood iron gold fire cloth bone glass leaf earth glow`, `floor` for FFA's floor picture, `water`; each takes a palette of `data/palettes/colour.txt`.
   `trim` is mouldings, plinths and pillars; `earth` laid floors; `leaf` moss and grass; `glow` magic circles, orbs and runes.
 - Hung: `torch window banner tapestry painting mirror clock books shelf arms candles niche skull chains pipe web crack roots moss trickle gems ore icicles`, and for castles, houses and ships `slit stained bars porthole lantern hearth
