@@ -4,7 +4,8 @@
     python3 tools/compare_games.py [--clip MINUTE:SECONDS]
 
 Needs tools/film_original.py's and tools/film_story.py's output in env-assets/compare. Writes index.html there, to be opened in a
-browser: the original on one side, ours on the other, one slider over the whole game. --clip also cuts a short film of both.
+browser: the original on one side, ours on the other, one slider over the whole game, or scene by scene with
+tools/compare_rooms.py's pictures. --clip also cuts a short film of both.
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ import argparse
 import json
 import subprocess
 from pathlib import Path
+
+from compare.scenes import scenes, visits_of
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "env-assets" / "compare"
@@ -165,10 +168,13 @@ def main() -> int:
     args = parser.parse_args()
     original = seconds(read_log(FOLDER / "original" / "film.log"))
     ours, films = our_story(FOLDER / "ours")
-    points = thinned(match(shared_kinds(original), shared_kinds(ours)))
+    pairs = match(shared_kinds(original), shared_kinds(ours))
+    points = thinned(pairs)
     join([for_browsers(film) for film in films], FOLDER / "ours.webm")
     points.append([length(for_browsers(FOLDER / "original" / "film.mp4")), length(FOLDER / "ours.webm"), "The End"])
+    listed = scenes(FOLDER, [visits_of(side, points[-1][index]) for index, side in enumerate((original, ours))], pairs)
     story = {
+        "scenes": listed,
         "points": points,
         "chapters": [[round(at, 2), what.split(" ", 1)[1]] for at, kind, what in ours if kind == "chapter"],
         "rooms": [[[round(at, 2), what] for at, kind, what in side if kind == "room"] for side in (original, ours)],
@@ -178,6 +184,8 @@ def main() -> int:
     (FOLDER / "index.html").write_text(page)
     print(f"{len(points)} shared moments over {points[-1][0] / 60:.0f} and {points[-1][1] / 60:.0f} minutes, "
           f"{len(films)} chapters: {(FOLDER / 'index.html').relative_to(ROOT)}")
+    print(f"{len(listed)} scenes: {sum(all(one['pictures']) for one in listed)} with both pictures, "
+          f"{sum(all(one['visits']) for one in listed)} with both films")
     if args.clip:
         minute, long = args.clip.split(":")
         clip(points, float(minute), float(long), FOLDER / "clip.mp4")

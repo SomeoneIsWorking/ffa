@@ -11,8 +11,11 @@
   main { flex: 1; min-height: 0; display: grid; grid-template-columns: 10fr 16fr; gap: 10px; padding: 10px; }
   figure { margin: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .screen { position: relative; flex: 1; min-height: 0; background: #000; }
-  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-  #ours { image-rendering: auto; }
+  video, img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+  #ours, #picture1 { image-rendering: auto; }
+  .none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); background: #000; }
+  [hidden] { display: none !important; }
+  .scenes main { grid-template-columns: 1fr 1fr; }
   figcaption { display: flex; gap: 12px; padding: 6px 2px 0; }
   figcaption span { color: var(--dim); font-variant-numeric: tabular-nums; }
   .waits { color: var(--mark) !important; margin-left: auto; visibility: hidden; }
@@ -24,20 +27,32 @@
   #slider { width: 100%; margin: 0; accent-color: var(--mark); }
   #marks { position: relative; height: 8px; margin: 0 8px; }
   #marks i { position: absolute; width: 2px; height: 8px; background: var(--dim); }
-  #clock { font-variant-numeric: tabular-nums; margin-left: auto; color: var(--dim); }
+  #clock, #count { font-variant-numeric: tabular-nums; margin-left: auto; color: var(--dim); }
   select { max-width: 60vw; }
   @media (orientation: portrait) { main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
 </style>
 <main>
-  <figure><div class="screen"><video id="original" src="original/film.webm" muted playsinline preload="auto"></video></div>
+  <figure><div class="screen"><video id="original" src="original/film.webm" muted playsinline preload="auto"></video>
+      <img id="picture0" alt="The room in the original" hidden><div class="none" id="none0" hidden></div></div>
     <figcaption>Original, 1991 <span id="room0"></span><span class="waits" id="waits0">waits for ours</span></figcaption></figure>
-  <figure><div class="screen"><video id="ours" src="ours.webm" muted playsinline preload="auto"></video></div>
+  <figure><div class="screen"><video id="ours" src="ours.webm" muted playsinline preload="auto"></video>
+      <img id="picture1" alt="The room in our game" hidden><div class="none" id="none1" hidden></div></div>
     <figcaption>Ours <span id="room1"></span><span id="help"></span><span class="waits" id="waits1">waits for the original</span></figcaption></figure>
 </main>
 <footer>
   <div id="marks"></div>
   <input id="slider" type="range" min="0" max="1000" step="0.1" value="0" aria-label="Time in the game">
-  <div class="row">
+  <div class="row" id="sceneRow" hidden>
+    <button class="toJourney">Whole journey</button>
+    <button id="lastScene" title="Left arrow">Last scene</button>
+    <button id="nextScene" title="Right arrow">Next scene</button>
+    <select id="scene" aria-label="Scene"></select>
+    <select id="shown" aria-label="What to show"><option value="pictures">Pictures<option value="films">Films</select>
+    <button id="open">Watch the journey from here</button>
+    <span id="count"></span>
+  </div>
+  <div class="row" id="journeyRow">
+    <button id="toScenes">Scene by scene</button>
     <button id="play">Play</button>
     <button id="back" title="Left arrow">Last moment</button>
     <button id="next" title="Right arrow">Next moment</button>
@@ -83,14 +98,68 @@ function clock(value) {
   const s = Math.floor(value), two = n => String(n).padStart(2, "0");
   return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
 }
+// Scene by scene: a room's two pictures, or both visits to it from the moment each hero comes in, again and again.
+let scene = 0, scenic = false, gone = 0;
+function sceneSpans() { return story.scenes[scene].visits.map(visit => visit ? visit[1] - visit[0] : 0); }
+function scenePlaces() {
+  const spans = sceneSpans();
+  return story.scenes[scene].visits.map((visit, side) => {
+    // The very last picture of a visit already shows the next room.
+    const span = Math.max(0, spans[side] - 0.15);
+    return visit ? { at: visit[0] + 0.05 + Math.min(gone, span), rate: gone < span ? 1 : 0 } : { at: 0, rate: 0 };
+  });
+}
+function goTo(index) {
+  scene = Math.max(0, Math.min(story.scenes.length - 1, index)); gone = 0;
+  const one = story.scenes[scene];
+  $("scene").value = scene;
+  $("slider").value = scene;
+  $("count").textContent = `${scene + 1} of ${story.scenes.length}`;
+  $("open").disabled = !one.visits.some(Boolean);
+  const films = $("shown").value === "films";
+  [0, 1].forEach(side => {
+    const picture = one.pictures[side], film = films && one.visits[side];
+    if (picture) $("picture" + side).src = picture;
+    $("picture" + side).hidden = !scenic || film || !picture;
+    $("none" + side).hidden = !scenic || film || picture;
+    $("none" + side).textContent = "This room is missing here.";
+    $("room" + side).textContent = "room " + one.room + (films && !one.visits[side] ? " (its player never comes here)" : "");
+  });
+  // The next scene's pictures are fetched ahead.
+  for (const picture of story.scenes[scene + 1]?.pictures ?? []) if (picture) new Image().src = picture;
+}
+function setScenic(on) {
+  scenic = on;
+  toggle(false);
+  document.body.classList.toggle("scenes", on);
+  $("sceneRow").hidden = !on; $("journeyRow").hidden = on; $("marks").style.visibility = on ? "hidden" : "visible";
+  $("slider").max = on ? story.scenes.length - 1 : 1000;
+  $("slider").step = on ? 1 : 0.1;
+  $("help").textContent = "";
+  goTo(scene);
+}
+function showScene(passed) {
+  if ($("shown").value !== "films") {
+    videos.forEach((video, side) => { video.pause(); $("waits" + side).style.visibility = "hidden"; });
+    return;
+  }
+  const spans = sceneSpans(), ready = videos.every((video, side) => !spans[side] || !video.seeking && video.readyState >= 2);
+  if (ready) gone += passed;
+  if (gone > Math.max(...spans) + 1) gone = 0;
+  scenePlaces().forEach((place, side) => { if (spans[side]) follow(side, place, true); });
+}
+function follow(side, { at, rate }, plays) {
+  const video = videos[side], pace = Math.min(16, rate * (scenic ? 1 : Number($("speed").value))), runs = plays && pace >= 0.0625;
+  if (!video.seeking && Math.abs(video.currentTime - at) > (runs ? 0.3 * Math.max(1, pace) : 0.04)) video.currentTime = at;
+  if (runs) { if (video.playbackRate !== pace) video.playbackRate = pace; if (video.paused) video.play().catch(() => {}); }
+  else if (!video.paused) video.pause();
+  $("waits" + side).style.visibility = rate === 0 ? "visible" : "hidden";
+}
 function show() {
-  const both = places(now), speed = Number($("speed").value);
-  both.forEach(({ at, rate }, side) => {
-    const video = videos[side], pace = Math.min(16, rate * speed), runs = playing && pace >= 0.0625;
-    if (!video.seeking && Math.abs(video.currentTime - at) > (runs ? 0.3 * Math.max(1, pace) : 0.04)) video.currentTime = at;
-    if (runs) { if (video.playbackRate !== pace) video.playbackRate = pace; if (video.paused) video.play().catch(() => {}); }
-    else if (!video.paused) video.pause();
-    $("waits" + side).style.visibility = rate === 0 ? "visible" : "hidden";
+  const both = places(now);
+  both.forEach((place, side) => {
+    const at = place.at;
+    follow(side, place, playing);
     const rooms = story.rooms[side];
     $("room" + side).textContent = rooms.length ? "room " + rooms[below(roomTimes[side], at)][1] : "";
   });
@@ -104,6 +173,7 @@ function show() {
 function step(time) {
   const passed = Math.min(0.25, (time - last) / 1000);
   last = time;
+  if (scenic) { showScene(passed); requestAnimationFrame(step); return; }
   // A film that still loads holds both.
   if (playing && videos.every(video => !video.seeking && video.readyState >= 2)) {
     now = Math.min(whole, now + passed * Number($("speed").value));
@@ -127,10 +197,35 @@ chapters.forEach((chapter, index) => {
 $("play").onclick = () => toggle(!playing);
 $("back").onclick = () => moment(-1);
 $("next").onclick = () => moment(1);
-$("slider").oninput = event => { now = event.target.value / 1000 * whole; };
+$("slider").oninput = event => { if (scenic) goTo(Number(event.target.value)); else now = event.target.value / 1000 * whole; };
+// The scenes in the story's order, a heading wherever the place changes.
+let group;
+story.scenes.forEach((one, index) => {
+  if (!group || group.label !== one.place) { group = document.createElement("optgroup"); group.label = one.place; $("scene").append(group); }
+  group.append(new Option(`${index + 1}. ${one.room} ${one.place}`, index));
+});
+$("scene").onchange = event => { goTo(Number(event.target.value)); event.target.blur(); };
+$("shown").onchange = event => { goTo(scene); event.target.blur(); };
+$("lastScene").onclick = () => goTo(scene - 1);
+$("nextScene").onclick = () => goTo(scene + 1);
+$("toScenes").onclick = () => {
+  const room = story.rooms[1][below(roomTimes[1], places(now)[1].at)][1];
+  scene = Math.max(0, story.scenes.findIndex(one => one.room === room));
+  setScenic(true);
+};
+document.querySelector(".toJourney").onclick = () => setScenic(false);
+$("open").onclick = () => {
+  const visits = story.scenes[scene].visits, side = visits[1] ? 1 : 0;
+  now = shared_time(side, visits[side][0]) + 0.05;
+  setScenic(false);
+};
 $("chapter").onchange = event => { now = chapters[event.target.value].at + 0.02; event.target.blur(); };
 document.onkeydown = event => {
   if (event.target.tagName === "SELECT") return;
+  if (scenic) {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); goTo(scene + (event.key === "ArrowRight" ? 1 : -1)); }
+    return;
+  }
   if (event.key === " ") { event.preventDefault(); toggle(!playing); }
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); moment(event.key === "ArrowRight" ? 1 : -1); }
 };

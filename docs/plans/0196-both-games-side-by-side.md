@@ -15,6 +15,8 @@ Ofc I mean when you can script the whole game."
 The user (the same day): "for puzzles, you can try looking at existing scripted runs of the base game but ofc the run needs to be
 glitchless".
 
+The user (the same day): "The reason I asked for a side by side player is to compare every scene".
+
 ## Shape
 
 1. **The original plays itself** from somebody's key recording: prieR57's "Warpless" run for the USA cartridge
@@ -29,6 +31,10 @@ glitchless".
 4. **The viewer** is a page (`env-assets/compare/index.html`, opened in a browser): original left, ours right, one slider over the whole
    game with its chapters marked, play, pause, 1x to 8x, last and next moment, a list of chapters, and waiting or stretching time.
 
+5. **Scene by scene**: every room of our game, in our story's order and then those neither player enters, as two pictures (the
+   original's drawn from the ROM, ours by the shipping App standing in the room, `tools/compare_rooms.py`) or as both films of that room,
+   from the moment each hero comes in, over and over.
+
 ## Limits
 
 - Films hold the game's pictures: they stay on this PC (`env-assets/compare/`, ignored by git) and are made from the user's ROM.
@@ -37,4 +43,8 @@ glitchless".
 
 ## State
 
-The original is filmed to its end. Our film waits for one run without a stop.
+Both films are whole: the original 100 minutes, ours 177, 53 chapters to The End, with 887 shared moments. Our player was healed 829
+times, given 1008 gold, its magic filled twice and a save loaded 3 times, so the run proves the way through and not the fairness of the fights.
+677 rooms have both films. The room pictures show today's game; the films show the game as it was when each chapter was filmed.
+
+The original's run is prieR57's (TASVideos, CC BY 2.0).
