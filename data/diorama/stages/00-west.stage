@@ -88,7 +88,7 @@ plan 40  TTTTTTTTAigps~~~~~~~~~YYYYYYfe
 plan 41  TTTTTcccBigps~~~~~~~~~YYYYYYfe
 plan 42  TTTTCCCCBigppss~~~~~~~YYYYYYfe
 plan 43  TTTTCCCCBigspss~~~~~~~~~~~~~~~
-plan 44  TTTTCCCCCig3pss~~~~~~~~~~~~~~~
+plan 44  TTTTCCCCCig1pss~~~~~~~~~~~~~~~
 plan 45  LLLLCCCCCg31pss~~~~~~~~~~~~~~~
 plan 46  LLLLLLLLLg3spss~~~~~~~~~~~~~~~
 plan 47  LLLLLLLLLg3spss~~~~wwwwwwwwwww
@@ -104,9 +104,9 @@ plan 56  ffpps~~~~~~~~~~~~pppppp~~~~~~~
 plan 57  2sspsppppppppppppppppppppppppp
 plan 58  2sspsssppppppppppppppppppppppp
 plan 59  2sspppppp22ppppppppppppppppppp
-plan 60  2ssss22pp22ppppppppppppppppppp
-plan 61  3yyy312pp##ppppp2yy1pppp~~~~~~
-plan 62  31bb132pp##pp1122ff1pppp~~~~~~
+plan 60  2ssss11pp22ppppppppppppppppppp
+plan 61  3yyy112pp##ppppp1yy1pppp~~~~~~
+plan 62  31ff132pp##pp1112ff1pppp~~~~~~
 
 # Angled edges: the named corner of the cell belongs to the other area.
 # The alp's rim, the tarn's banks and the rock beside the fall.

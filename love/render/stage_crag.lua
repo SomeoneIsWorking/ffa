@@ -48,13 +48,19 @@ local function moss(builder, x, z, level, salt)
     end
 end
 
--- How high a peak may rise here before it hides ground the player walks on behind it.
-local function clear(builder, x, z)
-    for back = 1, 3 do
-        local cell = builder.stage.cells[Stage.key(x, z - back)]
-        if cell and cell.area.kind == "walk" then return (back - 0.35) / 0.62 end
+-- How high a peak on rock at `level` may rise here before it hides ground the player walks on behind it, beside its own column too.
+local LEAST_PEAK = 0.15
+local function clear(builder, x, z, level)
+    local high = math.huge
+    for back = 1, 6 do
+        for column = x - 1, x + 1 do
+            local cell = builder.stage.cells[Stage.key(column, z - back)]
+            if cell and cell.area.kind == "walk" and cell.area.level <= level then
+                high = math.min(high, cell.area.level + (back - 0.35) / 0.62 - level)
+            end
+        end
     end
-    return math.huge
+    return math.max(LEAST_PEAK, high)
 end
 
 -- Whether a path or stairs run right beside a cell: no peak leans over them.
@@ -89,11 +95,11 @@ local function crags(builder, x, z, level)
     -- A great peak to every few cells, lesser ones crowding round it.
     local great = chance(x, z, 391) > 0.74 and not beside_way(builder, x, z)
     local radius, high = great and 1.05 or 0.5 + 0.14 * chance(x, z, 392), great and 1.9 + 1.2 * chance(x, z, 394) or 0.5 + 0.7 * chance(x, z, 394)
-    high = math.min(high, clear(builder, x, z))
+    high = math.min(high, clear(builder, x, z, level))
     if beside_way(builder, x, z) then radius = 0.4 end
     peak(builder, x + 0.3 + 0.4 * chance(x, z, 390), level, z + 0.3 + 0.3 * chance(x, z, 393), radius, high, 395)
     if not great and chance(x, z, 396) > 0.55 then
-        peak(builder, x + chance(x, z, 397), level, z + 0.75, 0.32, 0.3 + 0.45 * chance(x, z, 398), 399)
+        peak(builder, x + chance(x, z, 397), level, z + 0.75, 0.32, math.min(high, 0.3 + 0.45 * chance(x, z, 398)), 399)
     end
 end
 
