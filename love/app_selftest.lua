@@ -149,7 +149,8 @@ function AppSelftest.run(filesystem, sword_frame)
     decide_new_game(blocked_app)
     local initial_x, ticks_before = blocked_app.simulation.position.x,
         blocked_app.simulation.tick_count
-    blocked_app.chest_session = { tick = function() return { ok = true, blocks_gameplay = true } end,
+    blocked_app.chest_session = { is_active = function() return true end,
+        tick = function() return { ok = true, blocks_gameplay = true } end,
         try_touch = function() error("blocked chest script must not enter gameplay") end }
     blocked_app.input:keypressed("right")
     blocked_app:update(App.FIXED_STEP_SECONDS)

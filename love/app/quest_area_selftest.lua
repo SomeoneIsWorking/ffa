@@ -132,8 +132,8 @@ local function assert_defeated_story(filesystem, rom)
     assert(app.room_story_events == events and #events.music_requests == 1, "zero fires once")
 end
 
--- runScriptByIndex 00:31AD: while a script runs the request is dropped, the area still marked cleared.
-local function assert_dropped_while_running(filesystem, rom)
+-- 00:291A: while a script runs, such as that of a chest the last enemy leaves, nobody is counted; the area's script follows.
+local function assert_waits_for_running_script(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     local session = app.room_session
     session.current.all_enemies_defeated_story = session:record({ x = 9, z = 8 }).all_enemies_defeated_story
@@ -141,11 +141,12 @@ local function assert_dropped_while_running(filesystem, rom)
         entry.active = false
         assert(app.room_npc_lifecycle:commit_death(entry.object_id, { ok = true, converted = false }).ok)
     end
-    local dropped = session:check_all_enemies_defeated(true)
-    assert(dropped.ok and dropped.all_defeated and dropped.dropped and dropped.story == nil
-        and session.history.bytes[1] >= 0x80 and session.census.living == 0)
+    local waiting = session:check_all_enemies_defeated(true)
+    assert(waiting.ok and not waiting.all_defeated and session.history.bytes[1] < 0x80 and session.census.living > 0,
+        "nobody is counted while a script runs")
     local later = session:check_all_enemies_defeated(false)
-    assert(later.ok and not later.all_defeated and later.story == nil, "a dropped request is not retried")
+    assert(later.ok and later.all_defeated and later.story and session.history.bytes[1] >= 0x80,
+        "the area's script follows the one that ran")
 end
 
 -- The two reward-chest scripts put a chest down ($C9, $FD); its touch runs the script $C9 named, which
@@ -201,7 +202,7 @@ function Selftest.run(filesystem, rom)
     local music73 = assert_exit(filesystem, rom, { x = 7, z = 3 }, { x = 7, z = 4 }, false)
     local returning = assert_cleared_on_kill(filesystem, rom)
     assert_defeated_story(filesystem, rom)
-    assert_dropped_while_running(filesystem, rom)
+    assert_waits_for_running_script(filesystem, rom)
     local first = assert_reward_chest(filesystem, rom, { x = 13, z = 10 }, { [13] = true, [120] = false })
     local second = assert_reward_chest(filesystem, rom, { x = 15, z = 2 }, {})
     print(string.format("quest areas: exit music %d at (6,7) and %d at (7,3) before the neighbour loads; "

@@ -64,7 +64,8 @@ end
 
 function RoomFlow.check_all_enemies_defeated(app)
     if not app.room_session then return end
-    local checked = app.room_session:check_all_enemies_defeated(RoomFlow.script_running(app),
+    local opening = app.chest_session ~= nil and app.chest_session:is_active()
+    local checked = app.room_session:check_all_enemies_defeated(opening or RoomFlow.script_running(app),
         app.boss_fight ~= nil)
     assert(checked.ok, checked.error)
     if checked.story then
