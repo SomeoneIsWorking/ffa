@@ -33,6 +33,23 @@ end
 
 local function open(app) return math.floor(app.room_session.doors.states / 2 ^ WEST) % 2 == 1 end
 
+-- 08(2,7)'s wall is to the north. A hero who leans on it, from wherever along it, leaves its keeper there (issue 0230).
+local function assert_leaning_keeps_it(filesystem, rom)
+    local app = Activation.new_session(filesystem, rom)
+    Activation.finish_story(app)
+    assert(RoomLoad.place(app, { map = 0x08, room_x = 2, room_y = 7, tile_x = 9, tile_y = 7 }).ok)
+    assert(RoomFlow.activate(app, true).ok)
+    Activation.finish_story(app)
+    local keeper = send_monsters_away(app)
+    assert(keeper, "the wall has its keeper")
+    for sixteenth = -8, 8 do
+        app.simulation.position = { x = 25 + sixteenth / 16, y = app.simulation.position.y, z = 58.5 }
+        app.input:keypressed("up"); step(app, 40); app.input:keyreleased("up"); step(app, 4)
+        assert(not RoomFlow.script_running(app) and app.room_npc_lifecycle:source_actor(keeper.object_id),
+            string.format("leaning on the wall %d pixels off its middle takes its keeper away", sixteenth))
+    end
+end
+
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     Activation.finish_story(app)
@@ -63,6 +80,7 @@ function Selftest.run(filesystem, rom)
     app.input:keypressed("right"); step(app, 260); app.input:keyreleased("right")
     room = app.world:room_position(app.simulation.position)
     assert(room.x == 3 and room.z == 2, "and comes back past the new keeper")
+    assert_leaning_keeps_it(filesystem, rom)
     return true
 end
 

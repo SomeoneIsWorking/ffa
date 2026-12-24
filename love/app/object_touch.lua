@@ -9,6 +9,7 @@ local PlayerForm = require("love.game.player_form")
 local RoomFlow = require("love.app.room_flow")
 local ScriptedChest = require("love.app.scripted_chest")
 local Scripts = require("love.assets.room_scripts")
+local SecretWall = require("love.app.secret_wall")
 local Touch = require("love.game.player_script_touch")
 
 local ObjectTouch = {}
@@ -90,7 +91,7 @@ function ObjectTouch.after_move(app, before, stepped)
     local direction_byte = stepped and Touch.STEPPING + FACING_BITS[app.simulation.facing] or 0
     for _, target in ipairs(talk_targets(app.room_npc_lifecycle)) do
         local at = Playfield.source_of(app.world, target.position)
-        if at and Touch.overlaps(to, at) then
+        if at and Touch.overlaps(to, at) and not SecretWall.walled_in(app, target) then
             local decided = Touch.decide(from, at, direction_byte, target.direction)
             if not decided.ok then return decided end
             if decided.action == "script" then

@@ -318,6 +318,8 @@ function Player:is_proof(enemy)
     return seen and seen.all or false
 end
 
+local function kind_of(enemy) return enemy.actor_id or enemy.boss and "boss " .. enemy.boss.definition.id end
+
 -- Takes the strongest weapon of the pack in hand, but for those `seen` to do nothing.
 function Player:arm(seen)
     local inventory, best, own = self.app.inventory, nil, nil
@@ -332,7 +334,7 @@ end
 -- Blows that do nothing: after some of them another weapon is tried, the strongest first.
 function Player:judge_blow(enemy)
     local attack, inventory = self.app.attack_runtime, self.app.inventory
-    local kind = enemy.actor_id or enemy.boss and "boss " .. enemy.boss.definition.id
+    local kind = kind_of(enemy)
     if not kind or attack.last_hit_target ~= enemy.object_id or attack.collision_scans == self.judged then return end
     self.judged = attack.collision_scans
     self.proof = self.proof or {}
@@ -396,7 +398,7 @@ end
 
 -- Fights until the room holds no enemy, or `done()`.
 function Player:fight(limit, done)
-    local start, quiet = self.ticks, 0
+    local start, quiet, armed = self.ticks, 0, false
     for tick = 1, limit or 6000 do
         if self.ticks - start > (limit or 6000) then break end
         if self:ended() or done and done() then return true end
@@ -408,6 +410,10 @@ function Player:fight(limit, done)
             if not least or far < least then nearest, least = enemy, far end
         end
         quiet = nearest and 0 or quiet + 1
+        if nearest and not armed then
+            armed = true
+            self:arm(self.proof and self.proof[kind_of(nearest)] or {})
+        end
         if not nearest then
             -- One that jumps or reels is no target for a moment, and still there.
             if not done and quiet > 40 then return true end
@@ -601,7 +607,6 @@ function Player:beat(name, tries)
     for _ = 1, 300 do if self.app.boss_fight then break end self:tick() end
     local fight, at = self.app.boss_fight, self:here()
     if not fight then self:fail("no %s here", name) end
-    self:arm({})
     local boss, helped, map, room = fight.runtime, self.helped, at.map, at.room
     local hp = boss.hp
     if not self:fight(30000, function() return self.app.boss_fight ~= fight end) then self:fail("%s still has %d of %d HP", name, boss.hp, hp) end
@@ -626,7 +631,6 @@ end
 -- Every enemy of the room, which may come a moment after the player.
 function Player:clear()
     for _ = 1, 60 do if #self:enemies() > 0 then break end self:tick() end
-    self:arm({})
     if not self:fight(9000) then self:fail("%d enemies are left", #self:enemies()) end
     self:settle()
 end
