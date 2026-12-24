@@ -248,7 +248,7 @@ function Route:go(map, x, z)
             local room = way.from
             local mark = at .. name(unpack(room)) .. way.touch.position
             taken[mark] = (taken[mark] or 0) + 1
-            if taken[mark] > 3 then self:fail("walks in circles on the way to %s", name(map, x, z)) end
+            if taken[mark] > 6 then self:fail("walks in circles on the way to %s", name(map, x, z)) end
             local before = self:where()
             if not self:take(room[2], room[3], way.touch.x, way.touch.y)
                 and not (self:at(unpack(room)) and self:break_rock(self:spot(room[2], room[3], way.touch.x, way.touch.y))
@@ -258,8 +258,9 @@ function Route:go(map, x, z)
                 if taken[mark] > 1 then struck[name(unpack(room)) .. way.mark] = true end
                 self:say("(%d,%d) of %s leads nowhere", way.touch.x, way.touch.y, name(unpack(room)))
             else
-                -- A door may lead elsewhere at another time of the story; a blow on the way may have thrown the hero onto other stairs.
-                if not self:at(way.to[1], way.to[2], way.to[3]) and (taken[mark] > 1 or #destinations(way.touch) > 1) then
+                -- A door may lead elsewhere at another time of the story; a blow may have thrown the hero onto other
+                -- stairs, or back out where he came in.
+                if not self:at(way.to[1], way.to[2], way.to[3]) and (taken[mark] > 4 or #destinations(way.touch) > 1) then
                     struck[name(unpack(room)) .. way.mark] = true
                 end
                 self:say("by the stairs of %s at (%d,%d)", name(unpack(room)), way.touch.x, way.touch.y)
