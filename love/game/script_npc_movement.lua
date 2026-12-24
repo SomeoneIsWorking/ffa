@@ -272,10 +272,8 @@ end
 
 -- scriptNpcDelete ($12A4 for NPC 1) opens with checkForMovingObjects ($289B), which ORs all eight
 -- moving-list bytes and returns non-zero for any that are set, so the delete waits until nothing at
--- all is moving; then destroyNPC ($2871) empties the record and getNextScriptInstruction runs. An
--- empty record is the guest's own stall: destroyNPC returns non-zero for a record holding no object,
--- and the script waits there rather than completing, so this owner reports that instead of deleting
--- nothing successfully.
+-- all is moving; then destroyNPC ($2871) empties the record and getNextScriptInstruction runs, whether the
+-- record held an object or not: nothing at $2874 looks at destroyNPC's answer.
 --
 -- The record is emptied here because this owner is the only writer of the guest's moving list, and an
 -- object id left in it would keep a destroyed object walking. That is the outcome the guest reaches
@@ -289,7 +287,7 @@ function Movement:_delete(refused, name, index, row, follower)
     if object_error then return refused(object_error) end
     if object_id == Movement.EMPTY_RECORD then
         return { ok = true, operation = name, npc = row, follower = follower,
-            runtime_record = index, queued = false, applied = false, reason = "empty_record" }
+            runtime_record = index, queued = true, applied = false, reason = "empty_record" }
     end
     if type(self.remove) == "function" then
         local removed = self.remove(assert(self:actor(index)))

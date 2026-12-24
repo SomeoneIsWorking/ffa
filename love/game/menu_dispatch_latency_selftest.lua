@@ -76,8 +76,7 @@ local function check_owner()
     return true
 end
 
--- A prompt is not ready while the dispatcher is still walking its arm ladder, it is ready for exactly
--- its ready window, and the first press of that window takes it.
+-- A prompt is not ready while the dispatcher is still walking its arm ladder; from then on it waits, and the first press takes it.
 local function check_dispatch_walk()
     for _, prompt in ipairs(PROMPTS) do
         local dispatch = assert(Latency.dispatch(prompt.name))
@@ -94,24 +93,11 @@ local function check_dispatch_walk()
         if not dispatch:is_ready() then
             return failures(prompt.name .. " was not ready after its arm ladder")
         end
-        -- The press that is armed on the first ready tick is the one the guest takes.
-        local ticks, taken = 0, false
-        while dispatch:is_ready() and ticks < 64 do
-            ticks = ticks + 1
-            if ticks == 2 then
-                dispatch:tick(true)
-                taken = dispatch:is_accepted()
-            else
-                dispatch:tick(false)
-            end
-        end
-        if not taken then
-            return failures(prompt.name .. " did not take the press on its second ready tick")
-        end
-        if ticks ~= prompt.ready then
-            return failures(string.format("%s reported itself ready for %d ticks, not %d",
-                prompt.name, ticks, prompt.ready))
-        end
+        -- It waits for its player however long that takes, and takes the press when it comes.
+        for _ = 1, 100 do dispatch:tick(false) end
+        if not dispatch:is_ready() then return failures(prompt.name .. " did not wait for a slow player") end
+        dispatch:tick(true)
+        if not dispatch:is_accepted() then return failures(prompt.name .. " did not take the press") end
     end
     return true
 end

@@ -7,6 +7,10 @@ local Suite = {}
 local MODULES = {
     "love.assets.player_selftest",
     "love.app_selftest",
+    "love.game.attack_dispatch_lifecycle_selftest",
+    "love.game.menu_dispatch_latency_selftest",
+    "love.game.player_shield_contact_session_selftest",
+    "love.game.script_npc_movement_selftest",
     "love.game.attack_selftests",
     "love.game.room_npc_selftest",
     "love.game.attack_magic_selftest",

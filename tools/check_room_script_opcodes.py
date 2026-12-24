@@ -136,16 +136,9 @@ for index = 0, __ENTRIES__ - 1 do
         refused = refused + 1
     end
 end
--- The room scripts of every authored map, which is the corpus the shipping session actually runs.
-local Terrain = require("love.world.terrain")
-local terrain_fs = { list = function(_, path)
-    local names, pipe = {}, assert(io.popen("ls " .. path))
-    for name in pipe:lines() do names[#names + 1] = name end
-    pipe:close()
-    return names
-end }
+-- The room scripts of FFA's 16 maps, all of which the session runs.
 local story_roots, room_setup_boundaries, room_rooms, room_grid, maps = 0, {}, 0, 0, {}
-for _, map in ipairs(Terrain.authored_maps(terrain_fs, "data/diorama/terrain")) do
+for map = 0, 15 do
     local scripts = assert(require("love.assets.room_scripts").decode(rom, map))
     maps[#maps + 1] = map
     room_grid = room_grid + scripts.width * scripts.height
@@ -417,7 +410,7 @@ def run_live() -> int:
         raise OracleError(f"the corpus walked {summary.get('table_entries')} script-pointer entries, "
                           f"not {SCRIPT_POINTER_COUNT}")
     if not summary.get("room_maps") or summary.get("room_rooms") != summary.get("room_grid"):
-        raise OracleError(f"the authored-map corpus has {summary.get('room_rooms')} rooms, not the "
+        raise OracleError(f"the corpus of the 16 maps has {summary.get('room_rooms')} rooms, not the "
                           f"{summary.get('room_grid')} of its maps' grids")
     ported = ported_opcodes(metadata)
     executed, reached, compared, boundaries = compare(table, ported, programs, data)
@@ -429,7 +422,7 @@ def run_live() -> int:
           f"decoded instructions in {len(programs)} programs")
     print(f"  script-pointer entries walked: {summary['table_entries']} "
           f"({summary['table_refused']} not decodable as scripts), "
-          f"authored maps {' '.join(f'${m:02x}' for m in summary['room_maps'])}: "
+          f"maps {' '.join(f'${m:02x}' for m in summary['room_maps'])}: "
           f"{summary['room_rooms']} rooms with {summary['room_story_roots']} story roots")
     print(f"  programs that stop at an unported opcode: {sum(boundaries.values())} "
           f"across {len(boundaries)} distinct opcodes")

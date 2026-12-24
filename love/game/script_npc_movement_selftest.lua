@@ -229,7 +229,8 @@ local function check_runner_transitions()
     for _, case in ipairs(cases) do
         local seen = {}
         local recorder = { execute = function(_, command)
-            seen[#seen + 1] = command
+            -- The start of a script sets its direction flags first (setDirectionScriptFlags, 00:31B8).
+            if command.op ~= "set_direction_flags" then seen[#seen + 1] = command end
             return { ok = true, queued = true }
         end }
         local root, ok, programs = decode(string.char(case.opcode, 0x00))
@@ -504,7 +505,7 @@ local function check_walk_speeds()
 end
 
 -- ---------------------------------------------------------------------------
--- 9. Delete: gated on checkForMovingObjects ($289B), and an empty record is the guest's own stall.
+-- 9. Delete: gated on checkForMovingObjects ($289B), and an empty record does not hold the script (issue 0229).
 -- ---------------------------------------------------------------------------
 local function check_delete()
     local entries = { npc_entry(7, 32, 32, 1), npc_entry(8, 64, 32, 1) }
@@ -520,9 +521,9 @@ local function check_delete()
         "once nothing is moving the delete empties the record and the script advances")
 
     local empty = movement({}, false)
-    local stalled = empty:execute({ op = "npc_delete", npc = 0 })
-    assert(stalled.queued == false and stalled.reason == "empty_record",
-        "destroyNPC returns non-zero for a record with no object, so the script waits there")
+    local nobody = empty:execute({ op = "npc_delete", npc = 0 })
+    assert(nobody.queued and not nobody.applied and nobody.reason == "empty_record",
+        "the script goes on after deleting a record with no object")
 end
 
 -- ---------------------------------------------------------------------------
