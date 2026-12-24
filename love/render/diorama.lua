@@ -76,7 +76,7 @@ end
 function Diorama.jump_anchors(world, item, stage, art)
     local height, position = math.max(0, item.jump_height or 0) / 16, item.position
     if art and stage and stage.indoors then
-        position = { x = IndoorPlace.x(stage, art, position), y = position.y, z = position.z }
+        position = IndoorPlace.position(stage, art, position)
     end
     local outdoors = art and stage and not stage.indoors
     if height == 0 then

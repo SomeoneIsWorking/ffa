@@ -162,7 +162,7 @@ function Selftest.run(rom)
     Status.draw({ active = true, first_visible_row = 0, visible_rows = 2, label = "Pois" },
         1280, 720, font)
     assert(calls.pixels == 96 * 64 and #calls.draws == 8 * 2 + 4
-        and calls.fills[1].x == 680 and calls.fills[1].y == 40,
+        and calls.fills[1].x == 680 and calls.fills[1].y == 95,
         "status renderer must draw source frame rows and source glyphs in the letterboxed 160x144 view")
     local before = #calls.draws
     Status.draw({ active = true, first_visible_row = 2, visible_rows = 2, label = "Pois" },

@@ -16,12 +16,14 @@ local function assert_beside_walls()
     local tiles = {}
     for cell = 1, 80 do
         local column, row = (cell - 1) % 10, math.floor((cell - 1) / 10)
-        tiles[cell] = (column == 0 and row ~= 3 and row ~= 4 or column == 9) and 0x10 or column == 0 and 0x20 or 0
+        tiles[cell] = (row == 7 or column == 0 and row ~= 3 and row ~= 4 or column == 9) and 0x10 or column == 0 and 0x20 or 0
     end
     local art = { width = 1, height = 1, rooms = { tiles } }
     local stage = { indoors = true, kit = { tiles = KitTiles.castle, x = 0, z = 0 } }
-    local function x(at, feet) return IndoorPlace.x(stage, art, { x = at, z = feet }) end
+    local function x(at, feet) return IndoorPlace.position(stage, art, { x = at, z = feet }).x end
     assert(x(1, 2) == 1.5625 and x(9, 2) == 8.4375 and x(5, 2) == 5 and x(1.25, 7) == 1.5625, "a wall hides no half of a sprite")
+    local function z(feet) return IndoorPlace.position(stage, art, { x = 5, z = feet }).z end
+    assert(math.abs(z(7) - 6.68) < 1e-9 and z(6.5) == 6.5 and z(3) == 3, "the near wall hides the feet behind it")
     assert(x(1, 4.5) == 1 and x(9, 4.5) == 8.4375, "a doorway is walked through")
 end
 
@@ -34,13 +36,16 @@ local function assert_clear_of_walls()
             cells[x .. "," .. z] = { area = { kind = high and "rock" or "walk", level = high or 0 } }
         end
     end
-    local stage = { cells = cells, key = function(x, z) return x .. "," .. z end }
+    cells["7,4"].area = { kind = "water", level = 0 }
+    local stage = { cells = cells, key = function(x, z) return x .. "," .. z end,
+        area_at = function(self, x, z) local cell = self.cells[self.key(x, z)] return cell and cell.area end }
     local function at(x, z) local anchor = OutdoorPlace.anchor(stage, { x = x, y = 0, z = z }, { x = x, y = 0, z = z }) return anchor.x, anchor.z end
     local function z(x, feet) return select(2, at(x, feet)) end
     assert(math.abs(z(3, 7) - 6.75) < 1e-9 and math.abs(z(3, 6.875) - 6.75) < 1e-9 and z(3, 6.5) == 6.5, "a parapet hides the feet behind it")
     assert(z(6, 7) == 7 and z(5.5, 7) == 7, "a wall that ends moves nobody beyond it")
     assert(z(3, 2) == 2.25 and z(3, 2.5) == 2.5, "a sprite lies in the face of the wall behind it")
     assert(at(9, 5) == 8.4375 and at(8, 5) == 8 and at(8.9, 2) == 8.4375, "a wall beside it hides half a sprite")
+    assert(z(7.5, 5) == 5.15 and z(7.5, 5.5) == 5.5, "feet at the water's edge stand in the water")
     stage.walk = { ["3,1"] = { climb = {} } }
     assert(z(3.5, 2) == 2 and z(6, 2) == 2.25, "nobody is moved off the foot of a stair")
 end

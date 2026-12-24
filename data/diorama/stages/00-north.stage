@@ -21,6 +21,7 @@ stage north map=00 rooms=6,0:9,2 origin=60,-10 colours=hillside
 colour castle $55 $54 $09 $0a $58 $79 $1f
 colour snow $25 $23 $3d $3e
 colour rock $42 $43
+colour dune $4b
 colour house-face $35 $7b $29
 
 area ~ river    -1.25  $17  -  water

@@ -11,6 +11,8 @@ local HIDDEN = 0.625
 local FARTHEST_BACK = 0.5
 -- Air before a wall's face, for what hangs on it.
 local BEFORE = 0.25
+-- Ground left between the feet and the water behind them.
+local ASHORE = 0.15
 -- What is lower than this over the feet hides nothing.
 local LEAST = 0.2
 
@@ -31,6 +33,12 @@ local function rises(stage, position, anchor, column, row)
     return high >= LEAST and not way(stage, position, column) and high or 0
 end
 
+-- Whether the row before `edge` is water and the one behind it the ground stood on.
+local function brink(stage, anchor, column, edge)
+    local water, ground = stage:area_at(column, edge - 1), stage:area_at(column, edge)
+    return water and water.kind == "water" and ground and ground.kind == "walk" and ground.level == anchor.y
+end
+
 -- `shift` for the wider of the two columns the sprite stands over, less where it only touches one.
 local function over_columns(x, shift)
     local column = math.floor(x - HALF)
@@ -42,19 +50,15 @@ end
 -- stands for the game, for the camera, which stays with that.
 function OutdoorPlace.anchor(stage, position, anchor)
     if anchor.climbing or not stage.cells then return anchor end
-    local function wall(column, row) return rises(stage, position, anchor, column, row) > 0 end
-    local west, east = math.floor(anchor.x - HALF), math.ceil(anchor.x + HALF) - 1
-    local x = IndoorPlace.beside(function(column, row)
-        -- With a wall behind it across its whole width it stands in the row before that.
-        return wall(column, wall(west, row) and wall(east, row) and row + 1 or row)
-    end, anchor)
+    local x = IndoorPlace.beside(function(column, row) return rises(stage, position, anchor, column, row) > 0 end, anchor)
     local line = math.ceil(anchor.z - 1 / 64)
     local z = anchor.z - over_columns(x, function(column)
         return math.max(0, math.min(FARTHEST_BACK, HIDDEN * rises(stage, position, anchor, column, line) - (line - anchor.z)))
     end)
     local edge = math.floor(anchor.z + 1 / 64)
     z = z + over_columns(x, function(column)
-        return rises(stage, position, anchor, column, edge - 1) > 0 and math.max(0, edge + BEFORE - z) or 0
+        local before = rises(stage, position, anchor, column, edge - 1) > 0 and BEFORE or brink(stage, anchor, column, edge) and ASHORE
+        return before and math.max(0, edge + before - z) or 0
     end)
     if x == anchor.x and z == anchor.z then return anchor end
     return { x = x, y = anchor.y, z = z, place = anchor }
