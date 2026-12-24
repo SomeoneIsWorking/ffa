@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final Fantasy Adventure, side by side</title>
+<style>
+  :root { --ground: #17191c; --panel: #22262b; --ink: #ece8dc; --dim: #9aa0a4; --mark: #e2b04a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--ground); color: var(--ink);
+         font: 15px/1.4 system-ui, sans-serif; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 10fr 16fr; gap: 10px; padding: 10px; }
+  figure { margin: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .screen { position: relative; flex: 1; min-height: 0; background: #000; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+  #ours { image-rendering: auto; }
+  figcaption { display: flex; gap: 12px; padding: 6px 2px 0; }
+  figcaption span { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .waits { color: var(--mark) !important; margin-left: auto; visibility: hidden; }
+  footer { background: var(--panel); padding: 10px 14px 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  button, select { font: inherit; color: var(--ink); background: #333a41; border: 0; border-radius: 6px; padding: 7px 12px; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--mark); }
+  #play { min-width: 5.5em; background: var(--mark); color: #1b1506; font-weight: 600; }
+  #slider { width: 100%; margin: 0; accent-color: var(--mark); }
+  #marks { position: relative; height: 8px; margin: 0 8px; }
+  #marks i { position: absolute; width: 2px; height: 8px; background: var(--dim); }
+  #clock { font-variant-numeric: tabular-nums; margin-left: auto; color: var(--dim); }
+  select { max-width: 60vw; }
+  @media (orientation: portrait) { main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
+</style>
+<main>
+  <figure><div class="screen"><video id="original" src="original/film.mp4" muted playsinline preload="auto"></video></div>
+    <figcaption>Original, 1991 <span id="room0"></span><span class="waits" id="waits0">waits for ours</span></figcaption></figure>
+  <figure><div class="screen"><video id="ours" src="ours.mp4" muted playsinline preload="auto"></video></div>
+    <figcaption>Ours <span id="room1"></span><span id="help"></span><span class="waits" id="waits1">waits for the original</span></figcaption></figure>
+</main>
+<footer>
+  <div id="marks"></div>
+  <input id="slider" type="range" min="0" max="1000" step="0.1" value="0" aria-label="Time in the game">
+  <div class="row">
+    <button id="play">Play</button>
+    <button id="back" title="Left arrow">Last moment</button>
+    <button id="next" title="Right arrow">Next moment</button>
+    <select id="chapter" aria-label="Chapter"></select>
+    <select id="speed" aria-label="Speed"><option value="1">1×<option value="2">2×<option value="4">4×<option value="8">8×</select>
+    <select id="pace" aria-label="Between two moments">
+      <option value="wait">the quicker one waits<option value="stretch">both take the same time</select>
+    <span id="clock"></span>
+  </div>
+</footer>
+<script>
+"use strict";
+const story = /*STORY*/null;
+const $ = id => document.getElementById(id);
+const videos = [$("original"), $("ours")], points = story.points;
+// The shared clock: between two shared moments it takes as long as the slower game does.
+const starts = [0];
+for (let i = 1; i < points.length; i++)
+  starts.push(starts[i - 1] + Math.max(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1], 0.01));
+const whole = starts[starts.length - 1];
+let now = 0, playing = false, last = 0;
+
+function below(list, value) { // the last index whose entry is not above value
+  let low = 0, high = list.length - 1;
+  while (low < high) { const mid = (low + high + 1) >> 1; if (list[mid] <= value) low = mid; else high = mid - 1; }
+  return low;
+}
+function places(shared) { // for each game: where its film is, and how fast it runs
+  const i = Math.min(below(starts, shared), points.length - 2), gone = shared - starts[i], long = starts[i + 1] - starts[i];
+  return [0, 1].map(side => {
+    const from = points[i][side], span = points[i + 1][side] - from;
+    if ($("pace").value === "stretch") return { at: from + gone / long * span, rate: span / long };
+    return { at: from + Math.min(gone, span), rate: gone < span ? 1 : 0 };
+  });
+}
+function shared_time(side, at) { // the shared clock at a time of one game
+  const i = Math.min(below(points.map(point => point[side]), at), points.length - 2);
+  return Math.min(starts[i] + at - points[i][side], starts[i + 1]);
+}
+const roomTimes = story.rooms.map(list => list.map(entry => entry[0]));
+const chapters = story.chapters.map(([at, name]) => ({ at: shared_time(1, at), name }));
+function clock(value) {
+  const s = Math.floor(value), two = n => String(n).padStart(2, "0");
+  return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+}
+function show() {
+  const both = places(now), speed = Number($("speed").value);
+  both.forEach(({ at, rate }, side) => {
+    const video = videos[side], pace = Math.min(16, rate * speed), runs = playing && pace >= 0.0625;
+    if (!video.seeking && Math.abs(video.currentTime - at) > (runs ? 0.3 * Math.max(1, pace) : 0.04)) video.currentTime = at;
+    if (runs) { if (video.playbackRate !== pace) video.playbackRate = pace; if (video.paused) video.play().catch(() => {}); }
+    else if (!video.paused) video.pause();
+    $("waits" + side).style.visibility = rate === 0 ? "visible" : "hidden";
+    const rooms = story.rooms[side];
+    $("room" + side).textContent = rooms.length ? "room " + rooms[below(roomTimes[side], at)][1] : "";
+  });
+  const helped = story.helps.length && story.helps[below(story.helps, both[1].at)];
+  $("help").textContent = helped && both[1].at - helped >= 0 && both[1].at - helped < 2 ? "healed by the script" : "";
+  $("slider").value = now / whole * 1000;
+  $("clock").textContent = clock(now) + " / " + clock(whole);
+  const chapter = below(chapters.map(one => one.at), now + 0.01);
+  if (document.activeElement !== $("chapter")) $("chapter").value = chapter;
+}
+function step(time) {
+  const passed = Math.min(0.25, (time - last) / 1000);
+  last = time;
+  // A film that still loads holds both.
+  if (playing && videos.every(video => !video.seeking && video.readyState >= 2)) {
+    now = Math.min(whole, now + passed * Number($("speed").value));
+    if (now >= whole) toggle(false);
+  }
+  show();
+  requestAnimationFrame(step);
+}
+function toggle(on) { playing = on; $("play").textContent = on ? "Pause" : "Play"; }
+function moment(way) {
+  const i = below(starts, now + 0.05);
+  now = starts[Math.max(0, Math.min(starts.length - 1, way > 0 ? i + 1 : now - starts[i] > 1.5 ? i : i - 1))];
+}
+chapters.forEach((chapter, index) => {
+  $("chapter").add(new Option(`${index + 1}. ${chapter.name}`, index));
+  const mark = document.createElement("i");
+  mark.style.left = chapter.at / whole * 100 + "%";
+  mark.title = chapter.name;
+  $("marks").append(mark);
+});
+$("play").onclick = () => toggle(!playing);
+$("back").onclick = () => moment(-1);
+$("next").onclick = () => moment(1);
+$("slider").oninput = event => { now = event.target.value / 1000 * whole; };
+$("chapter").onchange = event => { now = chapters[event.target.value].at + 0.02; event.target.blur(); };
+document.onkeydown = event => {
+  if (event.target.tagName === "SELECT") return;
+  if (event.key === " ") { event.preventDefault(); toggle(!playing); }
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); moment(event.key === "ArrowRight" ? 1 : -1); }
+};
+requestAnimationFrame(step);
+</script>
+</html>

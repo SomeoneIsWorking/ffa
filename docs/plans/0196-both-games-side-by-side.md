@@ -1,7 +1,7 @@
 ---
 id: 196
 title: Both games side by side, from New Game to The End
-status: planned
+status: active
 created: 2026-12-24
 state_items: S005, S010
 ---
@@ -12,22 +12,29 @@ The user (2026-12-24): "make something where we can see both games side by side 
 games play differently due to geometry changes so we'd do something like they sync at some places, just to see the whole game compared.
 Ofc I mean when you can script the whole game."
 
-Starts when one scripted run plays our game from New Game to The End without a stop (`tools/play_story.lua`).
+The user (the same day): "for puzzles, you can try looking at existing scripted runs of the base game but ofc the run needs to be
+glitchless".
 
 ## Shape
 
-1. **The original is played by the same route.** `tools/story` speaks to the game through a few questions: where am I, what is open, who is
-   near, what do I carry. A second set of answers reads them from the guest's memory in SameBoy (`src/gb`), which runs the user's own ROM.
-   Rooms, tiles, triggers and scripts are the same in both games, so the chapters stay one file; only steps that our geometry changed differ.
-   If a glitchless key recording of the original by somebody else exists and may be used, it can play this side instead (the user's idea).
-2. **Both runs are recorded** as they go: a picture ten times a second, the keys, and a line for each moment both games know: a room
-   entered, a flag of the story set, a boss met and beaten, a thing received, a text shown.
-3. **The moments are matched** in order; what only one game has is passed over. Between two matched moments each side runs at its own pace,
-   and the one that is done first waits on its last picture, so both leave the next moment together.
-4. **The viewer** (LÖVE, `tools/compare`): original left, ours right, one slider over the whole game with its chapters marked, play, pause,
-   faster, step to the next moment, a list of chapters to jump to, and the choice between waiting and stretching time.
+1. **The original plays itself** from somebody's key recording: prieR57's "Warpless" run for the USA cartridge
+   (https://tasvideos.org/10461S, CC BY 2.0), fed frame by frame to the user's own ROM in SameBoy (`ffa-original-film`,
+   `tools/film_original.py`). It uses no warp or wall glitch; it saves and reloads four times to get off running floors and to pass a
+   Chocobo, and takes some blows on purpose. It stays in step to the ending with an offset of -252 frames and one frame less after each
+   reload.
+2. **Ours is played by the scripted player** inside the shipping App in a hidden window (`tools/film_story.py`, `tools/story/film.lua`),
+   a film and a save for each chapter, so a chapter that stops can be filmed again.
+3. Both write down each room entered and each story flag set. `tools/compare_games.py` finds the longest common order of these moments.
+   Between two of them each side runs at its own pace, and the one that is done first waits on its last picture.
+4. **The viewer** is a page (`env-assets/compare/index.html`, opened in a browser): original left, ours right, one slider over the whole
+   game with its chapters marked, play, pause, 1x to 8x, last and next moment, a list of chapters, and waiting or stretching time.
 
 ## Limits
 
-- Recordings hold the game's pictures: they stay on this PC (`env-assets/compare/`, ignored by git) and are made from the user's ROM.
-- Where the scripted player was healed or given money, the viewer says so on that side.
+- Films hold the game's pictures: they stay on this PC (`env-assets/compare/`, ignored by git) and are made from the user's ROM.
+- Where the scripted player was healed, the page says so.
+- No sound yet.
+
+## State
+
+The original is filmed to its end. Our film waits for one run without a stop.

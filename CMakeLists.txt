@@ -260,6 +260,10 @@ target_link_libraries(ffa-guest-routine-oracle PRIVATE ffa_gb ffa_core)
 add_executable(ffa-new-game-state-oracle src/app/new_game_state_oracle_main.cpp)
 target_link_libraries(ffa-new-game-state-oracle PRIVATE ffa_gb ffa_core)
 
+# Plays the original through a recorded pad for the side-by-side film (tools/film_original.py, plan 0196).
+add_executable(ffa-original-film src/app/original_film_main.cpp)
+target_link_libraries(ffa-original-film PRIVATE ffa_gb ffa_core)
+
 add_executable(ffa-player-shield-contact-oracle src/app/player_shield_contact_oracle_main.cpp)
 target_link_libraries(ffa-player-shield-contact-oracle PRIVATE ffa_gb ffa_core)
 

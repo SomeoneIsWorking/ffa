@@ -21,15 +21,15 @@ local function keep_saves_in_memory()
     end
 end
 
-local function value(arguments, name)
+function Live.value(arguments, name)
     for index, argument in ipairs(arguments or {}) do if argument == name then return arguments[index + 1] end end
 end
 
 function Live.from_arguments(arguments)
-    local folder = value(arguments, "--live")
+    local folder = Live.value(arguments, "--live")
     if not folder then return nil end
-    return setmetatable({ folder = folder, rom_path = assert(value(arguments, "--live-rom")), save = value(arguments, "--live-save"),
-        keep = value(arguments, "--live-keep"), colour_mode = value(arguments, "--live-colour") or "colour", pictures = 0 }, Live)
+    return setmetatable({ folder = folder, rom_path = assert(Live.value(arguments, "--live-rom")), save = Live.value(arguments, "--live-save"),
+        keep = Live.value(arguments, "--live-keep"), colour_mode = Live.value(arguments, "--live-colour") or "colour", pictures = 0 }, Live)
 end
 
 -- "right:40" holds a key that many ticks, "up+z:6" two, "z" taps one, "wait:30" presses nothing, "look" takes a picture.
@@ -61,6 +61,7 @@ function Live:stage()
         app.input:keyreleased("z")
         self.counts = Saves.load(app, self.save)
     end
+    if not self.pictures then return app end -- a film has no written keys
     local file = assert(io.open(self.folder .. "/keys", "r"))
     self.steps, self.at = steps_of(file:read("*a")), 0
     file:close()

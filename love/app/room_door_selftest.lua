@@ -51,9 +51,16 @@ local function hold_down_to(app, y)
     assert(source(app).y == y, string.format("the walk down must stop at source y %d, not %d", y, source(app).y))
 end
 
-local function save_and_load(app)
+-- With `away` the hero is on another map by the time the save is loaded, and every door is drawn shut again (issue 0238).
+local function save_and_load(app, away)
     local captured = SessionSnapshot.capture(app, SaveResume.capture(app))
     assert(captured.ok, captured.error)
+    if away then
+        assert(RoomLoad.place(app, { map = 0x01, room_x = 4, room_y = 1, tile_x = 8, tile_y = 8 }).ok)
+        Activation.finish_story(app)
+        assert(RoomLoad.place(app, { map = 0x04, room_x = 0, room_y = 1, tile_x = 9, tile_y = 12 }).ok)
+        Activation.finish_story(app)
+    end
     local restored = SessionLifecycle.restore_save(app, captured.snapshot)
     assert(restored.ok, restored.error)
 end
@@ -74,7 +81,7 @@ local function walk_through(filesystem, rom)
     end
     hold("up", 0)
     hold("down", 1)
-    save_and_load(app)
+    save_and_load(app, true)
     local before = app.simulation.position.z
     app.input:keypressed("down")
     for _ = 1, 30 do app:update(App.FIXED_STEP_SECONDS) end

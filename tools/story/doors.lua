@@ -1,4 +1,7 @@
 -- How the scripted player goes through the sides of a castle's or a cave's room.
+local LiveTiles = require("love.app.live_tiles")
+local Slide = require("love.game.object_slide")
+
 local Doors = {}
 
 -- The four ways out of a castle's or a cave's room, in the order of its door bytes: where the player stands before the doorway.
@@ -31,12 +34,28 @@ function Doors:passable(x, z, index, byte)
     return not WALL[byte] and byte ~= SHUT
 end
 
+-- Where before a side's doorway to stand: of its two rows or columns one may be a floor that runs back into the room.
+function Doors:lane(side)
+    local here, words = self:here().room, LiveTiles.words(self.app)
+    local against = { right = "west", left = "east", up = "south", down = "north" }
+    local x, z = side.dx > 0 and 9 or 0, side.dz > 0 and 7 or 0
+    for _, more in ipairs({ 0, 1 }) do
+        local at = side.dx ~= 0 and { x = x * 16 + 8, y = (3 + more) * 16 + 16 } or { x = (4 + more) * 16 + 8, y = z * 16 + 16 }
+        if Slide.way(at, nil, side.key, words) == against[side.key] then
+            -- The other one, by the hero's own middle or feet.
+            local other = side.dx ~= 0 and { x = side.x, z = more == 0 and 4.5 or 3.5 } or { x = more == 0 and 5.5 or 4.5, z = side.z }
+            return { x = here.x * 10 + other.x, z = here.z * 8 + other.z }
+        end
+    end
+    return { x = here.x * 10 + side.x, z = here.z * 8 + side.z }
+end
+
 -- Straight at a side of the room, pressing its door open.
 function Doors:press_through(side)
     local from = self:here()
     local x, z = from.room.x, from.room.z
     local function through() return not self:at(from.map, x, z) end
-    local before = { x = x * 10 + side.x, z = z * 8 + side.z }
+    local before = self:lane(side)
     for _ = 1, 8 do
         local off = self:walk(before, 0.3)
         if through() or not off or off <= 0.3 or not self:break_rock(before) then break end
@@ -47,7 +66,7 @@ function Doors:press_through(side)
         if self:busy() then self:settle() end
         if through() then break end
         local at = self.app.simulation.position
-        local dx, dz = x * 10 + side.x - at.x, z * 8 + side.z - at.z
+        local dx, dz = before.x - at.x, before.z - at.z
         local off = side.dx ~= 0 and dz or dx
         if math.abs(off) > 0.1 and pressed <= tick then
             self:tick(side.dx ~= 0 and (off > 0 and "down" or "up") or (off > 0 and "right" or "left"))

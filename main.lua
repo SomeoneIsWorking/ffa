@@ -35,6 +35,7 @@ function love.load(arguments)
     capture = RenderCapture.from_arguments(arguments)
     -- A maintainer's hand at the keys (tools/live_play.py); the shipped game has no tools folder.
     if has_argument(arguments, "--live") then capture = require("tools.story.live").from_arguments(arguments) end
+    if has_argument(arguments, "--film") then capture = require("tools.story.film").from_arguments(arguments) end
     if capture then
         assert(love._hidden, "scene capture runs only in the fork's --hidden mode")
         app = capture:stage()

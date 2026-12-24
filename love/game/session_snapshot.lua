@@ -1,12 +1,18 @@
 local SaveCodec = require("love.game.save_codec")
 local PlayerCombat = require("love.game.player_combat")
 local PlayerForm = require("love.game.player_form")
+local Door = require("love.game.room_door")
 local Walkability = require("love.world.walkability")
 
 local SessionSnapshot = {}
 
 local function failure(message)
     return { ok = false, error = message }
+end
+
+local function in_doorway(world, position)
+    local source = world.source_pixel_position and world:source_pixel_position(position)
+    return source and Door.doorway(source) ~= nil
 end
 
 -- `resume` is how the player stands there (love/app/save_resume.lua).
@@ -59,7 +65,9 @@ function SessionSnapshot.restore(app, snapshot)
     end
     -- The boat's place is water, which only the live tiles of the room can judge.
     local afloat = snapshot.resume and snapshot.resume.form == PlayerForm.CHOCOBOAT and entry.water
-    if Walkability.ground_at(afloat or entry.world, not afloat and entry.prop_collision or nil, position) == nil then
+    -- A door the hero stood in may be drawn shut since; the load opens it again (issue 0238).
+    if Walkability.ground_at(afloat or entry.world, not afloat and entry.prop_collision or nil, position) == nil
+        and not in_doorway(entry.world, position) then
         return failure("save location is not walkable ground in the authored world")
     end
     local valid_progression = app.progression:validate(snapshot.progression)

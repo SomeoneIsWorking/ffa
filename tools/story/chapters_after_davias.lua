@@ -83,7 +83,7 @@ return {
             -- The first may have been pushed off again while the second was made.
             player:expect(0xF, 0, "both plates are held down")
             player:expect(0xF, 1, "and the stairs show")
-        end, function() player:go(0x04, 5, 1) end)
+        end, function() player:go(0x06, 4, 2) end) -- four rooms away, or its monsters are not back
         player:go(0x01, 1, 4)
         player:clear()
         player:expect(5, 4, "the Dark Lord is beaten")
@@ -128,10 +128,15 @@ return {
         player:chain(2, 0, 6, 2, "left", true) -- over the ice, which runs one way
         player:go(0x0A, 0, 0)
         player:cross(player:side(4))
-        player:chain_in_passing(0, 1, 3, 1, "down")
-        player:switch(0, 1, 7, 3, 4, 1)
-        player:tread_door(0, 1, 7, 6, 4)
-        player:go(0x0A, 0, 2)
+        local aboard = true
+        player:tries(6, function()
+            -- A blow may throw the hero back onto the ice, which goes round for ever.
+            if aboard or player.app.simulation.slide then player:chain_in_passing(0, 1, 3, 1, "down") end
+            aboard = false
+            player:switch(0, 1, 7, 3, 4, 1)
+            player:tread_door(0, 1, 7, 6, 4)
+            player:go(0x0A, 0, 2)
+        end, function() end)
     end },
     { name = "Kary", play = function(player)
         player:go(0x0A, 1, 4)
