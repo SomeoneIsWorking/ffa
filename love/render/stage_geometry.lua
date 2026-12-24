@@ -598,7 +598,9 @@ local function draw_cell(chunk, x, z, cell)
         return StageWorks.deck(chunk, x, z, cell.area)
     end
     chunk:top(x, z, cell, cell.area)
-    if cell.corner then chunk:top(x, z, cell, cell.cut) end
+    local bend = chunk:bend(x, z)
+    local cut = bend and bend.cut or cell.cut
+    if cut then chunk:top(x, z, cell, cut) end
     local first = #chunk.solid + 1
     chunk:cell_faces(x, z, cell)
     chunk:side_rims(x, z, cell)

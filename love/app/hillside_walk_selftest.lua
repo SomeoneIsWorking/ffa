@@ -65,17 +65,18 @@ local function visit_house(app)
     assert(app.world:stage_at(app.simulation.position):lift(app.simulation.position), "leaving the house leaves the hillside")
 end
 
--- The one bridge whose banks differ in height, whichever sheets lie before the hillside's.
-local function climbing_bridge(stage)
+-- The bridge south of the vines, whichever sheets lie before the hillside's.
+local BRIDGE = 84
+local function meadow_bridge(stage)
     for _, bridge in ipairs(stage.bridges) do
-        if bridge.north.level ~= bridge.south.level then return bridge end
+        if bridge.x == BRIDGE and bridge.south.name == "plain" then return bridge end
     end
-    error("no bridge climbs")
+    error("no bridge crosses the river below the vines")
 end
 
--- The bridge carries the player from the low bank to the meadow without a jump at either end.
+-- The bridge carries the player over the wide river without a jump at either end.
 local function cross_bridge(app, stage, seen)
-    local bridge = climbing_bridge(stage)
+    local bridge = meadow_bridge(stage)
     assert(seen[Reach.key({ x = bridge.x, z = bridge.row + 1.5 })], "the spawn does not cross the bridge")
     local last
     for step = -8, 24 do

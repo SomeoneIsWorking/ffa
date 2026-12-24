@@ -47,7 +47,8 @@ area F west-shelf   2     $00  2  walk
 area Y west-yard    -1    $00  -2 walk
 area p plain        -1    $00  -1 walk
 area s west-sand    -1    $24  -1 walk
-area w wood         0     $00  0  walk
+area w wood         -1    $00  0  walk
+area W woodbank     0     $00  0  walk
 area K west-tarn    16.75 $17  -  water
 area ~ river        -1.25 $17  -  water
 area # south-chasm  -5    $0c  -  rock
@@ -92,10 +93,10 @@ plan 44  TTTTCCCCCig1pss~~~~~~~~~~~~~~~
 plan 45  LLLLCCCCCg31pss~~~~~~~~~~~~~~~
 plan 46  LLLLLLLLLg3spss~~~~~~~~~~~~~~~
 plan 47  LLLLLLLLLg3spss~~~~wwwwwwwwwww
-plan 48  33LLLLLLLssspss~~~~wwwwwwwwwww
-plan 49  33sssssssssspss~~~~wwwppppppww
-plan 50  3ssssssssssppss~~~~wwppppppppw
-plan 51  3sspppppppppsss~~~~wwppppppppp
+plan 48  33LLLLLLLssspss~~~~WWWWWWWWWWW
+plan 49  33sssssssssspss~~~~WWWppppppWW
+plan 50  3ssssssssssppss~~~~WWppppppppW
+plan 51  3sspppppppppsss~~~~WWppppppppp
 plan 52  3ssppppssssssss~~~~~~~~~pppppp
 plan 53  fyppsssssssssss~~pppppp~pppppp
 plan 54  ffpss~~~~~~~~~~~~pppppp~pppppp

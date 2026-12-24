@@ -6,15 +6,14 @@
 # - The desert (11) ends at the gorge. Its zigzag edge is the top of the gorge's cliff, as in the hillside.
 # - Two flights count 5: x 108 climbs from the lake's bank (-1) to the upland (4), x 124-125 from there to the castle's
 #   plateau (9). The upland runs from the gorge round the snowfield's foot and down to the castle's yard.
-# - The vine at x 94 counts 2, from the hillside's far ledge (2) to a small ledge (0) with a cave before it.
+# - The vine at x 94 counts 2, from the hillside's far ledge (3) to a small ledge (1) with a cave before it.
 # - The snowfield is 11 and falls to the upland in one broken cliff. No flight in this sheet joins it; the gangway in 00-northeast.stage does.
 # What had to be decided
 # - The upland's picture row is 3, not 4: only so its southern cliff ends where the hut's field begins. Both flights of
 #   five then run out one cell from their cliff.
 # - FFA draws three tiles of rock from the cave ledge down to the lower strip, but that strip is the plain (-1): its
 #   bridge at x 105 joins the plain on the level. The second cave opens in a crag of its own, higher than the ledge behind it.
-# - The hillside's low river (-3.25) has a fall at its western end and no way out. Here the lake's river comes from
-#   the east and steps down into it, and it all goes under the mountain through a cave, below the knoll.
+# - The hillside's river and the lake's are one, level with it. An arm goes under the mountain through a cave, below the knoll.
 # - The lake is one row longer to the south than FFA's, so the grove before it does not hide it.
 # Borders, for the next designer
 # - North: river x 101-102 at z 23; upland x 103-109 at z 27 (level 4, row 3); snowfield x 112-117 at z 28 (11, row 4), a
@@ -35,12 +34,11 @@ area D desert   11     $05  4  walk
 area S snowfield 11    $25  4  walk face=$42
 area U upland   4      $00  3  walk
 area P castle-yard 9   $00  7  walk
-area F far      2      $00  2  walk
-area G front    0      $00  0  walk
+area F far      3      $00  2  walk
+area G front    1      $00  0  walk
 area g east-grove 1    $00  1  walk
 area p plain    -1     $00  -1 walk
 area ~ river    -1.25  $17  -  water
-area v lowriver -3.25  $17  -  water
 # Ground that is seen and never walked. The gorge's western side, stepping down from the desert.
 area R gorge-crest 12.5 $41 -  rock growth=crags
 area H gorge-high 8    $41  -  rock growth=crags
@@ -48,11 +46,11 @@ area I gorge-mid 5     $41  -  rock growth=crags
 area J gorge-low 1.75  $41  -  rock growth=crags
 area j gorge-bank 1.75 $00  -  rock
 area O gorge-shelf 4   $00  -  rock
-area n gorge-nook 2    $00  -  rock
+area n gorge-nook 3    $00  -  rock
 area k knoll    1      $41  -  rock growth=crags
-area t knoll-turf 1    $00  -  rock
-area K cave-crag 1.5   $41  -  rock growth=rubble
-area r cave-shelf 0    $00  -  rock
+area t knoll-turf 2   $00  -  rock
+area K cave-crag 2     $41  -  rock growth=rubble
+area r cave-shelf 1    $00  -  rock
 area b lake-shore -1   $00  -  rock
 # Between the upland and the snowfield, and round the castle.
 area e upland-rock 5.5 $41  -  rock growth=crags
@@ -93,9 +91,9 @@ plan 45  FFFFGGGGIIg~~~~~~~ppppUUUUhhhQQQyyyyyyyy
 plan 46  kttGGGGGJJg~~~~~ppppppUUUUUUhQyyyyyyyyyy
 plan 47  ttttrrrrJJggbbb~ppppppUUUUUUwQyyyyyyyyyy
 plan 48  tttttKKKkkggggg~pppppppUUUUUwQyyyyyyyyyy
-plan 49  vvkkkpppppppppp~ppppppppUUUUwQyyyyyyyyyy
-plan 50  vvppppppppppppp~ppppppppUUUUwQyyyyPPyyyy
-plan 51  vv~~~~~~~~~~~~~~ppppppppUUUUwQyyPPPPPPyy
+plan 49  ~~kkkpppppppppp~ppppppppUUUUwQyyyyyyyyyy
+plan 50  ~~ppppppppppppp~ppppppppUUUUwQyyyyPPyyyy
+plan 51  ~~~~~~~~~~~~~~~~ppppppppUUUUwQyyPPPPPPyy
 plan 52  pppp~pppppppppp~ppppppppUUUUuyyyPPPPPPyy
 plan 53  pppp~pppppppppp~ppppppppUUUUuuuyyyPPyyyy
 plan 54  pppp~pppppppppp~pppppppppUUUUUUuuuuuuuuu
@@ -139,7 +137,6 @@ wedge 107 43 ne p
 wedge 94 59 sw p
 wedge 105 59 se p
 wedge 122 62 nw p
-wedge 92 51 sw v
 # The upland's edges.
 wedge 104 32 sw j
 wedge 105 34 sw j

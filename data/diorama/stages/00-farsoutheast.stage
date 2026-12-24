@@ -12,6 +12,7 @@
 # - So the ground rises to the head of those stairs: a slope from -1 (row 107) to 1 (row 111).
 # - Wendel stands on a quay at 0. The drawbridge slopes from it to the bank, a quarter for each of FFA's rows. Only the front is built: what
 #   lies behind it is out of the camera's sight. Slate roofs, banners and a bell over the gate part it from the castles.
+# - South of the last hut the ground rises from -1 to 1 over three rows: past the world's edge it is the north-eastern island, which stands at 1.
 # - The wood's trees stand in bracken, level with its lanes, so its paths are the green lanes between them; trees off the banks are strays.
 # - Rock right south of a walk is at most one level over it, and rises by at most 1.6 a cell behind that.
 # - Invented: old firs, green shelves and what grows on them, the range behind the southern shore (z 127-130) with its cliff to the sea.

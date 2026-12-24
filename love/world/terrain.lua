@@ -197,8 +197,8 @@ function Terrain:adopt_stage(stage)
     for _, trail in ipairs(stage.trails) do
         if stage:area_at(trail.x, trail.z1) == trail.south then
             local x, low, high = trail.x + 0.5, trail.north.level, trail.south.level
-            self.climbs[#self.climbs + 1] = { start_x = x, end_x = x, start_z = trail.row, end_z = trail.row + 2,
-                world_start_x = x, world_end_x = x, world_start_z = trail.row, world_end_z = trail.row + 2,
+            self.climbs[#self.climbs + 1] = { start_x = x, end_x = x, start_z = trail.row + trail.rows - 1, end_z = trail.row + trail.rows + 1,
+                world_start_x = x, world_end_x = x, world_start_z = trail.row, world_end_z = trail.row + trail.rows + 1,
                 bottom = math.min(low, high), top = math.max(low, high), half_width = 0.5 }
         end
     end

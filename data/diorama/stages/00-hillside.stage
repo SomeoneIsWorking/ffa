@@ -6,9 +6,9 @@
 # ground at world z is FFA's picture row z - row, which for the hill is FFA's own rule row = z - level.
 #
 # How FFA's picture was read
-# - Hill: hut ledge 6, east ledge up top 6, small ledge 5, middle ledge 4, the two long ledges 2, the
-#   ledge in front of them 0. Every vine's tiles count these drops exactly, and they all agree.
-# - The strip at the hut hill's foot (0) is reached only by the vines: a landing beside the river.
+# - Hill: hut ledge 6, east ledge up top 6, small ledge 5, middle ledge 4, the long ledge 2, the far one 3, the
+#   ledge in front of them 1. The vines above the long ledges count these drops exactly.
+# - The strip at the hut hill's foot (-1) is reached only by the vines: a landing beside the river.
 # - The fall is 12 tiles, so the high ground is 12 above the river: 11 over a river bed at -1.
 # What had to be decided, because FFA's drawing is not one solid place
 # - The desert is the high ground (the user's fact): FFA's rock below its edge, zigzag included, is the
@@ -20,13 +20,12 @@
 #   the ledge's own ground, wooded; a small ravine runs down below the zigzag.
 # - The fall's beginning is invented: a lake in the desert, level with it. FFA's bump in the edge
 #   (x 68-71) is the lake's bay, and the water keeps the player off the far bank.
-# - The vine from the south-east meadow says it lies at -1; the next vine east says -3. Both hold: the
-#   meadow falls two in a grass slope where FFA draws plain grass (rows 47-50).
-# - The wood west of the narrow river stands at 0, as its bank and the landing across the water do, and FFA's
-#   low cliff (one tile, row 49) and the two gaps in it are grass slopes down to the meadow at -1.
-# - The great meadow south of the river is -1, as the small meadow by the vines is. The strip under the vine
-#   from the front ledge is -3, so FFA's bridge joins a low bank to one two higher. FFA has no room for
-#   that: here the river is three wide and the bridge climbs over it.
+# - The river, both its banks, the great meadow, the small one by the vines and the strip under the front ledge are one level
+#   (-1): FFA draws plain grass and one river without a step, and the remake has them level too (the user's question). The vines'
+#   tiles do not count levels here: the front ledge's vine is 3 tiles for 2, the hut's 6 for 7.
+# - Only the wood's southern edge is raised, a bank of one (W) with FFA's low cliff before it and its two gaps open.
+# - The front ledge stands two high over the meadow where FFA draws three tiles of rock and ledges closer together: a bank of
+#   broken rock lies at its foot, two deep, with a path from the vine through it.
 # - FFA's hatched strip behind a palisade is Topple (the user's fact): its gap is the way into the village.
 #   A small village stands there, houses smaller than the hero, as Final Fantasy shows towns on its world map.
 stage hillside map=00 rooms=6,3:8,7 origin=60,24
@@ -57,18 +56,18 @@ area U upper    6      $00  6  walk
 area R small    5      $00  5  walk
 area M middle   4      $00  4  walk
 area E long     2      $00  2  walk
-area F far      2      $00  2  walk
-area f nook     2      $00  -  rock
-area G front    0      $00  0  walk
-area b landing  0      $00  0  walk
+area F far      3      $00  2  walk
+area f nook     3      $00  -  rock
+area G front    1      $00  0  walk
+area b landing  -1     $00  0  walk
 area s meadow   -1     $00  -1 walk
-area w wood      0      $00  0  walk
+area w wood     -1     $00  0  walk
+area W woodbank 0      $00  0  walk
 area p plain    -1     $00  -1 walk
 area a village  -1     $24  -  rock
 area i isle     -1     $24  -1 walk
-area l lower    -3     $00  -3 walk
+area O scree    0      $41  -  rock growth=rubble
 area ~ river    -1.25  $17  -  water
-area v lowriver -3.25  $17  -  water
 area q pond     -1.25  $17  -  water
 # Ground that is seen and never walked: the lake's shore, the woods below the desert, the yards behind
 # the huts, and rock.
@@ -82,7 +81,6 @@ area g shore    11     $00  -  rock
 area u grove    6      $00  -  rock
 area n ravine   2      $00  -  rock
 area j bank    -1     $00  -  rock
-area J lowbank -3     $00  -  rock
 area c step     5      $00  -  rock
 area x spur     4      $41  -  rock growth=crags
 area k knoll    1      $41  -  rock growth=crags
@@ -111,12 +109,12 @@ plan 42  cc~~~~hhhhMMMMMRRRRnnDDDDDDDDD
 plan 43  ~~~~~~~bbbbbbbbbEEEEEEEEEDffDD
 plan 44  ~~~~~~~bbbbbbbbbEEEEEEEEExFFFF
 plan 45  ~~~~~~~~~~~~~~~~ssskkkGGGGFFFF
-plan 46  ~~~~~wwwwwwwwww~JJJkkkGGGGGGGk
-plan 47  wwwwwwwwwwwwwwwvJJJllllllllkkk
-plan 48  wwwwwwwwwwwwwwwvllllllllllllkk
-plan 49  wppppjpppwwwjjjvvvvvvvvvvvvvvv
-plan 50  wppppjppppppjjjvvvvvvvvvvvvvvv
-plan 51  pppppppppppppppvvvvvvvvvvvvvvv
+plan 46  ~~~~~wwwwwwwwww~ssskkkGGGGGGGk
+plan 47  wwwwwwwwwwwwwww~sssOOOOOjOkkkk
+plan 48  WWWWWwWWWWWWwww~sssOOOOOjOkkkk
+plan 49  WppppjpppWWWjjj~ssssssssssskkk
+plan 50  Wppppjppppppjjj~sssssssssssskk
+plan 51  ppppppppppppppp~~~~~~~~~~~~~~~
 plan 52  pppppppppppppppppppppppppppppp
 plan 53  pppppppppppppppppppppppppppppp
 plan 54  pppppppppppppppppppppppppppppp
@@ -180,10 +178,10 @@ wedge 84 44 se G
 wedge 86 44 nw x
 wedge 86 45 sw G
 wedge 79 45 nw s
-wedge 88 46 se l
+wedge 88 46 se k
 wedge 71 49 se p
-wedge 86 47 ne k
-wedge 87 48 ne k
+wedge 86 49 ne k
+wedge 87 50 ne k
 
 # The banks of the lake, its stream and the pond.
 wedge 62 56 ne p
@@ -196,30 +194,26 @@ wedge 82 61 sw p
 wedge 84 61 se p
 
 # Climbs on the south face of a cell: x, z of the cell on top, and the areas they join.
-climb vine   68 42 h b    # 6 tiles
-climb vine   72 42 M b    # 4
+climb vine   68 42 h b tiles=6
+climb vine   72 42 M b tiles=4
 climb vine   73 40 U M    # 2
 climb vine   76 40 U R    # 1
 climb vine   77 42 R E    # 3
 climb vine   77 44 E s    # 3
-climb vine   82 44 E G    # 2
+climb vine   82 44 E G tiles=2
 climb vine   87 45 F G    # 2
-climb vine   84 46 G l    # 3
+climb vine   84 46 G s tiles=3 depth=2
 climb stairs 65 29 T D depth=1    # 5
-climb slope 76 45 s l depth=2    # 2, invented, three wide
-climb slope 77 45 s l depth=2
-climb slope 78 45 s l depth=2
-climb slope 65 48 w p depth=2    # 1, the gaps in the wood's cliff
-climb slope 72 48 w p depth=2
-climb slope 73 48 w p depth=2
-climb slope 74 48 w p depth=2
+
+# Flat ground with more rows of FFA's picture than cells: columns, first row, cells, the grounds north and south.
+trail 65 65 49 49 50 w p rows=3
+trail 72 74 49 49 50 w p rows=3
 
 # Bridges: x, first and last cell of water, the areas at its north and south end, FFA's picture row.
-bridge 84 49 51 l p 52
+bridge 84 51 51 s p 52
 
 # Falling water on the south face of cells x0..x1 at z.
 fall 62 65 39 L ~         # 12 tiles
-fall 75 75 46 ~ v         # 2, the river stepping down with the meadow
 
 
 # Huts: x0..x1, z of the front half, ground, door x. A hut is two cells deep.
@@ -279,6 +273,7 @@ decided 75 36 ledge ends without a rock spur
 decided 70 37 ledge ends without a rock spur
 decided 74 37 ledge ends without a rock spur
 decided 76 41 ledge ends without a rock spur
+decided 84 49 the vine's foot is a path through broken rock
 decided 65 50 the slope has a bank at its side
 decided 65 51 the slope has a bank at its side
 decided 72 51 the slope has a bank at its side

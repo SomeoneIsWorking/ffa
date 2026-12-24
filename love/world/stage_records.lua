@@ -107,24 +107,33 @@ function Parser.wedge(stage, row, where)
     end
 end
 
--- A climb hangs on the south face of (x, z). Stairs may run out from it by whole cells (`depth=N`), over
--- unwalked ground; the picture rows then still count the drop. A `slope` is plain ground that falls evenly over its `depth` cells,
--- where FFA draws no way down at all: its picture rows are the drop's and the ground's it runs over.
+-- A climb hangs on the south face of (x, z). Stairs may run out from it by whole cells (`depth=N`), over unwalked ground; the
+-- picture rows then still count the drop. A `slope` is plain ground that falls evenly over its `depth` cells, where FFA draws no
+-- stairs: its picture rows are the drop's and the ground's it runs over. A vine may be drawn longer or shorter than its drop
+-- (`tiles=N`), and `depth` is then the ground from its foot to where walking begins, which its last picture row crosses.
 function Parser.climb(stage, row, where)
     local x, z = tonumber(row[3]), tonumber(row[4])
     local top, bottom = assert(stage.areas[row[5]], where), assert(stage.areas[row[6]], where)
-    local depth = row[7] and assert(tonumber(row[7]:match("^depth=(%d)$")), where .. ": malformed depth") or 0
+    local options = { depth = 0 }
+    for index = 7, #row do
+        local name, value = row[index]:match("^(%l+)=(%d+)$")
+        assert(name == "depth" or name == "tiles", where .. ": malformed climb")
+        options[name] = tonumber(value)
+    end
+    local depth, vine = options.depth, row[2] == "vine"
     local climb = { kind = row[2], x = x, z = z, top = top, bottom = bottom, depth = depth,
         run = math.max(depth, LEAST_RUN), first_row = z - top.row + 1, last_row = z + depth - bottom.row }
-    assert(climb.kind == "vine" and depth == 0 or climb.kind == "stairs" or climb.kind == "slope" and depth > 0, where .. ": unknown climb " .. climb.kind)
+    assert(vine or climb.kind == "stairs" or climb.kind == "slope" and depth > 0, where .. ": unknown climb " .. climb.kind)
+    assert(vine or not options.tiles, where .. ": only a vine has tiles of its own")
     assert(stage:area_at(x, z) == top and stage:area_at(x, z + 1 + depth) == bottom,
         where .. ": climb does not stand between its two areas")
     for step = 1, depth do
-        assert(stage:area_at(x, z + step).level <= top.level - (top.level - bottom.level) * step / depth, where .. ": rock lies on the stairs at " .. x .. "," .. z + step)
+        local reached = vine and bottom.level or top.level - (top.level - bottom.level) * step / depth
+        assert(stage:area_at(x, z + step).level <= reached, where .. ": rock lies on the climb at " .. x .. "," .. z + step)
     end
     climb.rows = climb.last_row - climb.first_row + 1
-    assert(climb.rows == top.level - bottom.level + (climb.kind == "slope" and depth or 0),
-        where .. ": climb's picture rows are not its drop")
+    local rows = options.tiles or top.level - bottom.level + (climb.kind == "slope" and depth or 0)
+    assert(climb.rows == rows, where .. ": climb's picture rows are not its drop")
     stage.climbs[#stage.climbs + 1] = climb
 end
 
@@ -140,17 +149,18 @@ function Parser.bridge(stage, row, where)
     stage.bridges[#stage.bridges + 1] = bridge
 end
 
--- One picture row of a mountain path, stretched over the world cells z0..z1 between grounds whose picture rows lie apart:
--- columns, row, cells, and the grounds at the path's north and south ends. The plan draws its steps, as unwalked ground.
+-- One picture row of a path, or `rows=N` of them, laid over the world cells z0..z1 between grounds whose picture rows lie apart:
+-- columns, first row, cells, and the grounds at the path's north and south ends. The plan draws its steps, as unwalked ground.
 function Parser.trail(stage, row, where)
     local x0, x1, z0, z1 = tonumber(row[2]), tonumber(row[3]), tonumber(row[5]), tonumber(row[6]) + 1
     local north, south = assert(stage.areas[row[7]], where), assert(stage.areas[row[8]], where)
+    local rows = tonumber((row[9] or "rows=1"):match("^rows=(%d+)$"))
     for x = x0, x1 do
         for z = z0, z1 - 1 do
             local area = stage:area_at(x, z)
             assert(area and area.kind == "rock", where .. ": the trail crosses no ground of its own at " .. x .. "," .. z)
         end
-        stage.trails[#stage.trails + 1] = { x = x, row = tonumber(row[4]), z0 = z0, z1 = z1, north = north, south = south }
+        stage.trails[#stage.trails + 1] = { x = x, row = tonumber(row[4]), rows = rows, z0 = z0, z1 = z1, north = north, south = south }
     end
 end
 

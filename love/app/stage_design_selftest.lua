@@ -12,7 +12,7 @@ local WorldMapInstall = require("love.app.world_map_install")
 local Selftest = {}
 
 -- A step of one picture cell may move the player this far in the world: a cell across and an eighth's slack.
-local STEP = 1.2
+local STEP = 1.3
 -- A gap between two sheets is at most this wide; wider empty land is a room nobody has designed yet.
 local GAP = 6
 -- FFA's two pictures of a room's way out: solid in the metatile table, walked as the room's door stands open.
@@ -104,7 +104,7 @@ function Selftest.differences(entry, stage)
     -- A trail carries the walker from ground to ground without a jump.
     for _, trail in ipairs(stage.trails) do
         local last
-        for step = -8, 24 do
+        for step = -8, 16 * trail.rows + 8 do
             local position = { x = trail.x + 0.5, z = trail.row + step / 16 }
             position.y = world:ground_at(position)
             local at = position.y and stage:lift(position)

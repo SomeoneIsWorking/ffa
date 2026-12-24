@@ -238,9 +238,11 @@ function Stage:_walk()
         end
     end
     for _, trail in ipairs(self.trails) do
-        local at = key(trail.x, trail.row)
-        assert(not self.walk[at], string.format("%s: a trail crosses walked ground at %d,%d", self.name, trail.x, trail.row))
-        self.walk[at] = { area = trail.north, level = trail.north.level, trail = trail }
+        for row = trail.row, trail.row + trail.rows - 1 do
+            local at = key(trail.x, row)
+            assert(not self.walk[at], string.format("%s: a trail crosses walked ground at %d,%d", self.name, trail.x, row))
+            self.walk[at] = { area = trail.north, level = trail.north.level, trail = trail }
+        end
     end
     for _, bridge in ipairs(self.footbridges) do
         for x = bridge.x0, bridge.x1 do
@@ -441,13 +443,20 @@ function Stage:lift(position)
     end
     local trail = walked.trail
     if trail then
-        local z = trail.z0 + (trail.z1 - trail.z0) * (position.z - trail.row)
+        local z = trail.z0 + (trail.z1 - trail.z0) * (position.z - trail.row) / trail.rows
         return { x = position.x, y = self:trail_height(trail, z), z = z }
     end
     local climb = walked.climb
     if climb then
         local drop = climb.top.level - climb.bottom.level
-        local down = (position.z - climb.first_row) * drop / climb.rows
+        local along, hangs = position.z - climb.first_row, climb.rows
+        if climb.kind == "vine" and climb.depth > 0 then
+            hangs = climb.rows - 1
+            if along > hangs then
+                return { x = position.x, y = climb.bottom.level, z = climb.z + 1 + climb.depth * (along - hangs) }
+            end
+        end
+        local down = along * drop / hangs
         return { x = position.x, y = climb.top.level - down, climbing = true, on_vine = climb.kind == "vine" or nil,
             z = climb.z + 1 + (climb.kind == "vine" and CLIMB_GAP * math.min(1, 2 * down, 2 * (drop - down))
                 or climb.run * down / drop) }

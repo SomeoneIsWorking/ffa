@@ -6,6 +6,7 @@ local StageBends = {}
 
 -- How far a square corner is rounded, in cells. At a half the middle of every side keeps its area.
 local ROUNDED = 0.5
+local OPPOSITE = { ne = "sw", sw = "ne", nw = "se", se = "nw" }
 local HALF_ROOT = math.sqrt(0.5)
 -- What a face of natural rock is made of. A quay of planks or dressed stone keeps its corners.
 local ROCK_FACES = { [0x41] = true, [0x42] = true }
@@ -51,17 +52,19 @@ local function plain(stage, x, z)
     return stage:cell_beyond(x, z) == cell and cell or nil
 end
 
--- A square corner: the one cell of four that is not what the others are. The cell over the corner may be cut at its far side, as
--- in the bend of a river.
+-- A square corner: the one cell of four that is not what the others are. The cell over the corner may be cut: at its far side, as in
+-- the bend of a river, or at the corner itself, as where a cliff's foot meets the bank.
 local function square_bend(field, x, z, cell)
     local stage = field.stage
     if not natural(cell.area) or field.works[Stage.key(x, z)] then return false end
     for name, corner in pairs(Stage.CORNERS) do
         local cx, cz = corner[1], corner[2]
         local side, end_, over = plain(stage, x + cx, z), plain(stage, x, z + cz), plain(stage, x + cx, z + cz)
-        if side and end_ and over and not side.corner and not end_.corner and (not over.corner or over.corner == name)
-            and side.area.level == end_.area.level and over.area.level == side.area.level
-            and wet(side.area) == wet(end_.area) and wet(over.area) == wet(side.area) and shore(cell.area, side.area) and natural(side.area)
+        local across = over and (over.corner == OPPOSITE[name] and over.cut or over.area)
+        if side and end_ and over and not side.corner and not end_.corner
+            and (not over.corner or over.corner == name or over.corner == OPPOSITE[name])
+            and side.area.level == end_.area.level and across.level == side.area.level
+            and wet(side.area) == wet(end_.area) and wet(across) == wet(side.area) and shore(cell.area, side.area) and natural(side.area)
             and natural(end_.area) then
             return { corner = corner, size = ROUNDED, area = cell.area, cut = side.area, first = 1, last = 1 }
         end
