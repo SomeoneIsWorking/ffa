@@ -29,6 +29,7 @@
 
 local Audio = require("love.game.audio")
 local AudioSink = require("love.game.audio_sink")
+local WoodSounds = require("love.game.wood_sounds")
 
 local Session = {}
 Session.__index = Session
@@ -146,6 +147,14 @@ end
 -- Dispatch one set_music request. The music programs are not ported, so with no music voice this
 -- records the request and reports voice = "no_music_voice"; the source rule that issued it still
 -- succeeds, which is what the product does today.
+-- One of our own sounds, which no channel of the game's machine plays (love/game/wood_sounds.lua).
+function Session:sample(name)
+    self.own = self.own or {}
+    self.own[name] = self.own[name] or WoodSounds[name]()
+    self:_record("sample", name)
+    return self.sink:one_shot(self.own[name], WoodSounds.RATE)
+end
+
 function Session:music_request(music_id)
     if not is_byte(music_id) then
         return failure("music request must be an unsigned byte")

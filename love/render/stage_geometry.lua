@@ -10,6 +10,7 @@ local StageChasm = require("love.render.stage_chasm")
 local StageCastle = require("love.render.stage_castle")
 local StageCave = require("love.render.stage_cave")
 local StageCrag = require("love.render.stage_crag")
+local StageFelling = require("love.render.stage_felling")
 local StageForest = require("love.render.stage_forest")
 local StageFootbridge = require("love.render.stage_footbridge")
 local StageLogBridge = require("love.render.stage_log_bridge")
@@ -182,7 +183,6 @@ function Builder:vertex(id, x, y, z, u, v, light, vertices, sway)
 end
 
 function Builder:bend(x, z) return StageBends.at(self, x, z) end
-
 function Builder:top(x, z, cell, area)
     -- The brink and the foot of a fall the hero is dropped down are ground to the story and water to the eye.
     if area.kind == "water" or area.growth == "flood" then
@@ -498,10 +498,11 @@ function Builder:dressing(art)
     if art.base then
         self:each_walked(function(x, row, z, area)
             local tile = TerrainArtGeometry.source_metatile(art, x, row)
-            local rises = StageMasonry.changed(self, tile)
-            if tile ~= TerrainArtGeometry.source_metatile(art.base, x, row) and rises then
-                rises(self, { x = x, z = z, y = area.level }, vertices)
-            elseif tile ~= TerrainArtGeometry.source_metatile(art.base, x, row) and not StageMasonry.sealed(self.stage, x, z) then
+            if tile == TerrainArtGeometry.source_metatile(art.base, x, row) then return end
+            local rises, felled = StageMasonry.changed(self, tile), StageFelling.stump_of(self.stage, x, z, tile)
+            if rises then rises(self, { x = x, z = z, y = area.level }, vertices)
+            elseif felled then StageFelling.stump(self, felled, vertices)
+            elseif not StageMasonry.sealed(self.stage, x, z) then
                 local function corner(along, down)
                     self:vertex(self.own + tile, x + along, area.level + 1 / 128, z + down, along, down,
                         self:light(x + 0.5, area.level, z + 0.5), vertices)

@@ -1,0 +1,142 @@
+-- A felled tree on its way: it shivers under the axe, topples, lies a moment and goes in a puff of leaves (love/game/tree_felling.lua
+-- says when). It is the very tree that stood there. And the stump it leaves: low and broad on its roots, the cut pale with a ring.
+local StageModels = require("love.render.stage_models")
+local TreeFelling = require("love.game.tree_felling")
+
+local StageFelling = {}
+
+local PICTURES = StageModels.PICTURES
+local painted, chance, scaled = StageModels.painted, StageModels.chance, StageModels.scaled
+-- FFA's stump, and the wood of its planks.
+StageFelling.STUMP = 0x01
+local WOOD = PICTURES.bridge
+local FELLED = { tree = true, fellable = true }
+local LYING, LEAVES, CHIPS, LENGTH = math.pi / 2 - 0.12, 44, 11, 1.9
+-- A picture's pixel.
+local PIXEL = 1 / 16
+
+-- Whether FFA's stump at a cell is that of a tree the stage has there.
+function StageFelling.stump_of(stage, x, z, tile)
+    local plant = tile == StageFelling.STUMP and stage.plant_cells[z * 65536 + x]
+    return plant and FELLED[plant.kind] and plant or nil
+end
+
+function StageFelling.stump(builder, plant, vertices)
+    local x, z, y = plant.x + 0.5, plant.z + 0.58, plant.y
+    local light, turn = builder:light(x, y + 0.3, z + 0.3), chance(plant.x, plant.z, 501) * math.pi
+    local sides, high = 10, 0.2
+    local function rim(index, out, up)
+        local angle = turn + index * 2 * math.pi / sides
+        -- Every third corner runs out into a root.
+        local reach = out * (up == 0 and (index % 3 == 0 and 1.5 or 1.12) or 1)
+        return { x + math.cos(angle) * reach, y + up, z + math.sin(angle) * reach * 0.85 }
+    end
+    for side = 0, sides - 1 do
+        local middle = turn + (side + 0.5) * 2 * math.pi / sides
+        if math.sin(middle) > -0.3 then
+            painted(builder, WOOD, math.cos(middle) > 0.35 and 3 or 2, light, { rim(side, 0.3, 0), rim(side + 1, 0.3, 0), rim(side + 1, 0.27, high), rim(side, 0.27, high) }, vertices)
+        end
+        for ring, part in ipairs({ { 0.27, 2 }, { 0.225, 0 }, { 0.13, 2 }, { 0.095, 0 } }) do
+            local up = high + ring * 0.004
+            painted(builder, WOOD, part[2], scaled(light, 1.1), { rim(side, part[1], up), rim(side + 1, part[1], up), { x, y + up, z } }, vertices)
+        end
+    end
+end
+
+-- The tree of a chunk that is falling.
+function StageFelling.plant(chunk, tree)
+    for _, plant in ipairs(chunk.plants) do
+        if plant.x == tree.x and plant.row == tree.row and FELLED[plant.kind] then return plant end
+    end
+end
+
+-- How far it has gone over, in radians, and how much of it is left.
+local function posture(age)
+    if age < TreeFelling.STROKE then return 0.05 * math.sin(age * 2.2) * (1 - age / TreeFelling.STROKE), 1 end
+    if age < TreeFelling.LANDED then
+        local part = (age - TreeFelling.STROKE) / (TreeFelling.LANDED - TreeFelling.STROKE)
+        return LYING * part ^ 2.4, 1
+    end
+    local since = age - TreeFelling.LANDED
+    local over = LYING - 0.13 * math.abs(math.sin(since * 0.38)) * math.exp(-since * 0.16)
+    local left = age < TreeFelling.GOING and 1 or 1 - ((age - TreeFelling.GOING) / (TreeFelling.GONE - TreeFelling.GOING)) ^ 2
+    return over, left
+end
+
+-- The way it falls: from the axe, a little to one side, so that it is seen to fall when it goes straight from the camera.
+local function way_of(tree)
+    local aside = (chance(tree.x, tree.row, 502) > 0.5 and 1 or -1) * (tree.way_x == 0 and 0.62 or 0.18)
+    local x, z = tree.way_x - tree.way_z * aside, tree.way_z + tree.way_x * aside
+    local long = math.sqrt(x * x + z * z)
+    return x / long, z / long
+end
+
+-- A projection of things turned about the tree's foot by its fall.
+function StageFelling.projection(projection, tree, plant)
+    local over, left = posture(tree.age)
+    local way_x, way_z = way_of(tree)
+    local foot_x, foot_y, foot_z = plant.x + 0.5, plant.y + 0.1, plant.z + 0.58
+    local sin, cos = math.sin(over), math.cos(over)
+    -- Along the way and up turn into each other; across it nothing moves.
+    local turn = {
+        { 1 + (cos - 1) * way_x * way_x, sin * way_x, (cos - 1) * way_x * way_z },
+        { -sin * way_x, cos, -sin * way_z },
+        { (cos - 1) * way_x * way_z, sin * way_z, 1 + (cos - 1) * way_z * way_z },
+    }
+    local foot, moved = { foot_x, foot_y, foot_z }, {}
+    for row = 1, 3 do
+        local rest = foot[row]
+        for column = 1, 3 do
+            turn[row][column] = turn[row][column] * left
+            rest = rest - turn[row][column] * foot[column]
+        end
+        turn[row][4] = rest
+    end
+    for index, row in ipairs(projection.matrix) do
+        local out = { 0, 0, 0, row[4] }
+        for column = 1, 4 do
+            for axis = 1, 3 do out[column] = out[column] + row[axis] * turn[axis][column] end
+        end
+        moved[index] = out
+    end
+    return { matrix = moved }
+end
+
+local function speck(builder, id, number, light, x, y, z, size, vertices)
+    painted(builder, id, number, light, { { x - size, y - size, z }, { x + size, y - size, z }, { x + size, y + size, z }, { x - size, y + size, z } }, vertices)
+end
+
+-- Chips fly from the axe, and leaves from the boughs when they hit the ground and as the tree goes.
+function StageFelling.litter(builder, tree, plant)
+    local vertices, foot_x, ground, foot_z = {}, plant.x + 0.5, plant.y, plant.z + 0.58
+    local light = builder:light(foot_x, ground + 0.8, foot_z + 0.3)
+    local function thrown(age, salt, x, y, z, push, rise, fall)
+        local angle = chance(tree.x, salt, 511) * 2 * math.pi
+        local out = push * (0.4 + 0.6 * chance(tree.row, salt, 512)) * (1 - math.exp(-age * 0.09)) * 5
+        local high = y + rise * (0.5 + 0.5 * chance(salt, tree.x, 513)) * age - fall * age * age
+        return x + math.cos(angle) * out, math.max(ground + 0.05, high), z + math.sin(angle) * out * 0.7
+    end
+    for chip = 1, CHIPS do
+        local age = tree.age - 1
+        if age >= 0 and age < 26 then
+            local x, y, z = thrown(age, chip, foot_x - tree.way_x * 0.15, ground + 0.35, foot_z - tree.way_z * 0.15 + 0.1, 0.22, 0.11, 0.0046)
+            speck(builder, WOOD, chip % 3 == 0 and 2 or 0, light, x, y, z, PIXEL * 0.8, vertices)
+        end
+    end
+    local way_x, way_z = way_of(tree)
+    for leaf = 1, LEAVES do
+        local born = leaf % 2 == 0 and TreeFelling.LANDED - 1 or TreeFelling.GOING - 4 + leaf % 7
+        local age = tree.age - born
+        if age >= 0 then
+            local along = LENGTH * (0.25 + 0.75 * chance(leaf, tree.x, 514))
+            local x, y, z = thrown(age, leaf + 40, foot_x + way_x * along, ground + 0.25, foot_z + way_z * along, 0.2, 0.075, 0.0019)
+            -- They rock from side to side on their way down.
+            x = x + 0.07 * math.sin(age * 0.33 + leaf)
+            local size = PIXEL * (0.9 + 0.6 * chance(leaf, 3, 515)) * math.max(0, math.min(1, (TreeFelling.GONE - tree.age) / 8))
+            speck(builder, PICTURES.tree, 1 + leaf % 2, scaled(light, 0.85 + 0.15 * (leaf % 3)), x, y, z, size, vertices)
+        end
+    end
+    return vertices
+end
+
+return StageFelling

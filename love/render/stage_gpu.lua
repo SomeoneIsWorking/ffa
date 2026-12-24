@@ -2,6 +2,7 @@
 -- far off, in FFA's pictures and with moving water.
 local Kit = require("love.render.kit")
 local StageArt = require("love.render.stage_art")
+local StageFelling = require("love.render.stage_felling")
 local StageGeometry = require("love.render.stage_geometry")
 local StageWater = require("love.render.stage_water")
 local StatusPalette = require("love.render.status_palette")
@@ -153,6 +154,31 @@ function StageGpu:draw(projection, scheme, shades, copies)
     self:work_ahead(ahead)
 end
 
+-- The trees falling now (love/game/tree_felling.lua).
+function StageGpu:fell(trees) self.trees = trees end
+
+function StageGpu:draw_falling(chunk, image, projection)
+    for _, tree in ipairs(self.trees or {}) do
+        local plant = tree.map == self.map and not chunk.kit and StageFelling.plant(chunk, tree)
+        if plant then
+            local function draw(vertices, seen)
+                if #vertices == 0 then return end
+                local mesh = love.graphics.newMesh(WorldMeshGpu.vertex_format(true), vertices, "triangles", "stream")
+                mesh:setTexture(image)
+                self.program:draw(mesh, seen, { x = 0, y = 0, z = 0 }, "less")
+                mesh:release()
+            end
+            if not tree.vertices then
+                tree.vertices = {}
+                chunk:plant(plant, tree.vertices)
+                chunk:stand_on(tree.vertices, 1, plant.x + 0.5, plant.z + 0.5)
+            end
+            draw(tree.vertices, StageFelling.projection(projection, tree, plant))
+            draw(StageFelling.litter(chunk, tree, plant), projection)
+        end
+    end
+end
+
 function StageGpu:draw_view(view, scheme, shades)
     local projection, waters = view.projection, {}
     for _, chunk in ipairs(view.chunks) do
@@ -168,6 +194,7 @@ function StageGpu:draw_view(view, scheme, shades)
                 self.program:draw(chunk[name], projection, { x = 0, y = 0, z = 0 }, "less")
             end
         end
+        self:draw_falling(chunk, image, projection)
         waters[#waters + 1] = chunk.water
     end
     if #waters > 0 then

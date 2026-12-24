@@ -206,6 +206,14 @@ function LoveDevice:_keep_playing()
     end
 end
 
+function LoveDevice:one_shot(samples, rate, volume)
+    local data = love.sound.newSoundData(#samples, rate, 16, 1)
+    for index, sample in ipairs(samples) do data:setSample(index - 1, sample) end
+    local source = love.audio.newSource(data)
+    source:setVolume(volume)
+    return source:play()
+end
+
 function LoveDevice:set_volume(volume)
     if type(self.source.setVolume) ~= "function" then return { ok = true } end
     local ok, applied = pcall(self.source.setVolume, self.source, volume)
@@ -288,6 +296,12 @@ function AudioSink:feed(samples)
     self.delivered_samples = self.delivered_samples + count
     self.last_reason = ""
     return { ok = true, delivered = count, undelivered = 0, reason = "" }
+end
+
+-- Plays samples from -1 to 1 over whatever else sounds; false without a device or when muted.
+function AudioSink:one_shot(samples, rate)
+    if self.muted or not self:is_open() or not self.device.one_shot then return false end
+    return self.device:one_shot(samples, rate, self.volume)
 end
 
 function AudioSink:set_volume(volume)

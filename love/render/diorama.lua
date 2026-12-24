@@ -198,6 +198,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         local buried = stage and (stage.indoors or stage.gloom)
         local round, dim = base_ramp[buried and 4 or 2], buried and 0.55 or 1
         love.graphics.clear(round[1] * dim, round[2] * dim, round[3] * dim, 1, true, 1)
+        if scene.fell then scene:fell(presentation.felling and presentation.felling.falling or {}) end
         scene:draw(projection, scheme, background_shades, copies)
         if leaving then leaving.scene:draw(projection, scheme, background_shades) end
         if not sprite_gpu then sprite_gpu = SpriteGpu.new() end

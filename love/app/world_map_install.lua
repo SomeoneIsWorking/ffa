@@ -6,9 +6,18 @@
 local AttackObjectCollision = require("love.game.attack_object_tile_collision")
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local TileMutation = require("love.game.room_tile_mutation")
+local TreeFelling = require("love.game.tree_felling")
 local Walkability = require("love.world.walkability")
 
 local WorldMapInstall = {}
+
+-- What an axe has just cleared falls and sounds.
+local function fell(app, entry, room, command, mutation)
+    if not TreeFelling.felled(entry.collision.metatile_attributes[mutation.previous + 1]) then return end
+    app.tree_felling = app.tree_felling or TreeFelling.new(function(name) app.audio_session:sample(name) end)
+    app.tree_felling:strike(entry.map, room.x * 10 + command.x, room.z * 8 + command.y, app.simulation and app.simulation.facing,
+        not entry.world:kit_at(room.x * 10 + command.x, room.z * 8 + command.y))
+end
 
 function WorldMapInstall.install(app, entry)
     app.world_map = entry.map
@@ -26,8 +35,10 @@ function WorldMapInstall.install(app, entry)
     app.attack_collision = AttackObjectCollision.new(entry.world, entry.prop_collision, entry.collision and {
         attribute = attribute,
         set_tile = function(room, command)
-            return TileMutation.apply(entry.room_art_runtime, entry.collision.metatile_attributes, entry.world,
+            local changed = TileMutation.apply(entry.room_art_runtime, entry.collision.metatile_attributes, entry.world,
                 room, command)
+            if changed.ok then fell(app, entry, room, command, changed.mutation) end
+            return changed
         end })
     app.projectile_runtime:bind_world(entry.world, entry.prop_collision)
     if app.simulation then
