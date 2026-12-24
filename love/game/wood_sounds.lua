@@ -1,5 +1,5 @@
 -- The sounds of an axe in a tree. FFA has none, so these are our own, made the way its machine would: a square wave and shifted
--- noise, sixteen steps of loudness.
+-- noise, sixteen steps of loudness. Only the chop is no machine's: a square wave blips where wood should knock.
 local WoodSounds = {}
 
 WoodSounds.RATE = 22050
@@ -38,12 +38,24 @@ end
 
 local function step(loudness) return math.floor(math.max(0, math.min(1, loudness)) * 15 + 0.5) / 15 end
 
--- The blade bites: a click, then the hollow knock of the trunk.
+-- What a struck trunk rings with: pitch, loudness, and how fast each dies. They are no chord, so it knocks and does not sing.
+local TRUNK = { { 118, 0.50, 34 }, { 287, 0.42, 48 }, { 463, 0.34, 62 }, { 811, 0.20, 85 }, { 1290, 0.12, 120 } }
+
+-- The blade bites with a crack, the trunk knocks, dull and short, and a few splinters tear.
 function WoodSounds.chop()
-    local bite, knock = noise(true), square()
-    return sound(0.17, function(at)
-        return bite(9000 - 40000 * at) * 0.42 * step(1 - at / 0.045)
-            + knock(150 + 190 * math.exp(-at * 45)) * 0.36 * step(math.max(0, 1 - at / 0.16) ^ 1.6)
+    local crack, tear = noise(false), noise(false)
+    local dull, last = 0, 0
+    return sound(0.2, function(at)
+        -- The crack loses its hiss: only its body is wood.
+        dull = dull + (crack(11000) - dull) * 0.34
+        local knock = 0
+        for _, tone in ipairs(TRUNK) do knock = knock + tone[2] * math.exp(-at * tone[3]) * math.sin(2 * math.pi * tone[1] * at) end
+        local splinter = 0
+        for _, when in ipairs({ 0.034, 0.052, 0.081 }) do
+            if at >= when then splinter = math.max(splinter, math.exp(-(at - when) * 260) * (1 - when * 7)) end
+        end
+        last = last + (tear(8000) - last) * 0.5
+        return (dull * 0.95 * math.exp(-at * 95) + knock * 0.8 + last * 0.22 * splinter) * math.min(1, (0.2 - at) / 0.03)
     end)
 end
 

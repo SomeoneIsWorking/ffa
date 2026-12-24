@@ -19,3 +19,6 @@ The user (2026-12-24): "we can chop trees, I want some animation and sound for t
 - Crystals and bones an axe breaks in caves and towers give the knock alone.
 
 Seen in the scene `felling-104-100-east-TICKS`; tested by `love/game/tree_felling_selftest.lua`.
+
+The user on the sounds: "Tree falling sound is ok but chopping isnt". The chop's sliding square wave blipped. It is now a crack without
+hiss, a short knock of the trunk (tones that form no chord) and a few splinters; the crash is unchanged.
