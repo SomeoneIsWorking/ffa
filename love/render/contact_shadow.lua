@@ -1,5 +1,6 @@
--- A soft oval under each standing actor, so a billboard reads as resting on the diorama. It darkens
--- the ground with the scene ramp's darkest shade at partial opacity; it never adds a new hue.
+-- Outside hand-designed places, which have love/render/sun_shadow.lua: a soft oval under each standing actor, so a billboard
+-- reads as resting on the diorama. It darkens the ground with the scene ramp's darkest shade at partial opacity; it never adds
+-- a new hue.
 local WorldMeshGpu = require("love.render.world_mesh_gpu")
 
 local ContactShadow = {}

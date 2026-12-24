@@ -1,10 +1,13 @@
 -- The GPU side of a hand-designed stage: its chunks, built as the camera nears them and dropped once it is
 -- far off, in FFA's pictures and with moving water.
 local Kit = require("love.render.kit")
+local Projection = require("love.render.projection")
 local StageArt = require("love.render.stage_art")
+local StageCurtains = require("love.render.stage_curtains")
 local StageFelling = require("love.render.stage_felling")
 local StageGeometry = require("love.render.stage_geometry")
 local StageWater = require("love.render.stage_water")
+local SunShadow = require("love.render.sun_shadow")
 local StatusPalette = require("love.render.status_palette")
 local TerrainArtGpu = require("love.render.terrain_art_gpu")
 local WorldMeshGpu = require("love.render.world_mesh_gpu")
@@ -20,6 +23,7 @@ local SPARE_SECONDS = 0.003
 local STANDING = 5
 -- World units of depth the frame's own height adds to the stage's.
 local FRAME_DEPTH = 40
+local HERE = { x = 0, y = 0, z = 0 }
 
 -- `outdoor` is the overworld's art, whose pictures every outdoor place is built of.
 function StageGpu.new(stage, art, outdoor)
@@ -27,7 +31,7 @@ function StageGpu.new(stage, art, outdoor)
     local field = StageGeometry.field(stage, pictures)
     return setmetatable({ map = stage.map, indoors = stage.indoors, kit = stage.kit, colours = stage.kit and Kit.colours(stage), field = field, atlas = field.atlas, images = {},
         chunks = stage.kit and { Kit.chunk(field) } or StageGeometry.chunks(field),
-        program = WorldMeshGpu.new(true, true), water = StageWater.new(stage.kit and outdoor or pictures),
+        program = WorldMeshGpu.new(true, true, true), caster = WorldMeshGpu.new(true, true), plain = WorldMeshGpu.new(), water = StageWater.new(stage.kit and outdoor or pictures),
         depth_extent = 2 * (field.highest - field.block_bottom) + FRAME_DEPTH }, StageGpu)
 end
 
@@ -68,6 +72,15 @@ function StageGpu:dress_chunk(chunk)
     chunk.dressed = self.art
 end
 
+local function cells_of(chunk)
+    if not chunk.kit then return chunk.cells end
+    local cells = {}
+    for z = chunk.z0, chunk.z1 - 1 do
+        for x = chunk.x0, chunk.x1 - 1 do cells[#cells + 1] = { x = x, z = z } end
+    end
+    return cells
+end
+
 local function build(chunk, pause, art)
     if chunk.kit then
         Kit.build(chunk, art, pause)
@@ -76,12 +89,14 @@ local function build(chunk, pause, art)
     chunk.water = StageWater.mesh(StageWater.vertices(chunk, pause))
     chunk.mesh = #chunk.solid > 0
         and love.graphics.newMesh(WorldMeshGpu.vertex_format(true), chunk.solid, "triangles", "static") or nil
+    local curtains = StageCurtains.vertices(chunk, cells_of(chunk), chunk.block_bottom, pause)
+    chunk.curtains = #curtains > 0 and love.graphics.newMesh(WorldMeshGpu.vertex_format(), curtains, "triangles", "static") or nil
     chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet = nil, nil, nil, nil
     chunk.built = true
 end
 
 local function drop(chunk)
-    for _, name in ipairs({ "mesh", "water", "plant_mesh" }) do
+    for _, name in ipairs({ "mesh", "water", "plant_mesh", "curtains" }) do
         if chunk[name] then chunk[name]:release() end
         chunk[name] = nil
     end
@@ -133,31 +148,71 @@ function StageGpu:work_ahead(ahead)
     end
 end
 
--- `copies` are the shifts at which the land shows a second time, over the edge of the round overworld.
-function StageGpu:draw(projection, scheme, shades, copies)
-    local views, ahead = { { projection = projection, chunks = {} } }, {}
-    for _, shift in ipairs(copies or {}) do views[#views + 1] = { projection = projection:moved(shift), chunks = {} } end
+-- What a chunk needs before it is drawn or casts a shadow.
+function StageGpu:ready(chunk)
+    if self.work and self.work.chunk == chunk then self.work = nil end
+    -- A dungeon room is built of its live tiles and built anew when one of them changes.
+    if chunk.kit and chunk.built and chunk.kit_key ~= Kit.key(chunk, self.art) then drop(chunk) end
+    if not chunk.built then build(chunk, nil, self.art) end
+    if not chunk.kit then self:dress_chunk(chunk) end
+end
+
+-- All a chunk may fill, where it lies in a view.
+local function box_of(chunk, shift)
+    return { x0 = chunk.x0 + shift.x, x1 = chunk.x1 + shift.x, z0 = chunk.z0 + shift.z, z1 = chunk.z1 + shift.z,
+        low = chunk.low + shift.y, high = chunk.high + shift.y + STANDING }
+end
+
+-- What of the stage this frame shows, before any of it is drawn. `copies` are the shifts at which the land shows a second time, over
+-- the edge of the round overworld. What shows is added to `footprints`, under `light` (love/render/sun_shadow.lua).
+function StageGpu:look(projection, copies, light, footprints)
+    self.views = { { projection = projection, shift = { x = 0, y = 0, z = 0 }, chunks = {} } }
+    for _, shift in ipairs(copies or {}) do
+        self.views[#self.views + 1] = { projection = projection:moved(shift), shift = shift, chunks = {} }
+    end
+    self.ahead = {}
     for _, chunk in ipairs(self.chunks) do
         local away = math.huge
-        for _, view in ipairs(views) do
+        for _, view in ipairs(self.views) do
             local off = distance(chunk, view.projection)
-            if off <= FRAME then view.chunks[#view.chunks + 1] = chunk end
+            if off <= FRAME then
+                view.chunks[#view.chunks + 1] = chunk
+                footprints[#footprints + 1] = SunShadow.footprint(light, projection, box_of(chunk, view.shift))
+            end
             away = math.min(away, off)
         end
         if away > FRAME and away <= AHEAD then
-            ahead[#ahead + 1] = { chunk = chunk, distance = away }
+            self.ahead[#self.ahead + 1] = { chunk = chunk, distance = away }
         elseif away > DROPPED and chunk.built then
             drop(chunk)
         end
     end
-    for _, view in ipairs(views) do self:draw_view(view, scheme, shades) end
-    self:work_ahead(ahead)
+end
+
+-- Draws all whose shadow can fall in the frame, as the sun sees it.
+function StageGpu:cast(sun_view, scheme, shades)
+    for _, view in ipairs(self.views) do
+        local seen = Projection.moved(sun_view, view.shift)
+        for _, chunk in ipairs(self.chunks) do
+            if SunShadow.reaches(sun_view.light, box_of(chunk, view.shift), sun_view.footprints) then
+                self:ready(chunk)
+                self:draw_chunk(chunk, self:image(chunk.sheet, scheme, shades), seen, self.caster)
+                if chunk.curtains then self.plain:draw(chunk.curtains, seen, HERE, "less") end
+            end
+        end
+    end
+end
+
+-- Draws what `look` found, lit by `sun`.
+function StageGpu:draw(scheme, shades, sun)
+    for _, view in ipairs(self.views) do self:draw_view(view, scheme, shades, sun) end
+    self:work_ahead(self.ahead)
 end
 
 -- The trees and leaves falling now (love/game/tree_felling.lua).
 function StageGpu:fell(trees) self.trees = trees end
 
-function StageGpu:draw_falling(chunk, image, projection)
+function StageGpu:draw_falling(chunk, image, projection, program)
     for _, tree in ipairs(self.trees or {}) do
         local plant = tree.map == self.map and not chunk.kit and StageFelling.plant(chunk, tree)
         if plant then
@@ -165,7 +220,7 @@ function StageGpu:draw_falling(chunk, image, projection)
                 if #vertices == 0 then return end
                 local mesh = love.graphics.newMesh(WorldMeshGpu.vertex_format(true), vertices, "triangles", "stream")
                 mesh:setTexture(image)
-                self.program:draw(mesh, seen, { x = 0, y = 0, z = 0 }, "less")
+                program:draw(mesh, seen, HERE, "less")
                 mesh:release()
             end
             if not tree.vertices then
@@ -184,22 +239,24 @@ function StageGpu:draw_falling(chunk, image, projection)
     end
 end
 
-function StageGpu:draw_view(view, scheme, shades)
-    local projection, waters = view.projection, {}
-    for _, chunk in ipairs(view.chunks) do
-        if self.work and self.work.chunk == chunk then self.work = nil end
-        -- A dungeon room is built of its live tiles and built anew when one of them changes.
-        if chunk.kit and chunk.built and chunk.kit_key ~= Kit.key(chunk, self.art) then drop(chunk) end
-        if not chunk.built then build(chunk, nil, self.art) end
-        if not chunk.kit then self:dress_chunk(chunk) end
-        local image = self:image(chunk.sheet, scheme, shades)
-        for _, name in ipairs({ "mesh", "plant_mesh" }) do
-            if chunk[name] then
-                chunk[name]:setTexture(image)
-                self.program:draw(chunk[name], projection, { x = 0, y = 0, z = 0 }, "less")
-            end
+-- A chunk's solid things, seen by the camera or by the sun.
+function StageGpu:draw_chunk(chunk, image, projection, program)
+    for _, name in ipairs({ "mesh", "plant_mesh" }) do
+        if chunk[name] then
+            chunk[name]:setTexture(image)
+            program:draw(chunk[name], projection, HERE, "less")
         end
-        self:draw_falling(chunk, image, projection)
+    end
+    self:draw_falling(chunk, image, projection, program)
+end
+
+function StageGpu:draw_view(view, scheme, shades, sun)
+    local projection, waters = view.projection, {}
+    local sun_matrix = Projection.moved(sun, view.shift).matrix
+    self.program:light(sun, sun_matrix)
+    for _, chunk in ipairs(view.chunks) do
+        self:ready(chunk)
+        self:draw_chunk(chunk, self:image(chunk.sheet, scheme, shades), projection, self.program)
         waters[#waters + 1] = chunk.water
     end
     if #waters > 0 then
@@ -207,13 +264,13 @@ function StageGpu:draw_view(view, scheme, shades)
         local colors = StatusPalette.colors(scheme:class_ramp(self.map, class), shades)
         local ramp = {}
         for number = 0, 3 do ramp[number + 1] = StatusPalette.resolve(colors, number) end
-        self.water:draw(waters, projection, ramp, love.timer.getTime())
+        self.water:draw(waters, projection, ramp, love.timer.getTime(), sun, sun_matrix)
     end
 end
 
 function StageGpu:release()
     for _, chunk in ipairs(self.chunks) do drop(chunk) end
-    self.program:release()
+    for _, name in ipairs({ "program", "caster", "plain" }) do self[name]:release() end
     self.water:release()
     for _, image in pairs(self.images) do image:release() end
 end

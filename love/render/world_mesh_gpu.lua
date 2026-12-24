@@ -1,3 +1,5 @@
+local SunShadow = require("love.render.sun_shadow")
+
 local WorldMeshGpu = {}
 WorldMeshGpu.__index = WorldMeshGpu
 
@@ -39,6 +41,7 @@ local SWAYING_POSITION = [[
 extern mat4 authored_projection;
 extern vec3 authored_origin;
 extern float wind_time;
+varying vec3 stands_at;
 
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
@@ -47,7 +50,24 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
     float gust = 0.6 + 0.4 * sin(wind_time * 0.37 + at.x * 0.21);
     at.x += sway * gust * 0.22 * sin(wind_time * 1.9 + at.x * 0.9 + at.z * 0.6);
     at.y -= sway * gust * 0.05 * sin(wind_time * 2.3 + at.x * 1.7);
+    stands_at = at;
     return authored_projection * vec4(at, 1.0);
+}
+#endif
+]]
+
+-- A figure's sheet stands up to the camera, taller than the figure is, so a point's light is asked for
+-- at its true height, and a little toward the sun, so that its own shadow does not fall on it.
+local FIGURE_POSITION = [[
+#ifdef VERTEX
+extern mat4 authored_projection;
+extern vec3 authored_origin;
+varying vec3 stands_at;
+
+vec4 position(mat4 transform_projection, vec4 vertex_position)
+{
+    stands_at = authored_origin + vec3(vertex_position.x * 0.3, vertex_position.y * 0.6, 0.0);
+    return authored_projection * vec4(vertex_position.xyz + authored_origin, 1.0);
 }
 #endif
 ]]
@@ -57,6 +77,28 @@ vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_coords)
 {
     return color;
 }
+]]
+
+local FIGURE_EFFECT = "#ifdef PIXEL\n" .. SunShadow.GLSL .. [[
+varying vec3 stands_at;
+vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_coords)
+{
+    return vec4(color.rgb * mix(sun_shade, vec3(1.0), sun_reaches(stands_at + sun_toward * 0.5)), color.a);
+}
+#endif
+]]
+
+local SUNLIT_EFFECT = "#ifdef PIXEL\n" .. SunShadow.GLSL .. [[
+varying vec3 stands_at;
+extern float opaque;
+vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_coords)
+{
+    vec3 normal = faces(stands_at);
+    vec4 texel = Texel(texture, texture_coords);
+    if (texel.a < 0.5) discard;
+    return vec4(texel.rgb * color.rgb * sunlight(stands_at, normal), texel.a * max(color.a, opaque));
+}
+#endif
 ]]
 
 local TEXTURED_EFFECT = [[
@@ -76,11 +118,17 @@ function WorldMeshGpu.vertex_format(textured)
     return textured and LEGACY_TEXTURED_FORMAT or LEGACY_VERTEX_FORMAT
 end
 
--- `swaying` moves the vertices of plants in the wind.
-function WorldMeshGpu.new(textured, swaying)
-    return setmetatable({ textured = textured, swaying = swaying,
-        shader = love.graphics.newShader((swaying and SWAYING_POSITION or SHADER_POSITION)
-        .. (textured and TEXTURED_EFFECT or COLOR_EFFECT)) }, WorldMeshGpu)
+-- `swaying` moves the vertices of plants in the wind; `sunlit` lights what is drawn by love/render/sun_shadow.lua.
+function WorldMeshGpu.new(textured, swaying, sunlit)
+    local place = swaying and SWAYING_POSITION or sunlit and FIGURE_POSITION or SHADER_POSITION
+    local paint = sunlit and (textured and SUNLIT_EFFECT or FIGURE_EFFECT) or textured and TEXTURED_EFFECT or COLOR_EFFECT
+    return setmetatable({ textured = textured, swaying = swaying, sunlit = sunlit,
+        shader = love.graphics.newShader(place .. paint) }, WorldMeshGpu)
+end
+
+-- The sun a sunlit program draws under from here on; `matrix` is the sun's for this view's land.
+function WorldMeshGpu:light(sun, matrix)
+    sun:send(self.shader, matrix)
 end
 
 -- `write_depth` false draws a translucent overlay that must not hide what is drawn after it.

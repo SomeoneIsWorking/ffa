@@ -1,5 +1,5 @@
 -- The mesh of a hand-designed stage (love/world/stage.lua): one tile block per cell showing FFA's own
--- pictures, with sunlight baked into the vertices. The camera looks due north and down, so only tops,
+-- pictures, with the dark of corners baked into the vertices. The camera looks due north and down, so only tops,
 -- south faces and angled faces are built. A stage is built in chunks, which share one field: its heights,
 -- pictures and light. What stands on it is love/render/stage_models.lua.
 local Stage = require("love.world.stage")
@@ -56,23 +56,16 @@ local HEM = 1 / 16
 -- The row of a picture a brink is lined with.
 local BRINK_ROW = 10.5 / 16
 
--- Each cell's top is this many squares across, so a shadow can cross it.
+-- Each cell's top is this many squares across, so the dark of a corner can fade across it.
 local SQUARES = 4
 -- The diorama's block reaches this far below its lowest ground.
 local BLOCK_DEPTH = 2
--- Sunlight comes from the west and a little from the camera's side, as FFA shades its cliffs: per unit
--- travelled toward the sun, and how far it climbs. Several nearby suns soften the shadow's edge.
-local SUNS = { { -0.92, 0.30, 0.95 }, { -0.90, 0.40, 1.05 }, { -0.94, 0.22, 1.15 }, { -0.88, 0.34, 1.30 } }
-local SUN_STEP, SUN_STEPS = 0.2, 45
-local SAMPLES = 8
 -- A chunk is this many cells square: small enough to build in a few frames, large enough to draw few of them.
 local CHUNK = 8
 local TALLEST_ROOF = 4
 -- How far the stones of a cliff stand out of it, and how many steps a tile of it is modelled in.
 local RELIEF, STONES = 0.13, 4
-local SHADOW = { 0.62, 0.65, 0.70 }
 local CORNER_DARKNESS, CORNER_REACH = 0.30, 0.3
-local PLANT_SHADE, PLANT_RADIUS = 0.35, 0.5
 
 local Builder = {}
 Builder.__index = Builder
@@ -108,49 +101,11 @@ function Builder:stairs_at(x, z)
     return self.stairs[Stage.key(x, z)] ~= nil
 end
 
--- A cell's heights at SAMPLES points a side, for the many rays sunlight takes; false off the plan.
-function Builder:sampled(cell_x, cell_z)
-    local at = Stage.key(cell_x, cell_z)
-    local heights = self.samples[at]
-    if heights == nil then
-        heights = self.stage.cells[at] ~= nil and {}
-        for index = 0, heights and SAMPLES * SAMPLES - 1 or -1 do
-            heights[index + 1] = self:height(cell_x + (index % SAMPLES + 0.5) / SAMPLES,
-                cell_z + (math.floor(index / SAMPLES) + 0.5) / SAMPLES)
-        end
-        self.samples[at] = heights
-    end
-    return heights
-end
-
--- Whether nothing stands between a point and one of the suns.
-function Builder:sunlit(x, y, z, sun)
-    local floor, highest = math.floor, self.highest
-    local last_x, last_z, heights
-    for step = 1, SUN_STEPS do
-        local travelled = step * SUN_STEP
-        local ray = y + sun[3] * travelled + 0.02
-        if ray >= highest then return true end
-        local at_x, at_z = x + sun[1] * travelled, z + sun[2] * travelled
-        local cell_x, cell_z = floor(at_x), floor(at_z)
-        if cell_x ~= last_x or cell_z ~= last_z then
-            last_x, last_z, heights = cell_x, cell_z, self:sampled(cell_x, cell_z)
-            if not heights then return true end
-        end
-        if heights[floor((at_z - cell_z) * SAMPLES) * SAMPLES + floor((at_x - cell_x) * SAMPLES) + 1] > ray then return false end
-    end
-    return true
-end
-
--- How light a point is, as a colour: open sky, sun, corners and plants.
+-- How light a point is, as a colour, before the sun and its shadows (love/render/sun_shadow.lua): open sky and corners.
 function Builder:light(x, y, z)
     if self.stage.indoors then return StageFurniture.light(self, x, y, z) end
     if self.stage.gloom then return StageHeights.gloom(self, x, y, z) end
     y = y + self.stage:rise(x, z)
-    local lit = 0
-    for _, sun in ipairs(SUNS) do
-        if self:sunlit(x, y, z, sun) then lit = lit + 1 / #SUNS end
-    end
     local walls = 0
     for step = 0, 7 do
         local angle = step * math.pi / 4
@@ -158,21 +113,7 @@ function Builder:light(x, y, z)
         if height > y + 0.3 then walls = walls + 1 / 8 end
     end
     local shade = (1 - CORNER_DARKNESS * walls * 2) * StageChasm.daylight(y, self:height(x, z))
-    -- A plant shades the ground at its foot, so only the cells just north-west of the point matter.
-    local plants = self.stage.plant_cells
-    for plant_z = math.floor(z - 0.8 - PLANT_RADIUS), math.floor(z - 0.8 + PLANT_RADIUS) do
-        for plant_x = math.floor(x - 0.6 - PLANT_RADIUS), math.floor(x - 0.6 + PLANT_RADIUS) do
-            local plant = plants[Stage.key(plant_x, plant_z)]
-            if plant and math.abs(plant.y - y) < 0.1 then
-                local dx, dz = x - (plant.x + 0.6), z - (plant.z + 0.8)
-                local distance = math.sqrt(dx * dx + 3 * dz * dz)
-                if distance < PLANT_RADIUS then shade = shade * (1 - PLANT_SHADE * (1 - distance / PLANT_RADIUS)) end
-            end
-        end
-    end
-    local colour = {}
-    for channel = 1, 3 do colour[channel] = shade * (SHADOW[channel] + (1 - SHADOW[channel]) * lit) end
-    return colour
+    return { shade, shade, shade }
 end
 
 -- `sway` is how far the wind moves the vertex, 0 to 1.
@@ -521,7 +462,7 @@ function StageGeometry.field(stage, art)
     -- The outdoor pictures are map $00's own; a room's furniture uses its whole pictures.
     local atlas = stage.indoors and TerrainArtGeometry.atlas(art) or TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS,
         StageGeometry.LIGHTENED)
-    local field = { stage = stage, atlas = atlas, metatiles = art.metatiles, samples = {}, huts = {}, castles = {}, masses = StageMasonry.masses(stage), stairs = {},
+    local field = { stage = stage, atlas = atlas, metatiles = art.metatiles, huts = {}, castles = {}, masses = StageMasonry.masses(stage), stairs = {},
         fall_faces = {}, falls = {}, caves = {}, inks = {}, bends = {}, own = art.own or 0 }
     field.works = StageBends.works(field)
     local lowest, highest = math.huge, -math.huge

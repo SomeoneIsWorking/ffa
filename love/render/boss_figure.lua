@@ -45,8 +45,8 @@ local function figures(parts)
     return groups
 end
 
--- What to draw: { item, pose, anchor } from the back object to the front one (a lower object number is in
--- front on the Game Boy), and the feet that cast shadows. `anchor_at(position)` is the world's own rule.
+-- What to draw: { item, pose, anchor, foot } from the back object to the front one (a lower object number is in
+-- front on the Game Boy), and the feet that stand on the ground; `foot` is the middle of a sprite's figure there. `anchor_at(position)` is the world's own rule.
 function BossFigure.layout(runtime, anchor_at)
     if runtime.trailing == nil then runtime.trailing = trails(runtime.definition) end
     local sprites, feet = {}, {}
@@ -63,7 +63,8 @@ function BossFigure.layout(runtime, anchor_at)
             if ground then
                 local lift = runtime.trailing and 0 or (lowest.y - member.y) / 16 * Projection.UPRIGHT
                 sprites[#sprites + 1] = { item = member.part, pose = member.part.pose,
-                    anchor = { x = position.x, y = ground.y + lift, z = ground.z } }
+                    anchor = { x = position.x, y = ground.y + lift, z = ground.z },
+                    foot = { x = (runtime.trailing and position or lowest.part.position).x, y = ground.y, z = ground.z } }
                 if runtime.trailing or member == lowest then feet[#feet + 1] = ground end
             end
         end

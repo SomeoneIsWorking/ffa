@@ -1,4 +1,4 @@
--- Composes one diorama frame: the table backdrop, the static scene, contact shadows and sprites, all
+-- Composes one diorama frame: the sun's shadows, the table backdrop, the static scene and sprites, all
 -- resolved through the active colour scheme, optionally through the tilt-shift lens.
 local Diorama = {}
 local BossFigure = require("love.render.boss_figure")
@@ -13,6 +13,7 @@ local RoundWorld = require("love.world.round_world")
 local SpriteGpu = require("love.render.sprite_gpu")
 local StageGpu = require("love.render.stage_gpu")
 local StatusPalette = require("love.render.status_palette")
+local SunShadow = require("love.render.sun_shadow")
 local TiltShift = require("love.render.tilt_shift")
 
 local cached_key, cached_scene
@@ -21,7 +22,7 @@ local stage_scenes = {}
 local KEPT, shown = 6, {}
 -- A step through a door from room to room slides the frame across, as FFA's screen does: { from, to, since }.
 local SLIDE_SECONDS, slide, last_stage = 0.4, nil, nil
-local sprite_gpu, contact_shadow, tilt_shift
+local sprite_gpu, contact_shadow, tilt_shift, sun
 
 local function scene_for(world, props, art, with_base, tree)
     if not cached_key or cached_key.world ~= world or cached_key.props ~= props or cached_key.art ~= art
@@ -92,13 +93,16 @@ function Diorama.jump_anchors(world, item, stage, art)
     return { x = ground.x, y = ground.y + height * Projection.UPRIGHT, z = ground.z, climbing = ground.climbing }, ground
 end
 
-local function draw_sprites(world, list, projection, colors, anchors, stage, art)
+-- What stands in a frame is gathered first and drawn twice: for its shadow and to be seen. A figure is { item, pose, colors, anchor,
+-- foot }: `foot` is where it touches the ground, or would.
+local function gather(figures, world, list, colors, anchors, stage, art)
     for _, item in ipairs(list or {}) do
         if item.active ~= false and not item.out_of_view then
             local anchor, ground = Diorama.jump_anchors(world, item, stage, art)
             if anchor then
                 if anchors and not ground.climbing and not ground.flying then anchors[#anchors + 1] = ground end
-                sprite_gpu:draw(item, item.pose, anchor, projection, colors)
+                figures[#figures + 1] = item.pose
+                    and { item = item, pose = item.pose, colors = colors, anchor = anchor, foot = ground } or nil
             end
         end
     end
@@ -110,22 +114,26 @@ function Diorama.held_anchor(player_anchor, held)
         z = player_anchor.z + math.max(0, held.z) + 1 / 32 }
 end
 
-local function draw_attacks(world, list, player_anchor, projection, colors, stage, art)
+local function gather_attacks(figures, world, list, player_anchor, player_ground, colors, stage, art)
     local flying = {}
     for _, item in ipairs(list or {}) do
         if not item.held then
             flying[#flying + 1] = item
-        elseif not item.out_of_view then
-            sprite_gpu:draw(item, item.pose, Diorama.held_anchor(player_anchor, item.held), projection, colors)
+        elseif not item.out_of_view and item.pose then
+            figures[#figures + 1] = { item = item, pose = item.pose, colors = colors, foot = player_ground,
+                anchor = Diorama.held_anchor(player_anchor, item.held) }
         end
     end
-    draw_sprites(world, flying, projection, colors, nil, stage, art)
+    gather(figures, world, flying, colors, nil, stage, art)
 end
 
-local function draw_boss(world, runtime, projection, colors, anchors, stage)
+local function gather_boss(figures, world, runtime, colors, anchors, stage)
     local sprites, feet = BossFigure.layout(runtime,
         function(position) return Diorama.sprite_anchor(world, position, stage) end)
-    for _, sprite in ipairs(sprites) do sprite_gpu:draw(sprite.item, sprite.pose, sprite.anchor, projection, colors) end
+    for _, sprite in ipairs(sprites) do
+        sprite.colors = colors
+        figures[#figures + 1] = sprite
+    end
     for _, anchor in ipairs(feet) do anchors[#anchors + 1] = anchor end
 end
 
@@ -193,39 +201,54 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local projection = Projection.new(presentation.view or focus, width, height,
         scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view, presentation.lean)
     local copies = stage and world.round and not stage.indoors and RoundWorld.copies(player.position) or nil
+    local anchors, figures = {}, {}
+    if not player_ground.climbing and not player_ground.flying then anchors[1] = player_ground end
+    gather(figures, world, actors, npc_colors, anchors, stage, art)
+    gather(figures, world, chests, npc_colors, anchors, stage, art)
+    if presentation.boss then
+        -- A struck boss flickers through the Dark status's own object palette, $bf (00:04BE).
+        gather_boss(figures, world, presentation.boss, StatusPalette.object_colors(registers,
+            presentation.boss:flickers(), scheme:sprite_ramp("npc")), anchors, stage)
+    end
+    gather(figures, world, projectiles, projectile_colors, nil, stage, art)
+    gather_attacks(figures, world, presentation.attacks, player_anchor, player_ground, projectile_colors, stage, art)
+    local pose = PlayerRender.pose(player.poses, player)
+    local shows = pose and not PlayerRender.hidden(player)
+    if shows then
+        figures[#figures + 1] = { item = player, pose = pose, colors = player_colors, anchor = player_anchor, foot = player_ground }
+    end
+    if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
+    sprite_gpu:begin_frame()
+    if stage then
+        if not sun then sun = SunShadow.new() end
+        scene:fell(presentation.felling and presentation.felling.falling or {})
+        sun:over({ scene, leaving and leaving.scene }, projection, copies, scheme, background_shades, settings:get("contact_shadows")
+            and function(light, matrix)
+                for _, figure in ipairs(figures) do sprite_gpu:cast(figure, light, matrix) end
+            end or nil)
+    end
     local function draw_world()
         -- A room is a lit place in the dark, and so are drains under the ground; a land lies on its table.
         local buried = stage and (stage.indoors or stage.gloom)
         local round, dim = base_ramp[buried and 4 or 2], buried and 0.55 or 1
         love.graphics.clear(round[1] * dim, round[2] * dim, round[3] * dim, 1, true, 1)
-        if scene.fell then scene:fell(presentation.felling and presentation.felling.falling or {}) end
-        scene:draw(projection, scheme, background_shades, copies)
-        if leaving then leaving.scene:draw(projection, scheme, background_shades) end
-        if not sprite_gpu then sprite_gpu = SpriteGpu.new() end
-        sprite_gpu:begin_frame()
-        local anchors = {}
-        if not player_ground.climbing and not player_ground.flying then anchors[1] = player_ground end
-        local standing = {}
-        draw_sprites(world, actors, projection, npc_colors, standing, stage, art)
-        draw_sprites(world, chests, projection, npc_colors, standing, stage, art)
-        if presentation.boss then
-            -- A struck boss flickers through the Dark status's own object palette, $bf (00:04BE).
-            draw_boss(world, presentation.boss, projection, StatusPalette.object_colors(registers,
-                presentation.boss:flickers(), scheme:sprite_ramp("npc")), standing, stage)
+        if stage then
+            scene:draw(scheme, background_shades, sun)
+            if leaving then leaving.scene:draw(scheme, background_shades, sun) end
+        else
+            scene:draw(projection, scheme, background_shades)
         end
-        draw_sprites(world, projectiles, projection, projectile_colors, nil, stage, art)
-        draw_attacks(world, presentation.attacks, player_anchor, projection, projectile_colors, stage, art)
-        for _, anchor in ipairs(standing) do anchors[#anchors + 1] = anchor end
-        local pose = PlayerRender.pose(player.poses, player)
-        if pose and not PlayerRender.hidden(player) then
-            sprite_gpu:draw(player, pose, player_anchor, projection, player_colors)
-            if stage then sprite_gpu:draw_behind(player, player_anchor, projection) end
-        elseif not pose then
+        sprite_gpu:under(stage and sun or nil)
+        for _, figure in ipairs(figures) do
+            sprite_gpu:draw(figure.item, figure.pose, figure.anchor, projection, figure.colors)
+        end
+        if shows and stage then sprite_gpu:draw_behind(player, player_anchor, projection) end
+        if not pose then
             local px, py = projection:screen(player_anchor)
             PlayerRender.draw_fallback(player, px, py, projection.scale)
         end
         sprite_gpu:end_frame()
-        if settings:get("contact_shadows") then
+        if not stage and settings:get("contact_shadows") then
             if not contact_shadow then contact_shadow = ContactShadow.new() end
             contact_shadow:draw(anchors, projection, base_ramp[4])
         end
@@ -252,7 +275,8 @@ function Diorama.release()
     if sprite_gpu then sprite_gpu:release() end
     if contact_shadow then contact_shadow:release() end
     if tilt_shift then tilt_shift:release() end
-    cached_key, cached_scene, sprite_gpu, contact_shadow, tilt_shift = nil, nil, nil, nil, nil
+    if sun then sun:release() end
+    cached_key, cached_scene, sprite_gpu, contact_shadow, tilt_shift, sun = nil, nil, nil, nil, nil, nil
 end
 
 return Diorama

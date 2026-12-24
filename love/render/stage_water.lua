@@ -2,6 +2,7 @@
 -- along the banks and where a fall lands. It works on a 1/16 grid in the four colours of the water's
 -- ramp, so it stays pixel art in both colour modes.
 local StageBends = require("love.render.stage_bends")
+local SunShadow = require("love.render.sun_shadow")
 
 local StageWater = {}
 StageWater.__index = StageWater
@@ -12,7 +13,7 @@ local RIVER, FALL = 0x17, 0x5B
 -- Vertices per cell edge, for the distance to the bank between them.
 local SQUARES = 8
 local FAR = 2
--- Water is bright of itself: shade darkens it only this far.
+-- Water is bright of itself: a corner darkens it only this far, and a shadow by this part of its own dark (`SHADED` below).
 local LEAST_LIGHT = 0.75
 -- Under the ground (`gloom=1`) it is as dark as the stone, and only its foam shines a little.
 local GLOOM_LEAST, GLOOM_FALL = 0.2, 0.7
@@ -30,17 +31,20 @@ local VERTEX = [[
 extern mat4 authored_projection;
 varying vec2 plane;
 varying vec4 water;
+varying vec3 stands_at;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     plane = VertexTexCoord.xy;
     water = VertexColor;
+    stands_at = vertex_position.xyz;
     return authored_projection * vec4(vertex_position.xyz, 1.0);
 }
 #endif
 ]]
 
-local PIXEL = [[
-#ifdef PIXEL
+local PIXEL = "#ifdef PIXEL\n" .. SunShadow.GLSL .. [[
+const float SHADED = 0.7;
+varying vec3 stands_at;
 extern Image pictures;
 extern vec4 ramp[4];
 extern float time;
@@ -96,7 +100,9 @@ vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_coords)
         if (hash(pixel + floor(time * 1.5) * 3.1) > 0.9965) shade = 0.0;
     }
     vec4 result = shade < 0.5 ? ramp[0] : shade < 1.5 ? ramp[1] : shade < 2.5 ? ramp[2] : ramp[3];
-    return vec4(result.rgb * water.b, 1.0);
+    // Foam at the foot of a fall keeps its brightness.
+    vec3 sun = mix(vec3(1.0), sunlight(stands_at, faces(stands_at)), SHADED * clamp(water.g, 0.0, 1.0));
+    return vec4(result.rgb * water.b * sun, 1.0);
 }
 #endif
 ]]
@@ -191,8 +197,10 @@ function StageWater.mesh(vertices)
     return #vertices > 0 and love.graphics.newMesh(FORMAT, vertices, "triangles", "static") or nil
 end
 
--- `colors` is the water ramp resolved through the scene's shade table; `time` is in seconds.
-function StageWater:draw(meshes, projection, colors, time)
+-- `colors` is the water ramp resolved through the scene's shade table; `time` is in seconds, `sun` the frame's
+-- love/render/sun_shadow.lua with its matrix for this view.
+function StageWater:draw(meshes, projection, colors, time, sun, sun_matrix)
+    sun:send(self.shader, sun_matrix)
     self.shader:send("authored_projection", projection.matrix)
     self.shader:send("pictures", self.pictures)
     self.shader:send("ramp", colors[1], colors[2], colors[3], colors[4])

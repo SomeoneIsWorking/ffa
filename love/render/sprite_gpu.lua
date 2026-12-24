@@ -1,4 +1,6 @@
+local Projection = require("love.render.projection")
 local SpriteGeometry = require("love.render.sprite_geometry")
+local SunShadow = require("love.render.sun_shadow")
 local WorldMeshGpu = require("love.render.world_mesh_gpu")
 
 local SpriteGpu = {}
@@ -19,8 +21,7 @@ end
 
 -- `colors` is part of the cache key: the Dark register changes the actor's pixels without changing
 -- its pose, and the decoded shade tables are interned, so identity is the transition.
-function SpriteGpu:draw(actor, pose, anchor, projection, colors)
-    if not pose then return end
+local function entry_for(self, actor, pose, colors)
     local entry = self.entries[actor]
     if not entry or entry.pose ~= pose or entry.colors ~= colors then
         local vertices = SpriteGeometry.build(pose, colors)
@@ -34,7 +35,30 @@ function SpriteGpu:draw(actor, pose, anchor, projection, colors)
         self.entries[actor] = entry
     end
     entry.seen = self.frame
-    if entry.mesh then self.program:draw(entry.mesh, projection, anchor, "lequal") end
+    return entry
+end
+
+-- The figure as the sun sees it, for the map of the shadows (love/render/sun_shadow.lua).
+local HERE = { x = 0, y = 0, z = 0 }
+function SpriteGpu:cast(figure, light, matrix)
+    local entry = entry_for(self, figure.item, figure.pose, figure.colors)
+    if entry.mesh then
+        local turned = SunShadow.figure(light, matrix, figure.anchor, figure.foot, Projection.UPRIGHT)
+        self.program:draw(entry.mesh, { matrix = turned }, HERE, "less")
+    end
+end
+
+-- Figures are lit by `sun` from here on, or evenly without one.
+function SpriteGpu:under(sun)
+    if sun and not self.sunlit then self.sunlit = WorldMeshGpu.new(false, false, true) end
+    if sun then self.sunlit:light(sun) end
+    self.lit = sun and self.sunlit or nil
+end
+
+function SpriteGpu:draw(actor, pose, anchor, projection, colors)
+    if not pose then return end
+    local entry = entry_for(self, actor, pose, colors)
+    if entry.mesh then (self.lit or self.program):draw(entry.mesh, projection, anchor, "lequal") end
 end
 
 -- The outline of what was drawn this frame shows through whatever stands well before it: NEAR units toward the camera, so
@@ -65,6 +89,7 @@ function SpriteGpu:release()
         self.entries[actor] = nil
     end
     self.program:release()
+    if self.sunlit then self.sunlit:release() end
 end
 
 return SpriteGpu
