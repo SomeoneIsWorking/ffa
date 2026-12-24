@@ -61,7 +61,12 @@ end
 
 function love.update(delta_seconds)
     -- A captured scene is held at the tick its route stopped on.
-    if capture then return capture.update and capture:update() end
+    if capture then
+        if capture.update then capture:update() end
+        -- A sheet of several scenes goes on to its next one.
+        app = capture.next_app or app
+        return
+    end
     app:update(delta_seconds)
     if engine_smoke and love._headless then
         love.event.quit((app.error_message or (app.rom_path and not app.rom_ready)) and 1 or 0)

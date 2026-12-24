@@ -3,10 +3,11 @@
 
     uv run --frozen python tools/capture_scene.py                   # every scene
     uv run --frozen python tools/capture_scene.py topple cave --suffix=-after
+    uv run --frozen python tools/capture_scene.py view-76-26-12 view-40-51-16 --sheet=west --size=960x540 --columns=1
     uv run --frozen python tools/capture_scene.py --check           # the gate's proof
 
 Each scene is reached through love/app/render_capture.lua's route over the App selftests' walks and
-written to scratch/screenshots/<scene><suffix>.png. The window is unmapped on the user's own display
+written to scratch/screenshots/<scene><suffix>.png, or with --sheet all of them together on one picture. The window is unmapped on the user's own display
 session; the run is silent and an error exits non-zero.
 """
 
@@ -58,13 +59,14 @@ def hidden_fork() -> Path:
 
 
 def capture(fork: Path, scene: str, rom: Path, output: Path, colour_mode: str = "gb",
-            lean: str | None = None, vines: str = "custom") -> Path:
+            lean: str | None = None, vines: str = "custom", layout: list[str] | None = None) -> Path:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.unlink(missing_ok=True)
     command = [str(fork), "--hidden", str(ROOT), "--capture-scene", scene, "--capture-colour", colour_mode,
                "--capture-rom", str(rom), "--capture-output", str(output)]
     if vines == "ffa":
         command += ["--capture-vines", vines]
+    command += layout or []
     if lean:
         command += ["--capture-lean", lean]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False,
@@ -101,10 +103,17 @@ def main(argv: list[str] | None = None) -> int:
                         help="Game Boy shades, the authored colour palettes (adds -colour to the name), or both")
     parser.add_argument("--vines", choices=("custom", "ffa"), default="custom", help="the twining vines or FFA's own")
     parser.add_argument("--lean", metavar="YAW,PITCH", help="degrees the camera leans off its place, e.g. --lean=6,-3")
+    parser.add_argument("--size", metavar="WxH", help="pixels of each picture, e.g. --size=960x540; a view shows its WIDTH cells across it")
+    parser.add_argument("--sheet", metavar="NAME", help="lay all the scenes on one picture of this name")
+    parser.add_argument("--columns", type=int, default=2, help="pictures to a row of the sheet (default 2)")
     parser.add_argument("--check", action="store_true", help="render the gate scene and verify the PNG")
     args = parser.parse_args(argv)
     if unknown := [scene for scene in args.scenes if scene not in SCENES and not MADE_UP.fullmatch(scene)]:
         parser.error(f"unknown scene {', '.join(unknown)}; choose from {', '.join(SCENES)}, cell-X-ROW, view-X-ROW-WIDTH")
+    if args.size and not re.fullmatch(r"\d+x\d+", args.size):
+        parser.error("--size is WIDTHxHEIGHT")
+    if args.sheet and not args.scenes:
+        parser.error("--sheet needs its scenes named")
     if args.check:
         return check()
     try:
@@ -118,10 +127,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         fork = hidden_fork()
         modes = COLOUR_MODES if args.colour == "both" else (args.colour,)
-        for scene in args.scenes or SCENES:
+        size = args.size or ("960x720" if args.sheet else None)
+        layout = ["--capture-size", size] if size else []
+        if args.sheet:
+            layout += ["--capture-columns", str(min(args.columns, len(args.scenes)))]
+        for scene in ["+".join(args.scenes)] if args.sheet else args.scenes or SCENES:
             for mode in modes:
-                name = f"{scene}{args.suffix}{'' if mode == 'gb' else '-colour'}.png"
-                written = capture(fork, scene, rom, OUTPUT_DIRECTORY / name, mode, args.lean, args.vines)
+                name = f"{args.sheet or scene}{args.suffix}{'' if mode == 'gb' else '-colour'}.png"
+                written = capture(fork, scene, rom, OUTPUT_DIRECTORY / name, mode, args.lean, args.vines, layout)
                 print(f"{scene} ({mode}): {written.relative_to(ROOT)}")
     except CaptureError as error:
         print(f"error: {error}", file=sys.stderr)

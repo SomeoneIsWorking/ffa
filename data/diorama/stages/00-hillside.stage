@@ -41,7 +41,7 @@ colour hut-face $5e $2e
 colour tree   $37
 colour crystal $46
 colour shrub  $36
-colour village $24
+colour sedge  $24
 colour house $0d
 colour house-face $0e
 colour hut-face $4e $4f $2a
@@ -64,8 +64,8 @@ area s meadow   -1     $00  -1 walk
 area w wood     -1     $00  0  walk
 area W woodbank 0      $00  0  walk
 area p plain    -1     $00  -1 walk
-area a village  -1     $24  -  rock
-area i isle     -1     $24  -1 walk
+area a village  -1     $05  -  rock
+area i isle     -1     $24  -1 walk growth=sedge
 area O scree    0      $41  -  rock growth=rubble
 area ~ river    -1.25  $17  -  water
 area q pond     -1.25  $17  -  water

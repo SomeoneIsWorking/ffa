@@ -9,6 +9,8 @@ RenderCapture.__index = RenderCapture
 
 -- Frames drawn before the capture, so first-use GPU uploads have settled.
 RenderCapture.SETTLE_FRAMES = 2
+-- The picture of a part of the world, and the dark gap between the pictures of a sheet, in pixels.
+local WHOLE, GAP = { 1920, 1440 }, 8
 
 local function new_game(rom)
     local Activation = require("love.app.room_story_activation_selftest")
@@ -88,13 +90,12 @@ local function visit(map, cell_x, cell_row)
     end
 end
 
--- A part of the hand-designed world in one picture, `width` cells across a 1920x1440 frame.
+-- A part of the hand-designed world in one picture, `width` cells across.
 local function wide(cell_x, cell_row, width, map)
     return function(rom)
         local app = (map and visit(map, cell_x, cell_row) or hillside(cell_x, cell_row))(rom)
         local centre = app.world:stage_at(app.simulation.position):lift(app.simulation.position)
-        assert(love.window.setMode(1920, 1440, { depth = true }))
-        app.whole_view = { x = centre.x, y = centre.y, z = centre.z, width = width, height = width * 3 / 4 }
+        app.whole_view = { x = centre.x, y = centre.y, z = centre.z, width = width }
         return app
     end
 end
@@ -315,14 +316,23 @@ local function argument_value(arguments, wanted)
     return nil
 end
 
--- nil when the command line asks for no capture; a capture names its scene, ROM and output together.
+-- nil when the command line asks for no capture; a capture names its scene, ROM and output together. Scenes joined by `+` are
+-- laid on one sheet, `--capture-columns` to a row, each `--capture-size WIDTHxHEIGHT` pixels.
 function RenderCapture.from_arguments(arguments)
     local scene = argument_value(arguments or {}, "--capture-scene")
     if not scene then return nil end
-    assert(RenderCapture.scene(scene), "unknown capture scene " .. scene)
+    local scenes = {}
+    for name in scene:gmatch("[^+]+") do
+        assert(RenderCapture.scene(name), "unknown capture scene " .. name)
+        assert(name == scene or not name:match("^dungeon%-"), "a dungeon's picture is a sheet of its own")
+        scenes[#scenes + 1] = name
+    end
+    local wide_size, high_size = (argument_value(arguments, "--capture-size") or ""):match("^(%d+)x(%d+)$")
     local lean = argument_value(arguments, "--capture-lean")
     local capture = setmetatable({
-        scene = scene,
+        scenes = scenes, at = 1, shots = {},
+        size = wide_size and { tonumber(wide_size), tonumber(high_size) } or nil,
+        columns = tonumber(argument_value(arguments, "--capture-columns") or #scenes),
         rom_path = assert(argument_value(arguments, "--capture-rom"), "--capture-scene needs --capture-rom PATH"),
         output = assert(argument_value(arguments, "--capture-output"), "--capture-scene needs --capture-output PATH"),
         colour_mode = argument_value(arguments, "--capture-colour") or Settings.DEFAULTS.colour_mode,
@@ -338,32 +348,57 @@ end
 function RenderCapture:stage()
     local validation = RomSource.read_path(self.rom_path)
     assert(validation.ok, validation.error)
-    local app = RenderCapture.scene(self.scene)(validation.bytes)
+    local app = RenderCapture.scene(self.scenes[self.at])(validation.bytes)
     self.app = app
+    local size = self.size or app.whole_view and WHOLE
+    if size then assert(love.window.setMode(size[1], size[2], { depth = true })) end
+    if app.whole_view then app.whole_view.height = app.whole_view.width * size[2] / size[1] end
     if self.lean then app.camera_lean = CameraLean.fixed(self.lean[1], self.lean[2]) end
     app.settings = Settings.load(Settings.memory_store("colour_mode " .. self.colour_mode .. "\nffa_vines " .. tostring(self.ffa_vines) .. "\n"))
     return app
 end
 
--- Called after each drawn frame; the capture's callback writes the PNG and quits.
+-- Between two frames: the next scene of a sheet once the last is taken, and after the last one the PNG.
+function RenderCapture:update()
+    if #self.shots < self.at then return end
+    if self.at < #self.scenes then
+        self.app:release()
+        self.at, self.frames = self.at + 1, 0
+        self.next_app = self:stage()
+        return
+    end
+    self:write(#self.shots == 1 and self.shots[1] or self:sheet())
+end
+
+function RenderCapture:sheet()
+    local wide_at, high_at = self.shots[1]:getDimensions()
+    local rows = math.ceil(#self.shots / self.columns)
+    local sheet = love.image.newImageData(self.columns * (wide_at + GAP) - GAP, rows * (high_at + GAP) - GAP)
+    for index, shot in ipairs(self.shots) do
+        assert(shot:getWidth() == wide_at and shot:getHeight() == high_at, "the scenes of a sheet need one --capture-size")
+        sheet:paste(shot, (index - 1) % self.columns * (wide_at + GAP), math.floor((index - 1) / self.columns) * (high_at + GAP))
+    end
+    return sheet
+end
+
+function RenderCapture:write(image)
+    local file = assert(io.open(self.output, "wb"))
+    assert(file:write(image:encode("png"):getString()))
+    assert(file:close())
+    self.frames = RenderCapture.SETTLE_FRAMES
+    love.event.quit(0)
+end
+
+-- Called after each drawn frame, once a scene has settled its picture is taken.
 function RenderCapture:after_draw()
     self.frames = self.frames + 1
     if self.frames ~= RenderCapture.SETTLE_FRAMES then return end
-    local output = self.output
-    local dungeon, page = self.scene:match("^dungeon%-(.-)%-?(%d*)$")
+    local dungeon, page = self.scenes[self.at]:match("^dungeon%-(.-)%-?(%d*)$")
     if dungeon then
-        local sheet = require("love.app.dungeon_sheet").image(self.app, self.app.filesystem, dungeon, tonumber(page) or 1)
-        local file = assert(io.open(output, "wb"))
-        assert(file:write(sheet:encode("png"):getString()))
-        assert(file:close())
-        return love.event.quit(0)
+        self.shots[1] = require("love.app.dungeon_sheet").image(self.app, self.app.filesystem, dungeon, tonumber(page) or 1)
+        return
     end
-    love.graphics.captureScreenshot(function(image_data)
-        local file = assert(io.open(output, "wb"))
-        assert(file:write(image_data:encode("png"):getString()))
-        assert(file:close())
-        love.event.quit(0)
-    end)
+    love.graphics.captureScreenshot(function(image_data) self.shots[self.at] = image_data end)
 end
 
 return RenderCapture

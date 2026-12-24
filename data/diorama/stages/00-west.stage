@@ -46,7 +46,7 @@ area M west-balcony 3     $00  2  walk
 area F west-shelf   2     $00  2  walk
 area Y west-yard    -1    $00  -2 walk
 area p plain        -1    $00  -1 walk
-area s west-sand    -1    $24  -1 walk
+area s west-marsh    -1    $24  -1 walk growth=sedge
 area w wood         -1    $00  0  walk
 area W woodbank     0     $00  0  walk
 area K west-tarn    16.75 $17  -  water
@@ -89,10 +89,10 @@ plan 40  TTTTTTTTAigps~~~~~~~~~YYYYYYfe
 plan 41  TTTTTcccBigps~~~~~~~~~YYYYYYfe
 plan 42  TTTTCCCCBigppss~~~~~~~YYYYYYfe
 plan 43  TTTTCCCCBigspss~~~~~~~~~~~~~~~
-plan 44  TTTTCCCCCig1pss~~~~~~~~~~~~~~~
-plan 45  LLLLCCCCCg31pss~~~~~~~~~~~~~~~
-plan 46  LLLLLLLLLg3spss~~~~~~~~~~~~~~~
-plan 47  LLLLLLLLLg3spss~~~~wwwwwwwwwww
+plan 44  TTTTCCCCCiggpss~~~~~~~~~~~~~~~
+plan 45  LLLLCCCCCgggpss~~~~~~~~~~~~~~~
+plan 46  LLLLLLLLLggspss~~~~~~~~~~~~~~~
+plan 47  LLLLLLLLLgyspss~~~~wwwwwwwwwww
 plan 48  33LLLLLLLssspss~~~~WWWWWWWWWWW
 plan 49  33sssssssssspss~~~~WWWppppppWW
 plan 50  3ssssssssssppss~~~~WWppppppppW
@@ -135,15 +135,14 @@ wedge 47 36 sw ~
 wedge 58 36 se M
 wedge 40 38 se F
 wedge 47 39 sw ~
-# The croft and the ledge below it.
+# The croft, the ledge below it, and the shoulder beside them: one slanting face from the ledge's corner to the bank.
 wedge 34 45 sw L
 wedge 38 43 sw C
 wedge 38 48 se s
 wedge 40 36 se g
 wedge 39 44 se g
-wedge 40 44 se 3
 wedge 39 47 se s
-wedge 40 47 se s
+wedge 40 46 se s
 wedge 32 48 sw 3
 wedge 30 52 se s
 wedge 41 45 se p
@@ -204,7 +203,7 @@ flowers 35 43  37 43
 
 # Invented: firs and shrubs on the shoulders.
 tree 39 35  41 35  40 37  39 38  39 41  39 43  42 36
-bush 40 35  42 35  41 37  40 39  40 41  40 43  39 46  57 37  57 38
+bush 40 47  40 35  42 35  41 37  40 39  40 41  40 43  39 45  57 37  57 38
 bush 47 37  48 37  58 41  47 61  48 62
 bush 47 33  52 33  42 33
 tree 49 33  59 40  59 42  59 30  59 32  59 33
@@ -253,3 +252,6 @@ decided 37 21 the meadow's corner gives way to the croft
 decided 36 26 the hut's door is its front
 decided 54 42 the hut's door is its front
 decided 48 27 the cave's mouth is its front
+
+# The marsh between mountain and lake holds shallow water, as the eastern one does.
+pool 40.4 49.6 1.4 0.6  42.6 52.8 1.3 0.6  31.9 50.3 0.8 0.5  43.1 47.2 0.8 0.5  32 58.6 0.6 0.8

@@ -51,7 +51,7 @@ area c northwest-croft   4     $00  3  walk
 area L west-ledge        4     $00  3  walk
 area o southwest-ledge   4     $00  4  walk
 area p plain             -1    $00  -1 walk
-area s west-sand         -1    $24  -1 walk
+area s west-marsh         -1    $24  -1 walk growth=sedge
 area b south-sand        -1    $05  -1 walk
 area ~ river             -1.25 $17  -  water
 # Ground that is seen and never walked: the beach at the water, turf on the crags and terraces, the steps of the pass, and rock.
