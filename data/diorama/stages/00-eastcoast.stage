@@ -28,7 +28,7 @@ colour marshleaf $45
 colour nacre $1b
 colour rock $42 $3b
 colour hut-face $29 $2a $4e
-colour snow $35
+colour hut-face $35
 
 #    letter name      level  picture row  ground
 area p plain    -1     $00  -1 walk

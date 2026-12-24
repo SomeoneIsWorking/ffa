@@ -25,6 +25,7 @@ local StageMarsh = require("love.render.stage_marsh")
 local StageMire = require("love.render.stage_mire")
 local StageMoat = require("love.render.stage_moat")
 local StageModels = require("love.render.stage_models")
+local StageRemains = require("love.render.stage_remains")
 local StageSands = require("love.render.stage_sands")
 local StageSkull = require("love.render.stage_skull")
 local StageShore = require("love.render.stage_shore")
@@ -409,7 +410,7 @@ function Builder:each_walked(visit)
 end
 
 -- The files that model plants, each kind in one of them.
-local PLANT_MODELS = { StageModels, StageGrove, StageSnow, StageFrost, StageHighland, StageMarsh, StageMire, StageShore, StageVillage, StageTown, StageWorks,
+local PLANT_MODELS = { StageModels, StageGrove, StageRemains, StageFrost, StageHighland, StageMarsh, StageMire, StageShore, StageVillage, StageTown, StageWorks,
     StageHeights, StageMasonry.SEALS, { leaves = StageFurniture.leaves, slab = StageCave.slab, mouth = StageCave.mouth } }
 
 function Builder:plant(plant, vertices)

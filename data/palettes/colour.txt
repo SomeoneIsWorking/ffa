@@ -36,6 +36,8 @@ palette ivy      #c4e86c #7cc040 #37803a #10301c
 palette shrub    #cfe88c #86bf66 #3f7f58 #14322a
 # Desert plants: dusty blue-green.
 palette sage     #f0f2cc #a8c088 #4f7f5c #17301f
+# The desert's crystals: ice blue, clear against the sand.
+palette crystal  #f4fcff #a6dcf4 #5490d0 #243c78
 # Palms of the southern sands: sunny yellow-green fronds.
 palette frond    #e6ee8e #a9c24a #5b8234 #24341a
 # The poison vapour in the chasm: sickly violet.
@@ -118,7 +120,7 @@ map * marble=marble star=bronze cloud=cloud grotto=cavern
 map * castle=masonry slate=slate snow=drift
 map * glaze=glaze thatch=thatch char=char
 map * bloom=bloom sedge=sedge marshleaf=bogleaf strand=strand nacre=nacre
-map * lawn=lawn fire=spark ivy=ivy shrub=shrub village=village hut=board hut-face=log desert=dune aloe=sage unseen=meadow
+map * lawn=lawn fire=spark ivy=ivy shrub=shrub village=village hut=board hut-face=log desert=dune crystal=crystal bone=ivory unseen=meadow
 map 0e path=village
 map 0f sky=azure cloud=cumulus bark=bark flags=flags cobble=cobble drain=drain sump=sump vault=vault leaves=shrub
 map 0d rock=cavern path=cavern boulder=cavern

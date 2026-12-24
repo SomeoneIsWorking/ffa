@@ -30,7 +30,8 @@ stage northwest map=00 rooms=0,0:5,1+0,2:2,7 origin=-10,-10 colours=hillside
 
 colour rock $0c $3b
 colour tree $7f
-colour aloe $48 $35
+colour bone $48
+colour hut-face $35
 colour bloom $4a
 colour hut-face $29
 
@@ -323,17 +324,17 @@ cave 57 25
 # FFA's plants and rocks, in its own places.
 boulder 6 3  14 3  7 4  13 4  2 5  6 5  12 5  16 5  15 6  16 10  2 11  6 11  12 11  3 12  7 12  4 13
 boulder 8 13  6 17
-thistle 42 15  55 15  44 16  52 16  53 16  14 18  15 18  17 18  17 19  18 19  18 20  4 22  6 22  4 23  6 23  4 25
-thistle 6 26  4 27  13 27  14 27  15 27  16 27  7 34  5 35  7 36  7 42  13 43  17 43  4 49  25 49  26 49  27 49
-thistle 16 50  17 50  18 50  27 50  28 50  5 51  15 51  16 51  28 51  14 52  15 52  13 53  14 58
-thorn 18 8  19 8  18 9  19 9  19 10  19 11  19 12
+tusks 42 15  55 15  44 16  52 16  53 16  14 18  15 18  17 18  17 19  18 19  18 20  4 22  6 22  4 23  6 23  4 25
+tusks 6 26  4 27  13 27  14 27  15 27  16 27  7 34  5 35  7 36  7 42  13 43  17 43  4 49  25 49  26 49  27 49
+tusks 16 50  17 50  18 50  27 50  28 50  5 51  15 51  16 51  28 51  14 52  15 52  13 53  14 58
+deadwood 18 8  19 8  18 9  19 9  19 10  19 11  19 12
 tree 45 21  46 21  43 23  44 23  23 30
 fellable 44 22  45 22  46 22  47 22  48 22  41 23  42 23  45 23  42 24  43 24  44 24
 palisade 24 31  26 31
 flowers 22 58  23 58  24 58  25 58  26 58  21 59  22 59  26 59  27 59  21 60  22 60  26 60  27 60  22 61  23 61  24 61
 flowers 25 61
-# The thistles beside the pass.
-thistle 31 28  32 28  31 31
+# The bones beside the pass.
+tusks 31 28  32 28  31 31
 # Invented: firs and shrubs on the terraces and crags.
 tree 22 17  24 18  25 17  27 18  22 21  24 20  26 21  23 21  27 20  25 23  22 24  27 24  26 25  24 25  28 25  27 26  25 27  38 20  39 22  37 21
 tree 22 42  24 42  26 42  23 43  25 43  27 40  22 41  24 40  25 41  26 39  21 42  20 43  20 28  19 27  30 24  31 25  30 26  32 24
@@ -362,9 +363,9 @@ decided 22 6 the long flight runs out farther than FFA draws it
 decided 22 7 the long flight runs out farther than FFA draws it
 decided 22 8 the long flight runs out farther than FFA draws it
 decided 22 9 the long flight runs out farther than FFA draws it
-decided 31 11 its thistle stands beside the pass
-decided 32 11 its thistle stands beside the pass
-decided 31 12 its thistle stands beside the pass
+decided 31 11 its bones lie beside the pass
+decided 32 11 its bones lie beside the pass
+decided 31 12 its bones lie beside the pass
 decided 26 2 the alp gives way to the cove's rock
 decided 27 2 the alp gives way to the cove's rock
 decided 28 2 the alp gives way to the cove's rock

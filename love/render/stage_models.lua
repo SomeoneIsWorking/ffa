@@ -1,5 +1,5 @@
--- What stands in a hand-designed stage, modelled as the thing it is: the log hut, conifers, desert
--- plants, vines, stone steps, boulders and grass. FFA's pictures say what each thing is and give its
+-- What stands in a hand-designed stage, modelled as the thing it is: the log hut, conifers,
+-- vines, stone steps, boulders and grass. FFA's pictures say what each thing is and give its
 -- pixels; the shape is designed here. Every function adds triangles to a love/render/stage_geometry.lua
 -- builder. North is never seen, so nothing models its own back.
 local Projection = require("love.render.projection")
@@ -23,7 +23,7 @@ local HERO = Projection.UPRIGHT
 -- Toward the afternoon sun: west, a little south, high.
 local SUN = { -0.66, 0.68, 0.32 }
 -- How far a leaf's tip moves in the wind, as the vertex's sway weight (love/render/stage_gpu.lua).
-local LEAF_SWAY, TREE_SWAY, GRASS_SWAY = 0.35, 0.5, 0.6
+local TREE_SWAY, GRASS_SWAY = 0.5, 0.6
 
 -- A repeatable random number from 0 to 1 for a place.
 local function chance(x, z, salt)
@@ -246,37 +246,6 @@ function StageModels.tree(builder, plant, vertices)
             local u0 = (5 + (step * 2) % 6) / 16
             polygon(builder, id, light, { { ax, ay, az, u0, 13 / 16, sway_low }, { bx, by, bz, u0 + 2 / 16, 13 / 16, sway_low },
                 { x, tip, z, u0 + 1 / 16, 6 / 16, sway_high } }, vertices)
-        end
-    end
-end
-
-
--- FFA's desert plant: thick leaves rising from one root and bending over, the inner ones steeper. A leaf
--- shows one of the leaves of FFA's picture, light with a dark edge.
-local LEAF = { u0 = 0, u1 = 5 / 16, v0 = 4 / 16, v1 = 8 / 16 }
-local RINGS = { { 7, 0.52, 0.34, 0 }, { 5, 0.34, 0.72, 0.4 }, { 2, 0.13, 1.02, 0.9 } }
-
-function StageModels.aloe(builder, plant, vertices)
-    local size = 0.86 + 0.25 * chance(plant.x, plant.z, 4)
-    local x, z, ground = plant.x + 0.5, plant.z + 0.6, plant.y
-    local light = builder:light(x, ground + 0.6, z + 0.2)
-    local turn = chance(plant.x, plant.z, 5) * math.pi
-    for _, ring in ipairs(RINGS) do
-        for leaf = 0, ring[1] - 1 do
-            local angle = turn + ring[4] + leaf * 2 * math.pi / ring[1]
-            local reach, height = ring[2] * size, ring[3] * size
-            local out_x, out_z = math.cos(angle), math.sin(angle)
-            -- Root, belly and tip: up first, then over.
-            local spine = { { 0.05, 0, 0.07 }, { 0.5, 0.8, 0.11 }, { 0.82, 1, 0.075 }, { 1.05, 0.82, 0 } }
-            local function edge(at, side)
-                local point = spine[at]
-                local along, across = point[1] * reach, point[3] * size * side
-                return { x + out_x * along - out_z * across, ground + point[2] * height, z + out_z * along + out_x * across,
-                    side < 0 and LEAF.u0 or LEAF.u1, LEAF.v1 + (LEAF.v0 - LEAF.v1) * (at - 1) / 3, LEAF_SWAY * ((at - 1) / 3) ^ 2 * 0.6 }
-            end
-            for at = 1, 3 do
-                polygon(builder, PICTURES.aloe, light, { edge(at, -1), edge(at, 1), edge(at + 1, 1), edge(at + 1, -1) }, vertices)
-            end
         end
     end
 end

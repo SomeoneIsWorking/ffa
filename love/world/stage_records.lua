@@ -12,7 +12,7 @@ local CORNERS = { nw = { -1, -1 }, ne = { 1, -1 }, sw = { -1, 1 }, se = { 1, 1 }
 StageRecords.CORNERS = CORNERS
 local AREA_KINDS = { walk = true, water = true, rock = true }
 -- What stands on a cell of its own, and FFA's picture ($xx metatile of map $00) that shows it there.
-StageRecords.PLANTS = { tree = 0x37, fellable = 0x7F, bush = 0x36, aloe = 0x46, thistle = 0x48, palm = 0x47, thorn = 0x35, drift = 0x3D, mound = 0x3E,
+StageRecords.PLANTS = { tree = 0x37, fellable = 0x7F, bush = 0x36, crystal = 0x46, tusks = 0x48, palm = 0x47, deadwood = 0x35, drift = 0x3D, mound = 0x3E,
     marshleaf = 0x45, shell = 0x1B, boulder = 0x3B,
     post = 0x4E, palisade = 0x4F, entrance = 0x7C }
 -- Those FFA has no picture of.

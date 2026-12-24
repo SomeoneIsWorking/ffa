@@ -88,7 +88,7 @@ map $00 rooms x 6-8, y 3-5, the area that does hold the hut, the vines and the w
    - The castle (`love/render/stage_castle.lua`, record `castle`) is a model for every castle front of FFA's overworld: brick wall, two round
      towers, battlements, a deck with a hall, and an arched door or a gate with a portcullis. Width, towers, height and gate follow the record.
    - The snowfield is one ground (`snowfield`, level 11, row 4): 1380 connected cells of FFA's snow, no climb on any of them. `love/render/stage_snow.lua`
-     draws the wind's ripples on it and FFA's leafless shrub (`thorn`).
+     draws the wind's ripples on it and FFA's bare dead stump (`deadwood`).
    - North, `00-north.stage`, built 2026-12-23: the desert to its sea cliff, the mountain behind the upper hut, the crags and the gorge, the
      snow hut, and the castle, which is the gatehouse of Ish (its door loads $0F(3,7)). The planks in the bay are the Chocobot's landing, built
      as a pier. High rock north of a walk is no trouble; rock south of one stays under 1.6 levels a cell, or it hides the player.

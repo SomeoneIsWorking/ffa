@@ -38,6 +38,8 @@ The user (the same day): "The reason I asked for a side by side player is to com
    how high it lies. `tools/compare_rooms.py --aom APK` reads the user's own copy as data (`tools/compare/aom_archive.py`: rooms, what stands in
    them, textures, two of them blended on the ground) and draws each room from our camera's angle (`tools/compare/aom_draw.py`). Which of its rooms
    remakes which of FFA's is in `tools/compare/aom_rooms.txt`: all of map `$00`, 340 of the others. Nothing of it goes into the game or into git.
+   Its rooms do not line up with FFA's piece by piece (the lake of `$00` (10,5), the pool of (15,5), Ish's front), as the user knew: FFA alone says
+   where things are and what shape a room has; the remake is asked only what a thing is and which ground is high or low.
 
 ## Limits
 

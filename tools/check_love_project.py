@@ -387,6 +387,7 @@ LUA_FILES = (
     "love/render/stage_palace.lua",
     "love/render/stage_sands.lua",
     "love/render/stage_skull.lua",
+    "love/render/stage_remains.lua",
     "love/render/stage_snow.lua",
     "love/render/stage_village.lua",
     "love/render/stage_cave.lua",
