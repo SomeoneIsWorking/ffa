@@ -168,6 +168,28 @@ local function wheel(key)
     end
 end
 
+-- The Dragon armour's chest opened by a hero in Bronze, at the first or the second window (docs/plans/0195).
+local function better_gear(windows)
+    return function(rom)
+        local app = hillside(72, 41)(rom)
+        local chests = app.chest_session
+        chests.lifecycle = setmetatable({ replace_dynamic_chest = function() return { ok = true } end }, { __index = chests.lifecycle })
+        assert(chests:start(1, 0x432).ok)
+        for window = 1, windows do
+            for _ = 1, 600 do
+                app:update(app.FIXED_STEP_SECONDS)
+                if app.message_controller:view().awaiting_input then break end
+            end
+            if window < windows then
+                app.input:keypressed("z")
+                for _ = 1, 4 do app:update(app.FIXED_STEP_SECONDS) end
+                app.input:keyreleased("z")
+            end
+        end
+        return app
+    end
+end
+
 local function locked_door(rom)
     local app = place(0x09, 7, 11)(rom)
     assert(app.inventory:give_item(0x1F).added)
@@ -250,9 +272,17 @@ RenderCapture.SCENES = {
     end,
     menu = function(rom)
         local app = hillside(72, 41)(rom)
-        app.player_menu.open, app.player_menu.page = true, 3
+        app.player_menu.open, app.player_menu.page = true, app.player_menu.EQUIPMENT
         return app
     end,
+    ["key-items"] = function(rom)
+        local app = hillside(72, 41)(rom)
+        for _, id in ipairs({ 0x20, 0x21, 0x27, 0x2A, 0x2D, 0x3B }) do assert(app.inventory:give_item(id).added) end
+        app.player_menu.open, app.player_menu.page = true, app.player_menu.KEYS
+        return app
+    end,
+    ["gear-found"] = better_gear(1),
+    ["gear-replaces"] = better_gear(2),
     fanfare = level_up(60),
     ["level-up"] = level_up(600),
     -- The wheels and the locked door (docs/plans/0195) as they stand while the player decides.

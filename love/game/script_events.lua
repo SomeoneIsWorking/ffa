@@ -1,4 +1,5 @@
 local FlagConditions = require("love.game.script_flag_conditions")
+local GearUpgrade = require("love.game.gear_upgrade")
 local Inventory = require("love.game.inventory")
 
 local ScriptEvents = {}
@@ -85,6 +86,8 @@ function ScriptEvents:_holds_all(ids, equipped)
         -- What the story asks for in hand it may take out of the pack (plan 0195); gear has to be worn.
         local from_pack = not equipped or Inventory.resolve_unified(id) == "item"
         local held = id < 0x80 and (self.inventory:has_equipped(id) or from_pack and self.inventory:owns(id))
+        -- Who carries a better axe, for which the Battle Axe went, has an axe.
+        held = held or not equipped and id < 0x80 and GearUpgrade.stands_for(self.inventory, id)
         if held and equipped and from_pack then self.inventory.asked_item_id = id end
         if not held then return { ok = true, matched = false } end
     end
@@ -207,7 +210,11 @@ function ScriptEvents:_give_table_entry(index, kind)
     elseif kind == "magic" then
         result = self.inventory:give_magic(1 + index)
     elseif kind == "equipment" then
-        result = self.inventory:give_equipment(1 + index)
+        result = GearUpgrade.give(self.inventory, 1 + index)
+        if result.gold then
+            local gained = self.progression:add_money(result.gold)
+            if not gained.ok then return gained end
+        end
     else
         return failure("unknown script reward kind '" .. kind .. "'")
     end

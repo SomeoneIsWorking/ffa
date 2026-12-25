@@ -275,6 +275,8 @@ LUA_FILES = (
     "love/game/player_status.lua",
     "love/game/player_status_selftest.lua",
     "love/game/full_pack.lua",
+    "love/game/gear_upgrade.lua",
+    "love/game/gear_upgrade_selftest.lua",
     "love/game/inventory.lua",
     "love/game/progression.lua",
     "love/game/level_up.lua",

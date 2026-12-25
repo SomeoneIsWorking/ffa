@@ -90,9 +90,7 @@ local function armed_menu(store, app, index)
         function(snapshot) return SessionSnapshot.restore(app, snapshot) end)
     local menu = NativeMenu.new(app.inventory)
     assert(menu:handle(Input.MENU).kind == "opened")
-    menu:handle(Input.RIGHT)
-    menu:handle(Input.RIGHT)
-    menu:handle(Input.RIGHT)
+    for _ = NativeMenu.ITEMS + 1, NativeMenu.SYSTEM do menu:handle(Input.RIGHT) end
     for _ = 1, index - 1 do
         menu:handle(Input.DOWN)
     end

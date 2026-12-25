@@ -1,4 +1,5 @@
 local FullPack = require("love.game.full_pack")
+local GearUpgrade = require("love.game.gear_upgrade")
 local Program = require("love.assets.room_story_program")
 
 local Runner = {}
@@ -265,6 +266,7 @@ for _, reward in ipairs({ "item", "magic", "equipment" }) do
     local give = effect_op(function(instruction) return { op = "give_" .. reward, table_index = instruction.operand } end)
     TRANSITIONS["give_" .. reward] = function(runner, frame, instruction)
         local failed, problem = give(runner, frame, instruction)
+        runner.replaces = failed == nil and GearUpgrade.message(runner.last_event.effect) or runner.replaces
         local notice = failed == nil and FullPack.message(runner.last_event.effect)
         if notice then runner.pending, runner.state = notice, Runner.WAITING_MESSAGE end
         return failed, problem
@@ -483,7 +485,7 @@ function Runner:start(source, trigger)
     if not flagged.ok then return failure("room story direction flags failed: " .. flagged.error) end
     self.frames, self.trigger, self.pending, self.last_event, self.error =
         { { source_key = key, instruction = 1 } }, trigger, {}, {}, ""
-    self.state = Runner.RUNNING
+    self.state, self.replaces = Runner.RUNNING, nil
     return self:_snapshot(true)
 end
 
@@ -532,6 +534,11 @@ end
 function Runner:acknowledge_message()
     if self.state ~= Runner.WAITING_MESSAGE then
         return failure("no room story message is awaiting acknowledgement")
+    end
+    -- After "Found ...!" a second window names what the new gear takes the place of.
+    if self.replaces then
+        self.pending, self.replaces = self.replaces, nil
+        return self:_snapshot(true)
     end
     self.pending, self.state = {}, Runner.RUNNING
     return self:_snapshot(true)

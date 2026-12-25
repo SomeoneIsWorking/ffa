@@ -8,6 +8,9 @@ Inventory.EMPTY_ID = 0
 Inventory.MULTI_USE_MASK = 0x80
 -- Things of a kind share a slot, up to this many uses (plan 0195); FFA gives each its own.
 Inventory.STACK_LIMIT = 99
+-- What only the story asks for has a page of its own and takes no place among the items (plan 0195): the Bone and Bronze Keys,
+-- the Mirror, Amanda, Oil and the bag of Fang. No script asks for the Ruby or the Opal, which are there to be sold.
+Inventory.KEY_ITEMS = { [0x20] = true, [0x21] = true, [0x27] = true, [0x2A] = true, [0x2D] = true, [0x3B] = true }
 Inventory.CATEGORY_WEAPON = 0x01
 Inventory.CATEGORY_ARMOR = 0x02
 Inventory.CATEGORY_HELM = 0x04
@@ -53,7 +56,7 @@ function Inventory.new(item_definitions, spell_definitions, equipment_definition
         equipment_slots = filled(Inventory.EQUIPMENT_CAPACITY, 0),
         equipment_powers = filled(Inventory.EQUIPMENT_CAPACITY, 0), equipped_weapon_id = 0,
         equipped_magic_id = 0, equipped_helm_id = 0, equipped_armor_id = 0,
-        equipped_shield_id = 0, equipped_item_id = 0 }, Inventory)
+        equipped_shield_id = 0, equipped_item_id = 0, key_items = {} }, Inventory)
 end
 
 function Inventory:_first_empty(slots)
@@ -79,11 +82,21 @@ function Inventory:_contains(slots, value)
         and self:_find_masked(slots, value) ~= nil
 end
 
+function Inventory:_key_place(item_id)
+    for place, held in ipairs(self.key_items) do if held == item_id then return place end end
+    return nil
+end
+
 function Inventory:give_item(item_id)
     if not valid_id(self.item_definitions, item_id) then
         return failure("item ID " .. tostring(item_id) .. " is not in its decoded table")
     end
     local definition = self.item_definitions[item_id]
+    if Inventory.KEY_ITEMS[item_id] then
+        -- One is as good as two.
+        if not self:_key_place(item_id) then self.key_items[#self.key_items + 1] = item_id end
+        return { ok = true, added = true, stored_id = item_id, amount = 1 }
+    end
     local held = definition.default_amount > 0 and self:_find_masked(self.item_slots, item_id)
     if held then
         if self.item_amounts[held] + definition.default_amount > Inventory.STACK_LIMIT then
@@ -128,7 +141,7 @@ function Inventory:give_equipment(equipment_id)
     return { ok = true, added = true, slot = slot, power = self.equipment_powers[slot] }
 end
 
-function Inventory:contains_item(item_id) return self:_contains(self.item_slots, item_id) end
+function Inventory:contains_item(item_id) return self:_key_place(item_id) ~= nil or self:_contains(self.item_slots, item_id) end
 function Inventory:contains_magic(spell_id) return self:_contains(self.magic_slots, spell_id) end
 function Inventory:contains_equipment(equipment_id) return self:_contains(self.equipment_slots, equipment_id) end
 
@@ -176,6 +189,8 @@ end
 -- One of a kind goes, with all the uses it came with.
 function Inventory:remove_item(item_id)
     if type(item_id) ~= "number" or item_id ~= math.floor(item_id) or item_id < 1 then return false, "item ID is invalid" end
+    local key = self:_key_place(item_id)
+    if key then table.remove(self.key_items, key) return true end
     local slot = self:_find_masked(self.item_slots, item_id)
     if not slot then return false end
     self:_take(slot, math.max(1, self.item_definitions[item_id].default_amount))
@@ -193,13 +208,16 @@ function Inventory:_take(slot, count)
     return left
 end
 
--- An older save's things of a kind, each in a slot of its own, put together.
+-- An older save's things: those of a kind, each in a slot of its own, are put together, and the story's go to their own page.
 function Inventory:combine_items()
     local first = {}
     for slot, stored in ipairs(self.item_slots) do
         local definition = stored ~= 0 and self.item_definitions[stored % Inventory.MULTI_USE_MASK]
         local into = first[stored]
-        if definition and definition.default_amount > 0 then
+        if definition and Inventory.KEY_ITEMS[stored % Inventory.MULTI_USE_MASK] then
+            self:give_item(stored % Inventory.MULTI_USE_MASK)
+            self:_take(slot, self.item_amounts[slot])
+        elseif definition and definition.default_amount > 0 then
             local amount = math.max(1, self.item_amounts[slot])
             if into and self.item_amounts[into] + amount <= Inventory.STACK_LIMIT then
                 self.item_amounts[into] = self.item_amounts[into] + amount
@@ -313,7 +331,7 @@ function Inventory:snapshot()
         equipment_powers = copy_array(self.equipment_powers), equipped_weapon_id = self.equipped_weapon_id,
         equipped_magic_id = self.equipped_magic_id, equipped_helm_id = self.equipped_helm_id,
         equipped_armor_id = self.equipped_armor_id, equipped_shield_id = self.equipped_shield_id,
-        equipped_item_id = self.equipped_item_id }
+        equipped_item_id = self.equipped_item_id, key_items = copy_array(self.key_items) }
 end
 
 local function valid_array(values, size)
@@ -346,6 +364,12 @@ function Inventory:validate(snapshot)
         end
         if type(snapshot.item_amounts[index]) ~= "number" or snapshot.item_amounts[index] ~= math.floor(snapshot.item_amounts[index])
             or snapshot.item_amounts[index] < 0 or snapshot.item_amounts[index] > 0xFF then return failure("inventory item amounts are invalid") end
+    end
+    -- A save from before the story's things had a page of their own carries none.
+    for _, item_id in ipairs(snapshot.key_items or {}) do
+        if not Inventory.KEY_ITEMS[item_id] or not valid_id(self.item_definitions, item_id) then
+            return failure("inventory snapshot contains an unknown key item")
+        end
     end
     for _, spell_id in ipairs(snapshot.magic_slots) do
         if type(spell_id) ~= "number" or spell_id ~= math.floor(spell_id)
@@ -416,7 +440,7 @@ function Inventory:restore(snapshot)
     if not valid.ok then return valid end
     self.item_slots, self.item_amounts, self.magic_slots = copy_array(snapshot.item_slots),
         copy_array(snapshot.item_amounts), copy_array(snapshot.magic_slots)
-    self.equipment_slots = copy_array(snapshot.equipment_slots)
+    self.equipment_slots, self.key_items = copy_array(snapshot.equipment_slots), copy_array(snapshot.key_items or {})
     self:project_equipment_powers()
     self.equipped_weapon_id = snapshot.equipped_weapon_id
     self.equipped_helm_id = snapshot.equipped_helm_id
@@ -433,6 +457,7 @@ end
 
 -- One use of a thing in the pack, in hand or not.
 function Inventory:consume_item(item_id)
+    if self:_key_place(item_id) then return { ok = true, item_id = item_id, consumed = self:remove_item(item_id), remaining = 0, removed = true } end
     local slot = self:_find_masked(self.item_slots, item_id)
     if not slot then return failure("item " .. tostring(item_id) .. " is not in the item inventory") end
     local left = self:_take(slot, 1)

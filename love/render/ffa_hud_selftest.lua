@@ -57,7 +57,7 @@ local function assert_menu_layout()
     local options = {}
     for index = 1, 6 do options[index] = { label = "Longsword Weapon 42   in use", selected = index == 2 } end
     for _, view in ipairs({
-        { page = 3, pages = { "ITEM", "MAGIC", "EQUIP", "SYSTEM" }, options = options, message = "Press Z again to save slot 1" },
+        { page = 3, pages = require("love.game.native_menu").PAGES, options = options, message = "Press Z again to save slot 1" },
         { heading = "SHOP", options = { { label = "Bronze     110 GP", icon = "ARMOR", selected = true }, { label = "-" } } },
         { heading = "OPTIONS", options = { { label = "Colours", value = "Full colour", selected = true } }, hint = "ARROWS CHANGE   X BACK" },
         { heading = "SHOP   50 GP", options = {}, message = "Sell (one) of these, which is a sentence longer than a line?" },

@@ -15,25 +15,30 @@ local function press(player, button)
     player:tick()
 end
 
-local PAGES = { [NativeMenu.ITEMS] = "item_definitions", [NativeMenu.MAGIC] = "spell_definitions",
-    [NativeMenu.EQUIPMENT] = "equipment_definitions" }
+local PAGES = { { NativeMenu.ITEMS, "item_definitions" }, { NativeMenu.KEYS, "item_definitions" }, { NativeMenu.MAGIC, "spell_definitions" },
+    { NativeMenu.EQUIPMENT, "equipment_definitions" } }
 
 -- The menu page and row that hold something by its name in the ROM; `kind` "item" tells the Bronze Key from bronze armour,
--- and a number is the thing's own, where gear shares a name.
+-- and a number is the thing's own, where gear shares a name. "Battle" is the best axe there is: a better one takes the Battle Axe's place.
 local function find(player, name, kind)
     local menu = player.app.player_menu
     local page, cursor = menu.page, menu.cursor
-    for candidate, definitions in pairs(PAGES) do
+    local best
+    for _, listed in ipairs(PAGES) do
+        local candidate, definitions = listed[1], listed[2]
         menu.page = candidate
         for row, entry in ipairs(menu:entries()) do
             local definition = player.app.inventory[definitions][entry.id]
-            if definition and definition.name:match("^%s*(.-)%s*$") == name and (not kind or kind == entry.id or candidate == NativeMenu.ITEMS and kind == "item") then
+            if name == "Battle" and definition and definition.icon == "AXE" then
+                if not best or definition.power > best.power then best = { power = definition.power, candidate, row, entry } end
+            elseif definition and definition.name:match("^%s*(.-)%s*$") == name and (not kind or kind == entry.id or definitions == "item_definitions" and kind == "item") then
                 menu.page, menu.cursor = page, cursor
                 return candidate, row, entry
             end
         end
     end
     menu.page, menu.cursor = page, cursor
+    if best then return best[1], best[2], best[3] end
 end
 
 function Skills:has(name, kind) return find(self, name, kind) ~= nil end
@@ -44,7 +49,8 @@ function Skills:equip(name, id)
     local menu = self.app.player_menu
     local page, row = find(self, name, id)
     if not page then self:fail("no %s in the pack", name) end
-    if self.chosen == name then return end
+    -- What the story asks for works from the pack.
+    if self.chosen == name or page == NativeMenu.KEYS then return end
     for _ = 1, 600 do if menu:is_open() then break end press(self, "m") end
     if not menu:is_open() then self:fail("the menu does not open") end
     while menu.page ~= page do press(self, "right") end
@@ -169,7 +175,8 @@ function Skills:clear_tile(x, z, tile_x, tile_y, button, weapon)
         if try > #SIDES and #self:enemies() > 0 then self:fight(1500) end
         local from = { x = target.x + side[1], z = target.z + side[2] }
         local off, short = self:walk(from, 0.3)
-        if off and not short then
+        -- Half a cell short is near enough for a blow.
+        if off and (not short or off <= 0.55) then
             self:forget()
             -- Square before the tile, or the blow lands on the one beside it.
             local across = side[1] == 0 and "x" or "z"

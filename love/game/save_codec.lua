@@ -33,7 +33,7 @@ local REQUIRED_FIELDS = {
 -- or hand-edited save stays readable, but capture never writes them.
 local OPTIONAL_FIELDS = {
     facing = true, will = true, status_duration = true, status_tick = true,
-    random_state = true, inventory_powers = true,
+    random_state = true, inventory_powers = true, inventory_key_items = true,
 }
 -- How the player stood there, which saves from before plan 0193 lack: the names, the form, the song and the two
 -- metatiles of the resume record.
@@ -330,6 +330,9 @@ function SaveCodec.encode(snapshot, generation)
             snapshot.inventory.equipped_shield_id, snapshot.inventory.equipped_item_id }, ","),
         "",
     }, "\n") .. table.concat(lines)
+    -- What only the story asks for (plan 0195); FFA has it among the items.
+    local key_items = snapshot.inventory.key_items or {}
+    if #key_items > 0 then body = body .. "inventory_key_items=" .. table.concat(key_items, ",") .. "\n" end
     local encoded = body .. "checksum=" .. string.format("%08x", SaveCodec.hash(body)) .. "\n"
     if #encoded > SaveCodec.MAX_BYTES then
         return failure("save exceeds the bounded private size")
@@ -437,6 +440,13 @@ function SaveCodec.decode(encoded)
         inventory_powers, powers_error = split_gear(fields.inventory_powers, "save equipment powers")
         if not inventory_powers then return failure(powers_error) end
     end
+    local key_items = {}
+    if fields.inventory_key_items ~= nil then
+        local _, commas = fields.inventory_key_items:gsub(",", "")
+        local keys_error
+        key_items, keys_error = split_numbers(fields.inventory_key_items, commas + 1, "save key items")
+        if not key_items then return failure(keys_error) end
+    end
     local equipped, equipped_error = split_numbers(fields.equipped or "", 6, "save equipped IDs")
     if not equipped then return failure(equipped_error) end
     local tiles
@@ -464,7 +474,7 @@ function SaveCodec.decode(encoded)
     -- equipment_powers is derived, not persisted: Inventory:restore recomputes it from the
     -- equipment slots, and a decoded save that never carried one must not claim to.
     local decoded_inventory = { item_slots = inventory_items, item_amounts = inventory_amounts,
-        magic_slots = inventory_magic, equipment_slots = inventory_equipment,
+        magic_slots = inventory_magic, equipment_slots = inventory_equipment, key_items = key_items,
         equipped_weapon_id = equipped[1],
         equipped_magic_id = equipped[2], equipped_helm_id = equipped[3], equipped_armor_id = equipped[4],
         equipped_shield_id = equipped[5], equipped_item_id = equipped[6] }

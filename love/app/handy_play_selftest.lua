@@ -2,10 +2,13 @@
 -- stack, doors that ask for a key or say which they need, the Mattock's button, and the weapon and magic wheels.
 local App = require("love.app")
 local Activation = require("love.app.room_story_activation_selftest")
+local Inventory = require("love.game.inventory")
 local LockedDoor = require("love.app.locked_door")
 local MattockButton = require("love.app.mattock_button")
 local RoomFlow = require("love.app.room_flow")
 local RoomLoad = require("love.app.room_load")
+local ScriptEvents = require("love.game.script_events")
+local Vendor = require("love.game.vendor")
 
 local Selftest = {}
 
@@ -88,6 +91,40 @@ local function assert_stacks(app)
     assert(uses == 2 and slots == 1, "an older save's things are put together")
 end
 
+-- What only the story asks for: a page of its own, beside a full pack, never in the shop's hands, and found by the scripts.
+local function assert_key_items(filesystem, rom)
+    local app = Activation.new_session(filesystem, rom)
+    local inventory, menu, BONE, MIRROR, OIL, RUBY = app.inventory, app.player_menu, 0x20, 0x27, 0x2D, 0x3F
+    for slot = 1, Inventory.ITEM_CAPACITY do inventory.item_slots[slot], inventory.item_amounts[slot] = CANDY, 99 end
+    assert(not inventory:give_item(RUBY).added, "the Ruby is there to be sold and needs a place")
+    for _, id in ipairs({ BONE, MIRROR, OIL, OIL }) do assert(inventory:give_item(id).added, "a full pack has room for the story's things") end
+    assert(table.concat(inventory.key_items, ",") == "32,39,45", "one of each is kept")
+    local tables = { items = inventory.item_definitions, equipment = inventory.equipment_definitions }
+    for _, entry in ipairs(Vendor.sell_list(tables, inventory)) do
+        assert(entry.kind ~= "item" or not Inventory.KEY_ITEMS[entry.id], "a shop is not offered the story's things")
+    end
+    app.progression.money = 1000
+    local again = Vendor.buy({ kind = "item", id = OIL, name = "Oil", price = 500 }, app.progression, inventory)
+    assert(again.outcome == "have_one" and app.progression.money == 1000, "a second one is not paid for")
+    menu.open, menu.page = true, menu.KEYS
+    local view = menu:view(inventory.item_definitions, inventory.spell_definitions, inventory.equipment_definitions)
+    assert(#view.options == 3 and view.options[2].label:find("^Mirror") and view.options[1].icon == "KEY")
+    menu:close()
+    -- The story asks for it in hand and takes it away (sIF_EQUIPED, sTAKE_EQUIPED_ITEM; sTAKE_ITEM).
+    local events = ScriptEvents.new(app.progression, inventory)
+    assert(events:execute({ op = "if_equipped", conditions = { OIL } }).matched and inventory:consume_item(inventory.asked_item_id).ok)
+    assert(events:execute({ op = "remove_item", table_index = MIRROR - 9 }).removed)
+    assert(not events:execute({ op = "if_equipped", conditions = { OIL } }).matched and table.concat(inventory.key_items, ",") == "32")
+    -- A save from before the page has them among the items, one perhaps in hand.
+    local old = inventory:snapshot()
+    old.key_items, old.equipped_item_id = nil, OIL
+    old.item_slots[2], old.item_amounts[2], old.item_slots[5], old.item_amounts[5] = OIL, 1, BONE, 1
+    assert(inventory:restore(old).ok)
+    inventory:combine_items()
+    assert(table.concat(inventory.key_items, ",") == "45,32" and inventory.item_slots[2] == 0 and inventory.item_slots[5] == 0
+        and inventory.equipped_item_id == 0, "an older save's story things move to their page")
+end
+
 -- 09(0,1)'s east door is an ordinary locked one.
 local function assert_key_door(filesystem, rom)
     local app = put(filesystem, rom, 0x09, 0, 1, 12, 7)
@@ -123,7 +160,7 @@ local function assert_special_door(filesystem, rom)
     end
     app.input:keyreleased("up")
     assert(app.room_session.location.map == 0x09 and app.inventory.equipped_item_id == 0, "and opens for the key in the pack, unasked")
-    assert(amount(app, LockedDoor.BRONZE_KEY) == 1, "which is kept")
+    assert(app.inventory:contains_item(LockedDoor.BRONZE_KEY), "which is kept")
 end
 
 -- 0D(0,5): a rock at (3,3), with open floor west of it.
@@ -179,6 +216,7 @@ function Selftest.run(filesystem, rom)
     Activation.finish_story(app)
     assert_stacks(app)
     assert_wheels(app)
+    assert_key_items(filesystem, rom)
     assert_key_door(filesystem, rom)
     assert_special_door(filesystem, rom)
     assert_mattock(filesystem, rom)

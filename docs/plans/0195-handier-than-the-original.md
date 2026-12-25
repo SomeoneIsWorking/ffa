@@ -20,9 +20,23 @@ listed stays as FFA does it.
 | Mattock | equipped as the item, then used | a button of its own. It does nothing unless a rock or a secret wall it can break is in front, so a wrong press wastes no use | `love/app/mattock_button.lua` |
 | Names in the menu and the shop | FFA's little picture stands before each name | the same: the menu, the shop's lists and the weapon wheel show it, and names stand in line | `love/render/native_menu.lua` |
 | Room for gear | twelve pieces, then a chest's gear is refused until some is sold | 48 places, more than the forty pieces the game has; the menu and the shop's selling list scroll; a save with twelve places still loads | `Inventory.EQUIPMENT_CAPACITY`, `love/game/save_codec.lua` |
+| Things of the story | they lie among the items, take a place each and can be sold | a page of their own in the menu, KEY: the Bone and Bronze Keys, the Mirror, Amanda, Oil and Fang. They take no place, are never refused, and no shop is offered them; one is kept, and a shop sells no second. An older save's move over on load. The Ruby and the Opal stay items: no script asks for them, they are there to be sold | `Inventory.KEY_ITEMS`, `love/game/native_menu.lua` |
+| Better gear | lies down beside the old | takes the old one's place, worn or in the pack, and is put on if that was worn; a second window after "Found ...!" says so, and the old piece pays half its price, or nothing where no shop takes it | `love/game/gear_upgrade.lua` |
 | No room in the shop | "Can't carry!" | it says what there is no room for: "No more Keys!" at 99 uses, "Pack is full!" without a free slot | `love/game/full_pack.lua` |
 | Weapon change | in the menu | hold the wheel's button, point, let go; the game stands still meanwhile | `love/game/quick_wheel.lua`, `love/render/quick_wheel.lua` |
 | Spell change | in the menu | a second wheel; casting has had its own button since the spells were ported | same |
+
+## Which gear replaces which
+
+Only gear that does all the old one does, and more: the same kind by FFA's picture, the same extra effects or more, and for a weapon the
+same element with more power, for armour and helmets more power, for a shield all the old one's elements and others. By the ROM's table the
+axes go up from Battle to Were to Zeus; the Broad Sword goes for the Blood or the Dragon Sword; Bronze, Iron, Gold, Opal, Dragon and Samurai
+armour and helmets go up in power, and the Flame and Ice armour replace those weaker than themselves but nothing replaces them, since
+nothing else stops fire or ice. Aegis replaces every shield but the Silver one. Everything else lies down beside the old.
+
+Never replaced: Silver (Gaia's mouth opens only for who wears it, script_027a), the Rusty Sword (it becomes the Excalibur), the Blood Sword
+(it heals who strikes with it), the Sickle, the Chain and the Morning Star. The shop of script_0260 that sells a Battle Axe to those without
+one takes a better axe for it. `love/game/gear_upgrade_selftest.lua` holds the whole table.
 
 ## A minimal status bar
 

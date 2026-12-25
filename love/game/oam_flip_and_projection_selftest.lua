@@ -323,8 +323,7 @@ local function check_selection_reprojection(rom)
         return PlayerCombat.refresh_from_inventory(combat, inventory, stats, nil)
     end)
     menu:handle(Input.MENU)
-    menu:handle(Input.RIGHT)
-    menu:handle(Input.RIGHT)
+    for _ = NativeMenu.ITEMS + 1, NativeMenu.EQUIPMENT do menu:handle(Input.RIGHT) end
     require_(menu.page == NativeMenu.EQUIPMENT, "the menu did not reach the equipment page")
     local cursor
     for index, entry in ipairs(menu:entries()) do

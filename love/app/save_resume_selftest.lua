@@ -127,7 +127,8 @@ local function assert_armed(app)
     local AXE, IRON = 2, 18
     assert(inventory:give_equipment(AXE).ok and inventory:give_equipment(IRON).ok)
     assert(inventory:equip_equipment(AXE) and inventory:equip_equipment(IRON))
-    local CURE, held = 9, 0
+    local CURE, BONE_KEY, held = 9, 0x20, 0
+    assert(inventory:give_item(BONE_KEY).added)
     for _ = 1, 3 do assert(inventory:give_item(CURE).added) end
     assert(inventory:equip_item(CURE))
     local function amount() return inventory.item_amounts[inventory:_find_masked(inventory.item_slots, CURE)] end
@@ -135,8 +136,10 @@ local function assert_armed(app)
     local snapshot = saved(app)
     assert(inventory:equip_equipment(1) and inventory:equip_equipment(17))
     combat.weapon_id, combat.armor_id = 1, 17
+    inventory:remove_item(BONE_KEY)
     assert(inventory:consume_equipped_item().ok and amount() < held)
     load_save(app, snapshot)
+    assert(inventory:contains_item(BONE_KEY), "the story's things are in the save")
     assert(inventory.equipped_item_id % 0x80 == CURE and amount() == held, "the item in hand comes back with another amount")
     assert(inventory.equipped_weapon_id == AXE and combat.weapon_id == AXE, "a loaded hero swings another weapon")
     assert(inventory.equipped_armor_id == IRON and combat.armor_id == IRON, "a loaded hero wears other armour")

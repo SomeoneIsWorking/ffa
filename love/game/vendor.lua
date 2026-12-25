@@ -2,6 +2,7 @@
 -- 02:5086 and finalizePurchase 02:50B5, the sell list jp_02_54a6 builds and sellToVendor 02:51FB with
 -- vendorRemoveSoldItem 02:523C. Buy IDs are one-based over itemDataTable and run on into
 -- equipmentDataTable from $3A (the two tables are contiguous at 02:5E5A and 02:61EA).
+local GearUpgrade = require("love.game.gear_upgrade")
 local Inventory = require("love.game.inventory")
 
 local Vendor = {}
@@ -43,17 +44,24 @@ end
 function Vendor.buy(entry, progression, inventory)
     if entry.empty then return { ok = true, outcome = "empty", sound = Vendor.ERROR_SOUND } end
     if progression.money < entry.price then return { ok = true, outcome = "not_enough_money" } end
+    if Inventory.KEY_ITEMS[entry.id] and entry.kind == "item" and inventory:contains_item(entry.id) then
+        return { ok = true, outcome = "have_one" }
+    end
     local given
     if entry.kind == "item" then
         given = inventory:give_item(entry.id)
     else
-        given = inventory:give_equipment(entry.id)
+        given = GearUpgrade.give(inventory, entry.id)
     end
     if not given.ok then return given end
     if not given.added then return { ok = true, outcome = "cannot_carry", definition = given.definition, kind_full = given.kind_full } end
     local taken = progression:take_money(entry.price)
     if not taken.ok then return taken end
-    return { ok = true, outcome = "bought", name = entry.name, money = progression.money }
+    if given.gold then
+        local gained = progression:add_money(given.gold)
+        if not gained.ok then return gained end
+    end
+    return { ok = true, outcome = "bought", name = entry.name, money = progression.money, replaced = given.replaced }
 end
 
 -- Inventory slots the guest's inventories do not hold: the port keeps equipped gear and the equipped

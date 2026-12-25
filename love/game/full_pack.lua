@@ -27,6 +27,9 @@ function FullPack.line(definition, kind_full)
     return "No more " .. (PLURALS[name] or name) .. "!"
 end
 
+-- A second one of what the story asks for once.
+FullPack.HAVE_ONE = "You have one already."
+
 -- The message a runner waits for after a gift, or nil when there was room.
 function FullPack.message(result)
     if result.added ~= false or result.reason ~= "capacity" then return nil end

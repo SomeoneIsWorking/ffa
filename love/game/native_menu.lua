@@ -3,11 +3,11 @@ local Inventory = require("love.game.inventory")
 
 local NativeMenu = {}
 NativeMenu.__index = NativeMenu
-NativeMenu.ITEMS, NativeMenu.MAGIC, NativeMenu.EQUIPMENT, NativeMenu.SYSTEM = 1, 2, 3, 4
-NativeMenu.PAGE_COUNT = 4
+NativeMenu.ITEMS, NativeMenu.KEYS, NativeMenu.MAGIC, NativeMenu.EQUIPMENT, NativeMenu.SYSTEM = 1, 2, 3, 4, 5
+NativeMenu.PAGE_COUNT = 5
 -- The rows the panel has room for; a longer page scrolls with its cursor.
 NativeMenu.ROWS = 6
-NativeMenu.PAGES = { "ITEM", "MAGIC", "EQUIP", "SYSTEM" }
+NativeMenu.PAGES = { "ITEM", "KEY", "MAGIC", "EQUIP", "SYSTEM" }
 NativeMenu.SYSTEM_OPTIONS = {
     { operation = "save", slot = 1 }, { operation = "save", slot = 2 },
     { operation = "load", slot = 1 }, { operation = "load", slot = 2 },
@@ -18,7 +18,8 @@ NativeMenu.SYSTEM_OPTIONS = {
 
 local function name_of(definitions, id)
     local definition = definitions and definitions[id]
-    return definition and definition.name or string.format("$%02X", id)
+    -- The Mirror's name begins with a blank where others have their picture.
+    return definition and definition.name and definition.name:gsub("^%s+", "") or string.format("$%02X", id)
 end
 
 -- FFA writes a small picture before most names, which tells a Bronze Key from bronze armour.
@@ -45,6 +46,8 @@ end
 
 function NativeMenu:set_inventory(inventory)
     self.inventory = inventory
+    -- Gear that takes the place of a worn piece (love/game/gear_upgrade.lua) changes the player's strength as a choice here does.
+    if inventory then inventory.worn_changed = self.equipment_changed end
 end
 
 function NativeMenu:handle(newly_pressed)
@@ -108,6 +111,8 @@ function NativeMenu:entries()
                     stored_id = stored_id, amount = self.inventory.item_amounts[slot], slot = slot }
             end
         end
+    elseif self.page == NativeMenu.KEYS then
+        for _, item_id in ipairs(self.inventory.key_items) do result[#result + 1] = { id = item_id, stored_id = item_id, amount = 1 } end
     elseif self.page == NativeMenu.MAGIC then
         for slot, spell_id in ipairs(self.inventory.magic_slots) do
             if spell_id ~= Inventory.EMPTY_ID then
@@ -145,6 +150,8 @@ function NativeMenu:view(item_definitions, spell_definitions, equipment_definiti
             label = string.format("%-8s x%d", name_of(item_definitions, entry.id), entry.amount or 0)
             equipped = self.inventory.equipped_item_id == entry.stored_id
             icon = icon_of(item_definitions, entry.id)
+        elseif self.page == NativeMenu.KEYS then
+            label, icon = name_of(item_definitions, entry.id), icon_of(item_definitions, entry.id)
         elseif self.page == NativeMenu.MAGIC then
             local spell = spell_definitions[entry.id]
             label = string.format("%-8s %2d MP", name_of(spell_definitions, entry.id), spell and spell.mana_cost or 0)
@@ -194,6 +201,10 @@ function NativeMenu:_select(entries)
         return { kind = "execute", operation = entry.operation, slot = entry.slot }
     end
     self.pending_command = nil
+    if self.page == NativeMenu.KEYS then
+        self.message = "Carrying it is enough."
+        return { kind = "changed", selected = false }
+    end
     local selected
     if self.page == NativeMenu.ITEMS then
         selected = self.inventory:equip_item(entry.id)

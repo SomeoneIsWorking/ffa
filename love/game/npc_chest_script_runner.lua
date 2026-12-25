@@ -1,4 +1,5 @@
 local FullPack = require("love.game.full_pack")
+local GearUpgrade = require("love.game.gear_upgrade")
 
 local Runner = {}
 Runner.__index = Runner
@@ -56,7 +57,7 @@ function Runner:start(script_index)
     end
     if not self.programs[script_index] then return failure(string.format("chest script %04x is unavailable", script_index)) end
     self.frames, self.pending, self.last_event, self.error = {{ script_index = script_index, instruction = 1 }}, {}, {}, ""
-    self.state = Runner.RUNNING
+    self.state, self.replaces = Runner.RUNNING, nil
     return self:_snapshot(true)
 end
 
@@ -100,6 +101,7 @@ function Runner:tick()
         if not result.ok then return self:_fail("chest " .. op .. " failed: " .. result.error) end
         frame.instruction = frame.instruction + 1
         self.last_event.effect = result
+        self.replaces = GearUpgrade.message(result) or self.replaces
         local notice = FullPack.message(result)
         if notice then self.pending, self.state = notice, Runner.WAITING_MESSAGE end
     elseif op == "sound_effect" then
@@ -124,6 +126,11 @@ end
 
 function Runner:acknowledge_message()
     if self.state ~= Runner.WAITING_MESSAGE then return failure("no chest message is awaiting acknowledgement") end
+    -- After "Found ...!" a second window names what the new gear takes the place of.
+    if self.replaces then
+        self.pending, self.replaces = self.replaces, nil
+        return self:_snapshot(true)
+    end
     self.pending, self.state = {}, Runner.RUNNING
     return self:_snapshot(true)
 end

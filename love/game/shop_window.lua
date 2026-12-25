@@ -6,6 +6,7 @@
 local Input = require("love.input")
 local Vendor = require("love.game.vendor")
 local FullPack = require("love.game.full_pack")
+local GearUpgrade = require("love.game.gear_upgrade")
 
 local ShopWindow = {}
 ShopWindow.__index = ShopWindow
@@ -130,7 +131,8 @@ function ShopWindow:_buy(entry)
         self:_greet()
         return { ok = true, closed = false }
     end
-    self.notice = ({ bought = "Bought " .. tostring(bought.name) .. ".", not_enough_money = ShopWindow.NOT_ENOUGH_MONEY,
+    self.notice = ({ bought = "Bought " .. tostring(bought.name) .. "." .. GearUpgrade.line(bought), not_enough_money = ShopWindow.NOT_ENOUGH_MONEY,
+        have_one = FullPack.HAVE_ONE,
         cannot_carry = bought.definition and FullPack.line(bought.definition, bought.kind_full) })[bought.outcome]
     self.state = ShopWindow.NOTICE
     return { ok = true, closed = false, outcome = bought.outcome }

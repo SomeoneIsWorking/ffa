@@ -6,7 +6,8 @@ local function press(player, button)
     player:tick()
 end
 
-local function trimmed(name) return (name:gsub("%s+$", "")) end
+-- A better axe has the Battle Axe's place, and is kept for it.
+local function trimmed(entry) return entry.icon == "AXE" and "Battle" or (entry.name:gsub("%s+$", "")) end
 
 -- Money it lacks is given and counted.
 function Trade:afford(price)
@@ -36,7 +37,7 @@ function Trade:buy(...)
             local window = self:counter()
             local row, entry
             for index, candidate in ipairs(window.stock) do
-                if candidate.name and trimmed(candidate.name) == want[1] and (not want[3] or candidate.price == want[3]) then
+                if candidate.name and trimmed(candidate) == want[1] and (not want[3] or candidate.price == want[3]) then
                     row, entry = index, candidate
                 end
             end
@@ -60,7 +61,7 @@ function Trade:sell_gear(keep)
         press(self, "down")
         press(self, "z")
         for row, entry in ipairs(window.entries) do
-            if not sold and entry.kind == "equipment" and not kept[trimmed(entry.name)] then
+            if not sold and entry.kind == "equipment" and not kept[trimmed(entry)] then
                 while window.cursor ~= row do press(self, "down") end
                 press(self, "z")
                 press(self, "z")
@@ -69,7 +70,7 @@ function Trade:sell_gear(keep)
         end
         self:settle()
         if not sold then return end
-        self:say("sold %s for %d", trimmed(sold.name), sold.price)
+        self:say("sold %s for %d", trimmed(sold), sold.price)
     end
 end
 
