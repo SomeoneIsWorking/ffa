@@ -237,6 +237,12 @@ RenderCapture.SCENES = {
         return app
     end,
     spawn = new_game,
+    naming = function(rom)
+        local app = new_game(rom)
+        assert(require("love.app.opening").start(app).ok)
+        for _ = 1, 10 do app:update(1 / 60) end
+        return app
+    end,
     options = function(rom)
         local app = hillside(72, 41)(rom)
         app.options_menu:toggle()

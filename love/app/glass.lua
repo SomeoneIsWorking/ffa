@@ -1,5 +1,6 @@
 -- The hand on the glass of a phone or tablet: joins the touches LÖVE reports and the buttons on the screen (love/app/touch_controls.lua) to
 -- the app, whose keys they press as a hand at the keyboard does.
+local NameEntryRender = require("love.render.name_entry")
 local TouchControls = require("love.app.touch_controls")
 
 local Glass = {}
@@ -26,6 +27,12 @@ end
 
 function Glass:pressed(id, x, y)
     if not self.app.rom_ready then return self.app.rom_setup:open_picker() end
+    local entry = self.controls.shown and self.app.name_entry
+    if entry then
+        local width, height = love.graphics.getDimensions()
+        local column, row = NameEntryRender.at(entry:view(), width, height, x, y)
+        if column then return entry:tap(column, row) end
+    end
     local layout, width = self:layout()
     self.controls:pressed(id, x, y, layout, width, self.sink)
 end

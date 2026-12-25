@@ -3,6 +3,7 @@
 -- New Game starts as it did, and only the naming screen and the script's first steps are proven.
 local App = require("love.app")
 local Activation = require("love.app.room_story_activation_selftest")
+local NameEntryRender = require("love.render.name_entry")
 local Opening = require("love.app.opening")
 
 local Selftest = {}
@@ -23,26 +24,35 @@ local function enter_names(app)
     local letters = entry:view().letters
     assert(table.concat(letters):sub(1, 9) == "ABCDEFGHI" and letters[28] == "a" and letters[73] == "5",
         "the grid is the ROM's own")
+    assert(entry:view().name == "Sumo" and entry:view().row == -1, "the hero's own name stands there, the cursor on the OK")
+    for _ = 1, 4 do press(app, "x") end
     press(app, "m")
-    assert(entry:view().label == "Boy" and entry:view().name == "", "Start keeps no empty name")
+    press(app, "z")
+    assert(entry:view().label == "Boy" and entry:view().name == "", "neither Start nor the OK keeps an empty name")
+    press(app, "down")
     press(app, "z")
     press(app, "right")
     press(app, "z")
     press(app, "down")
     press(app, "z")
     press(app, "z")
-    assert(entry:view().name == "ABKK")
+    assert(entry:view().name == "ABKK" and entry:view().row == -1, "a full name leads to the OK")
     press(app, "x")
     assert(entry:view().name == "ABK", "B rubs the last letter out")
     press(app, "m")
-    assert(entry:view().label == "Girl" and entry:view().name == "")
-    press(app, "up")
-    press(app, "z")
-    for _ = 1, 3 do press(app, "z") end
-    assert(entry:view().name == "AAAA")
-    press(app, "z")
+    assert(entry:view().label == "Girl" and entry:view().name == "Fuji")
+    -- A finger: the middle of the last row's first letter, then the OK (640 x 576 is four pixels to one of FFA's).
+    local column, row = NameEntryRender.at(entry:view(), 640, 576, 2.5 * 32, (4 + 0.9 + 8 * 1.22 + 0.5) * 32)
+    assert(column == 0 and row == 8)
+    entry:tap(column, row)
+    app:update(App.FIXED_STEP_SECONDS)
+    assert(entry:view().name == "5", "the first letter replaces the name that stood there")
+    column, row = NameEntryRender.at(entry:view(), 640, 576, 16 * 32, 1.75 * 32)
+    assert(row == -1 and NameEntryRender.at(entry:view(), 640, 576, 5 * 32, 1.75 * 32) == nil)
+    entry:tap(column, row)
+    app:update(App.FIXED_STEP_SECONDS)
     assert(app.name_entry == nil and app.message_controller.names.hero == "ABK"
-        and app.message_controller.names.heroine == "AAAA", "both names are kept, a full one by A")
+        and app.message_controller.names.heroine == "5", "both names are kept")
 end
 
 function Selftest.run(filesystem, rom)
