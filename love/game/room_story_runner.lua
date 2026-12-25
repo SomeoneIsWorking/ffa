@@ -1,3 +1,4 @@
+local FullPack = require("love.game.full_pack")
 local Program = require("love.assets.room_story_program")
 
 local Runner = {}
@@ -261,9 +262,13 @@ TRANSITIONS.take_money = effect_op(function(instruction)
     return { op = "take_money", amount = instruction.operand }
 end)
 for _, reward in ipairs({ "item", "magic", "equipment" }) do
-    TRANSITIONS["give_" .. reward] = effect_op(function(instruction)
-        return { op = "give_" .. reward, table_index = instruction.operand }
-    end)
+    local give = effect_op(function(instruction) return { op = "give_" .. reward, table_index = instruction.operand } end)
+    TRANSITIONS["give_" .. reward] = function(runner, frame, instruction)
+        local failed, problem = give(runner, frame, instruction)
+        local notice = failed == nil and FullPack.message(runner.last_event.effect)
+        if notice then runner.pending, runner.state = notice, Runner.WAITING_MESSAGE end
+        return failed, problem
+    end
     TRANSITIONS["remove_" .. reward] = effect_op(function(instruction)
         return { op = "remove_" .. reward, table_index = instruction.operand }
     end)

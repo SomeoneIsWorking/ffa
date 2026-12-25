@@ -1,3 +1,4 @@
+local FullPack = require("love.game.full_pack")
 local Program = require("love.assets.room_story_program")
 local Runner = require("love.game.room_story_runner")
 
@@ -150,6 +151,19 @@ function Selftest.run_room_script()
     local failed = refused:tick()
     assert(not failed.ok and failed.state == Runner.FAILED
         and failed.error == "room story run_room_script failed: no room record")
+
+    -- A gift the pack has no room for says so and the script goes on; one with room says nothing (scriptGivesCantCarry).
+    local gift_root, gift_programs = decode(string.char(0xD8, 0x0B, 0x00))
+    for _, added in ipairs({ false, true }) do
+        local gift = Runner.new(gift_programs, { execute = function()
+            return { ok = true, added = added, reason = not added and "capacity" or nil }
+        end })
+        assert(gift:start(gift_root, { collision_flags = 0xC9, player_facing = 0 }).active)
+        gift:tick()
+        assert((gift.state == Runner.WAITING_MESSAGE) == not added, "a full pack is told, a gift is not")
+        if not added then assert(gift.pending.bytes == FullPack.NOTICE and gift:acknowledge_message().ok) end
+        assert(gift:tick().state == Runner.COMPLETED)
+    end
 end
 
 return Selftest

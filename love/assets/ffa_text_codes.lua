@@ -34,4 +34,12 @@ function Codes.icon_tile(name)
     return icon_tiles[name]
 end
 
+-- The port's own words as FFA text; a line break is $1A.
+function Codes.encode_lines(words)
+    return (words:gsub(".", function(character)
+        if character == "\n" then return "\x1A" end
+        return string.char((assert(Codes.encode_direct(character), "no letter for " .. character)))
+    end))
+end
+
 return Codes

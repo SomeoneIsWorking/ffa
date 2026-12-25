@@ -1,3 +1,5 @@
+local FullPack = require("love.game.full_pack")
+
 local Runner = {}
 Runner.__index = Runner
 Runner.IDLE, Runner.RUNNING, Runner.WAITING_MESSAGE, Runner.WAITING_CONVERSION =
@@ -98,6 +100,8 @@ function Runner:tick()
         if not result.ok then return self:_fail("chest " .. op .. " failed: " .. result.error) end
         frame.instruction = frame.instruction + 1
         self.last_event.effect = result
+        local notice = FullPack.message(result)
+        if notice then self.pending, self.state = notice, Runner.WAITING_MESSAGE end
     elseif op == "sound_effect" then
         local result = self.effects:execute({ op = op, request = instruction.operand })
         if not result.ok then return self:_fail("chest sound effect failed: " .. result.error) end

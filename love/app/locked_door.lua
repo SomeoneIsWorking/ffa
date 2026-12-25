@@ -8,24 +8,16 @@ local LockedDoor = {}
 LockedDoor.KEY, LockedDoor.BONE_KEY, LockedDoor.BRONZE_KEY = 0x1F, 0x20, 0x21
 -- FFA's script of every door that a Key opens.
 LockedDoor.KEY_SCRIPT = 0x05
--- textCtrlCodes: open the window, wait for a press, ask Yes / No, close the window; a line break.
-local OPEN, WAIT, ASK, CLOSE, BREAK = "\x10", "\x12", "\x13", "\x11", "\x1A"
+-- textCtrlCodes: open the window, wait for a press, ask Yes / No, close the window.
+local OPEN, WAIT, ASK, CLOSE = "\x10", "\x12", "\x13", "\x11"
 -- The condition that $0F.7, No's flag, is clear.
 local ANSWERED_YES = 0xFF
 
 -- The trigger these doors' scripts ask for: the player's own collision flags, not blinking from a hit.
 local WALKED_INTO = 0xC9
 
-local function text(words)
-    return (words:gsub(".", function(character)
-        if character == "\n" then return BREAK end
-        local code = assert(Codes.encode_direct(character), "no letter for " .. character)
-        return string.char(code)
-    end))
-end
-
-LockedDoor.QUESTION = OPEN .. text("Locked.\nUse a Key?") .. ASK .. CLOSE
-LockedDoor.REFUSAL = OPEN .. text("Locked. Needs a\nspecial key.") .. WAIT .. CLOSE
+LockedDoor.QUESTION = OPEN .. Codes.encode_lines("Locked.\nUse a Key?") .. ASK .. CLOSE
+LockedDoor.REFUSAL = OPEN .. Codes.encode_lines("Locked. Needs a\nspecial key.") .. WAIT .. CLOSE
 
 -- The port's own programs stand below address 0, where no ROM program can.
 local OWN_START = -0x100
