@@ -65,4 +65,5 @@ looks for `files/ffa.gb` instead of `files/handed/ffa.gb`.
 ## Not done
 
 - The Mac app is signed by nobody (no Apple account), so macOS asks before the first start.
-- The phone's own gyro does not move the camera yet; a controller's does.
+- The phone's own gyro leads the camera like a controller's (`love/app/camera_lean.lua`, the options' "Camera leans"); a stand-in tests the
+  four ways the screen can lie, no real phone has.

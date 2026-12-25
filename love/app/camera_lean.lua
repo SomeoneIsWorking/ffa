@@ -1,6 +1,6 @@
 -- How far the camera leans off its place, a few degrees round the hero, so the diorama shows its depth as a model does when
--- the head moves. A controller's gyro leads it, or without one the mouse, and it settles back once they rest. The game never
--- reads it.
+-- the head moves. A controller's gyro leads it, or without one the phone's own, or on a computer the mouse, and it settles back once
+-- they rest. The game never reads it.
 local CameraLean = {}
 CameraLean.__index = CameraLean
 
@@ -34,6 +34,31 @@ local function gyro()
     end
 end
 
+-- A phone's gyro turns round the phone's own axes, x to the right and y up as it is held upright. These are the picture's axes in
+-- them, by the way the screen lies: SDL's "landscape" has the phone's right side up.
+local AXES = {
+    portrait = { 1, 0, 0, 1 }, portraitflipped = { -1, 0, 0, -1 },
+    landscape = { 0, -1, 1, 0 }, landscapeflipped = { 0, 1, -1, 0 },
+}
+
+function CameraLean.on_screen(x, y, orientation)
+    local axes = AXES[orientation] or AXES.portrait
+    return { x = axes[1] * x + axes[2] * y, y = axes[3] * x + axes[4] * y }
+end
+
+local function on_phone() return love ~= nil and (love._os == "Android" or love._os == "iOS") end
+
+-- The phone's own turning speed; nil without a gyro. The gyro runs only while the lean is on.
+function CameraLean:phone(wanted)
+    local sensor = love.sensor
+    if self.has_gyro == nil then self.has_gyro = sensor ~= nil and sensor.hasSensor("gyroscope") end
+    if not self.has_gyro then return nil end
+    if sensor.isEnabled("gyroscope") ~= wanted then sensor.setEnabled("gyroscope", wanted) end
+    if not wanted then return nil end
+    local x, y = sensor.getData("gyroscope")
+    return CameraLean.on_screen(x or 0, y or 0, love.window.getDisplayOrientation())
+end
+
 -- The mouse's own turn: a sweep across the window counts as SWEEP radians. Nil while it is outside the window.
 function CameraLean:mouse(seconds)
     if not (love and love.mouse and love.window and love.window.hasMouseFocus and love.window.hasMouseFocus()) then
@@ -60,8 +85,11 @@ function CameraLean:follow(seconds, turn)
     self.yaw, self.pitch = self.yaw + (self.to_yaw - self.yaw) * share, self.pitch + (self.to_pitch - self.pitch) * share
 end
 
-function CameraLean:update(seconds)
-    if not self.still then self:follow(seconds, gyro() or self:mouse(seconds)) end
+-- `wanted` is the player's setting. A finger on the glass is no mouse, so a phone without a gyro keeps still.
+function CameraLean:update(seconds, wanted)
+    if self.still then return end
+    local phone = on_phone() and self:phone(wanted)
+    if wanted then self:follow(seconds, gyro() or phone or not on_phone() and self:mouse(seconds) or nil) end
 end
 
 function CameraLean:angles()

@@ -4,6 +4,30 @@ local Projection = require("love.render.projection")
 
 local CameraLeanSelftest = {}
 
+-- A phone turned about the picture's upright leads the camera the same way however it is held, a finger's drag leads nothing, and the
+-- gyro is let go with the setting. `love` is a stand-in: no real phone is asked here.
+local function assert_phone()
+    local real, on, turn, held = love, false, nil, "landscape"
+    love = { _os = "Android",
+        sensor = { hasSensor = function() return true end, isEnabled = function() return on end,
+            setEnabled = function(_, value) on = value end, getData = function() return turn[1], turn[2], 0 end },
+        window = { getDisplayOrientation = function() return held end, hasMouseFocus = function() return true end },
+        mouse = { getPosition = function() error("a finger leads the camera") end } }
+    -- The picture's up is the phone's +y upright, its +x with the right side up, its -x with the left side up.
+    for way, raw in pairs({ portrait = { 0, 1 }, landscape = { 1, 0 }, landscapeflipped = { -1, 0 }, portraitflipped = { 0, -1 } }) do
+        local lean = CameraLean.new()
+        held, turn = way, raw
+        for _ = 1, 120 do lean:update(1 / 60, true) end
+        assert(on and lean:angles().yaw > CameraLean.YAW * 0.5 and math.abs(lean:angles().pitch) < 1e-6, way .. " leans another way")
+        lean:update(1 / 60, false)
+        assert(not on, "the gyro runs on with the lean switched off")
+    end
+    local lean = CameraLean.new()
+    love.sensor.hasSensor = function() return false end
+    lean:update(1 / 60, true)
+    love = real
+end
+
 function CameraLeanSelftest.run()
     local lean = CameraLean.new()
     for _ = 1, 120 do lean:follow(1 / 60, { x = -3, y = 3 }) end
@@ -17,6 +41,7 @@ function CameraLeanSelftest.run()
     for _ = 1, 900 do lean:follow(1 / 60, { x = 0.01, y = 0.01 }) end
     local rest = lean:angles()
     assert(math.abs(rest.yaw) < 1e-3 and math.abs(rest.pitch) < 1e-3, "a resting controller's drift lets it come home")
+    assert_phone()
     return true
 end
 

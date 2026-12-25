@@ -255,7 +255,7 @@ function App:update(delta_seconds)
         return
     end
     if self:resting() then self.audio_session:play_on(delta_seconds) return end
-    self.camera_lean:update(delta_seconds)
+    self.camera_lean:update(delta_seconds, self.settings:get("camera_lean"))
     if not self.title_screen:input_released(self.input:settle()) then
         self:publish_control(self.input:consume_frame()) -- a press made meanwhile is nobody's
         return
