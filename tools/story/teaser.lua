@@ -114,9 +114,10 @@ end
 function Teaser:finish()
     if self.pipe then self.pipe:close() self.pipe = nil end
     print(self.shot.name)
-    self.app:release()
     self.at = self.at + 1
+    -- The last one is still drawn once more before the program ends.
     if self.at > #self.shots then self.over = true love.event.quit(0) return end
+    self.app:release()
     self.next_app = self:stage()
 end
 

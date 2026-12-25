@@ -45,6 +45,16 @@ The released files themselves were tried:
 - Android, signed, on the tablet: naming by taps, into the arena.
 - macOS: built, never started.
 
+## Released: 0.1.1, 2026-12-25
+
+The speed work of issue 0259, the title music, landscape, the new naming screen and the minimal status bar. The released files were tried:
+
+- Windows, under Wine with Vulkan, as `Łukasz`: title, naming, the first fight won. (With Vulkan switched off this Wine's DXVK crashes
+  before the game starts, so its test needs Vulkan.)
+- Linux AppImage: OpenGL into the first fight; Vulkan through the fight to Willy in the cell.
+- Android, signed, over 0.1.0 on the tablet: title, naming by taps, into the arena.
+- macOS: built, never started.
+
 ## Setting a device up from the PC
 
 "Agents should be able to remotely set up the games also on the phone without needing GUI" (the user).
