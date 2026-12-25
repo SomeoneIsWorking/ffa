@@ -1,5 +1,6 @@
 -- The giant trees: the Mana Tree with its crown, the ancient broken trunks of its wood, and a fallen trunk that is a bridge.
--- FFA draws a trunk as a column of dithered bark, light to the west, spreading at its foot into long roots.
+-- FFA draws a trunk as a bundle of pillars, light in the west and dark in the east, black between them, and every pillar bends at its
+-- foot into a long root.
 local StageModels = require("love.render.stage_models")
 
 local StageGiants = {}
@@ -13,13 +14,13 @@ local HEART = { 0.4, 0.38, 0.4 }
 -- How far the bark stands out round the trunk: long ridges that grow into the roots.
 local function ridge(angle, turn) return 0.06 * math.cos(angle * 7 + turn) + 0.035 * math.cos(angle * 13 - turn * 2) end
 
+-- An ancient trunk, broken off and hollow.
 local function trunk(builder, tree)
     local turn, radius, high = tree.turn or tree.x, tree.radius, tree.high
-    local ragged = not tree.crown
-    local function rim(step) return high - (ragged and (0.35 + 1.5 * chance(step % (2 * SIDES), tree.x, 351)) * math.min(1, radius / 1.5) or 0) end
+    local function rim(step) return high - (0.35 + 1.5 * chance(step % (2 * SIDES), tree.x, 351)) * math.min(1, radius / 1.5) end
     local function at(step, y)
         local angle = step * math.pi / SIDES
-        local flare = 1 + 0.42 * math.exp(-y / (0.5 * radius)) + (tree.crown and 0.35 * math.exp((y - high) / 1.4) or 0)
+        local flare = 1 + 0.42 * math.exp(-y / (0.5 * radius))
         local out = radius * flare * (1 + ridge(angle, turn) * (1 + 1.6 * math.exp(-y / radius)))
         return { tree.x - math.cos(angle) * out, tree.y + y, tree.z + math.sin(angle) * out * 0.92 }
     end
@@ -50,52 +51,110 @@ local function trunk(builder, tree)
             painted(builder, INK, 3, builder:light(p[1], p[2], p[3] + 0.4), { p, q, r, s })
         end
     end
-    if ragged then
-        -- The hollow heart of a broken trunk: the inner side of its far wall, dark, with a pale splintered rim.
-        local floor = {}
-        for step = 0, 2 * SIDES - 1 do
-            local angle = step * math.pi / SIDES
-            floor[#floor + 1] = { tree.x + math.cos(angle) * radius * 0.97, tree.y + high * 0.42, tree.z - math.sin(angle) * radius * 0.9 }
+    -- The hollow heart of a broken trunk: the inner side of its far wall, dark, with a pale splintered rim.
+    local floor = {}
+    for step = 0, 2 * SIDES - 1 do
+        local angle = step * math.pi / SIDES
+        floor[#floor + 1] = { tree.x + math.cos(angle) * radius * 0.97, tree.y + high * 0.42, tree.z - math.sin(angle) * radius * 0.9 }
+    end
+    painted(builder, INK, 3, { 0.55, 0.5, 0.5 }, floor)
+    for step = 0, SIDES - 1 do
+        local function far(index, y, inset)
+            local angle = index * math.pi / SIDES
+            return { tree.x - math.cos(angle) * radius * inset, tree.y + y, tree.z - math.sin(angle) * radius * 0.92 * inset }
         end
-        painted(builder, INK, 3, { 0.55, 0.5, 0.5 }, floor)
-        for step = 0, SIDES - 1 do
-            local function far(index, y, inset)
-                local angle = index * math.pi / SIDES
-                return { tree.x - math.cos(angle) * radius * inset, tree.y + y, tree.z - math.sin(angle) * radius * 0.92 * inset }
+        local a, b = rim(step + SIDES), rim(step + SIDES + 1)
+        painted(builder, INK, 3, HEART, { far(step, high * 0.3, 0.86), far(step + 1, high * 0.3, 0.86), far(step + 1, b, 0.9), far(step, a, 0.9) })
+        painted(builder, INK, 0, builder:light(tree.x, tree.y + high, tree.z), { far(step, a - 0.12, 0.9), far(step + 1, b - 0.12, 0.9), far(step + 1, b, 1), far(step, a, 1) })
+        local p, q = at(step, rim(step)), at(step + 1, rim(step + 1))
+        local function inner(point, drop) return { tree.x + (point[1] - tree.x) * 0.86, point[2] - drop, tree.z + (point[3] - tree.z) * 0.86 } end
+        painted(builder, INK, step % 3 == 0 and 1 or 0, builder:light(p[1], p[2], p[3]), { p, q, inner(q, 0.05), inner(p, 0.05) })
+    end
+end
+
+-- FFA's pictures of one pillar from its sunny edge to its dark one: the picture and the part of its width that is the pillar.
+local LIT, PALE, DUSK, SHADE = { 0xC6, 0.02, 0.98 }, { 0xC7, 0.02, 0.98 }, { 0xC8, 0.02, 0.8 }, { 0xB9, 0.17, 0.82 }
+
+-- One pillar and its root in one sweep: down the trunk from `top`, round the bend and out over the ground to `tip`.
+-- `pillar` is { x, z, radius, tip x, tip z, picture }, all from the middle of the tree.
+local function pillar(builder, tree, top, spec)
+    local x, z, radius, tip_x, tip_z, picture = spec[1], spec[2], spec[3], spec[4], spec[5], spec[6]
+    local far = math.sqrt((tip_x - x) ^ 2 + (tip_z - z) ^ 2)
+    local out_x, out_z = (tip_x - x) / far, (tip_z - z) / far
+    local bend = math.min(top, 0.5 + far * 0.75)
+    -- The spine: straight down to the bend, then a curve that lies down as it goes out.
+    local spine, straight, curve = {}, math.max(1, math.ceil(top - bend)), 10
+    for part = 0, straight - 1 do spine[#spine + 1] = { 0, top - (top - bend) * part / straight, radius } end
+    for part = 0, curve do
+        local t = part / curve
+        spine[#spine + 1] = { far * (0.12 * 2 * t * (1 - t) + t * t), bend * (1 - t) ^ 2 + radius * 0.3 * 2 * t * (1 - t), radius * (1 + 0.12 * math.sin(t * math.pi)) * (1 - t ^ 2.2) + 0.03 }
+    end
+    local sides, along = 8, 0
+    local function at(index, side)
+        local here, before, after = spine[index], spine[math.max(1, index - 1)], spine[math.min(#spine, index + 1)]
+        local run, fall = after[1] - before[1], after[2] - before[2]
+        local length = math.sqrt(run * run + fall * fall)
+        run, fall = run / length, fall / length
+        local turn = side * math.pi / sides
+        local across, up = -math.cos(turn) * here[3], math.sin(turn) * here[3]
+        -- Across is to the side of the way out; up is away from the wood behind.
+        local forth = here[1] - fall * up
+        return { tree.x + x + out_x * forth + out_z * across, tree.y + math.max(0.01, here[2] + run * up), tree.z + z + out_z * forth - out_x * across }
+    end
+    -- The sunny edge of the picture goes west.
+    local west = out_z >= 0
+    for index = 1, #spine - 1 do
+        local step = math.sqrt((spine[index + 1][1] - spine[index][1]) ^ 2 + (spine[index + 1][2] - spine[index][2]) ^ 2)
+        local v0 = along % 1
+        local v1 = math.min(1, v0 + step)
+        along = v0 + step >= 1 and 0 or along + step
+        for side = 0, sides - 1 do
+            local corners = { at(index, side), at(index, side + 1), at(index + 1, side + 1), at(index + 1, side) }
+            for number, corner in ipairs(corners) do
+                local share = (1 - math.cos((side + ((number == 2 or number == 3) and 1 or 0)) * math.pi / sides)) / 2
+                corner[4] = picture[2] + (picture[3] - picture[2]) * (west and share or 1 - share)
+                corner[5] = number <= 2 and v0 or v1
             end
-            local a, b = rim(step + SIDES), rim(step + SIDES + 1)
-            painted(builder, INK, 3, HEART, { far(step, high * 0.3, 0.86), far(step + 1, high * 0.3, 0.86), far(step + 1, b, 0.9), far(step, a, 0.9) })
-            painted(builder, INK, 0, builder:light(tree.x, tree.y + high, tree.z), { far(step, a - 0.12, 0.9), far(step + 1, b - 0.12, 0.9), far(step + 1, b, 1), far(step, a, 1) })
-            local p, q = at(step, rim(step)), at(step + 1, rim(step + 1))
-            local function inner(point, drop) return { tree.x + (point[1] - tree.x) * 0.86, point[2] - drop, tree.z + (point[3] - tree.z) * 0.86 } end
-            painted(builder, INK, step % 3 == 0 and 1 or 0, builder:light(p[1], p[2], p[3]), { p, q, inner(q, 0.05), inner(p, 0.05) })
+            local p = corners[1]
+            polygon(builder, picture[1], builder:light(p[1] + out_x * 0.4, p[2] + 0.2, p[3] + out_z * 0.4), corners)
         end
     end
 end
 
--- A root: a tapering back that leaves the trunk high, dives and creeps away over the ground.
-local function root(builder, tree, angle, salt)
-    local reach, thick = tree.radius * (1.5 + 0.55 * chance(salt, tree.x, 361)), tree.radius * (0.3 + 0.1 * chance(salt, tree.z, 362))
-    local bend = 0.5 * (chance(salt, tree.x + tree.z, 363) - 0.5)
-    local parts, sides = 7, 6
-    local function spine(part)
-        local along = part / parts
-        local out, way = tree.radius * 0.78 + (reach - tree.radius * 0.6) * along, angle + bend * along * along
-        return tree.x + math.cos(way) * out, tree.y + tree.radius * 0.62 * (1 - along) ^ 2.6, tree.z + math.sin(way) * out * 0.92, thick * (1 - along) ^ 0.7 + 0.02, way
+-- The roots of a broken trunk: all but the far side, which is never seen.
+local function roots(builder, tree)
+    local count = math.floor(5 + tree.radius)
+    for index = 0, count - 1 do
+        local angle = math.pi + 0.3 - (math.pi + 0.6) * (index + 0.2 * (chance(index, tree.x, 361) - 0.5)) / (count - 1)
+        local reach = tree.radius * (1.65 + 0.35 * chance(index, tree.z, 362))
+        local side = math.cos(angle)
+        pillar(builder, tree, tree.radius * 1.3, { side * tree.radius * 0.92, math.sin(angle) * tree.radius * 0.8, tree.radius * 0.36, math.cos(angle) * reach,
+            math.sin(angle) * reach * 0.9, side < -0.3 and LIT or side < 0.35 and PALE or SHADE })
     end
-    for part = 0, parts - 1 do
-        local ax, ay, az, ar, away = spine(part)
-        local bx, by, bz, br, bway = spine(part + 1)
-        for side = 0, sides - 1 do
-            local function at(x, y, z, r, way, turn)
-                local across, up = math.cos(turn * math.pi / sides) * r, math.sin(turn * math.pi / sides) * r
-                return { x - math.sin(way) * across, y + up, z + math.cos(way) * across }
-            end
-            local p, q, r, s = at(ax, ay, az, ar, away, side), at(ax, ay, az, ar, away, side + 1), at(bx, by, bz, br, bway, side + 1), at(bx, by, bz, br, bway, side)
-            p[4], p[5], q[4], q[5], r[4], r[5], s[4], s[5] = side / sides, 0, (side + 1) / sides, 0, (side + 1) / sides, 1, side / sides, 1
-            local west = (p[1] + q[1]) / 2 < (ax + bx) / 2 or side >= 2 and side <= 3
-            polygon(builder, west and 0xC6 or 0xC9, builder:light((ax + bx) / 2, ay + ar + 0.1, az + 0.3), { p, q, r, s })
-        end
+end
+
+-- The Mana Tree's trunk as FFA draws it in room (5,0): its broad pale middle that ends in two roots, and three pillars to each side.
+-- Lengths are in trunk radii.
+local PILLARS = {
+    { -1.02, -0.2, 0.2, -1.62, 0.1, LIT }, { -0.84, 0.16, 0.24, -1.6, 0.62, LIT }, { -0.6, 0.42, 0.29, -1.2, 1.22, LIT },
+    { 1.02, -0.2, 0.2, 1.62, 0.1, SHADE }, { 0.84, 0.16, 0.24, 1.6, 0.62, SHADE }, { 0.6, 0.42, 0.29, 1.2, 1.22, SHADE },
+    { -0.2, 0.5, 0.36, -0.72, 1.52, PALE }, { 0.2, 0.5, 0.36, 0.72, 1.52, DUSK },
+}
+
+local function great_trunk(builder, tree)
+    local radius = tree.radius
+    -- What shows between the pillars is black.
+    local core = {}
+    for step = 0, 12 do
+        local angle = math.pi + 0.3 - (math.pi + 0.6) * step / 12
+        core[step] = { tree.x + math.cos(angle) * radius * 0.98, tree.z + math.sin(angle) * radius * 0.62 }
+    end
+    for step = 0, 11 do
+        local a, b = core[step], core[step + 1]
+        painted(builder, INK, 3, { 1, 1, 1 }, { { a[1], tree.y, a[2] }, { b[1], tree.y, b[2] }, { b[1], tree.y + tree.high, b[2] }, { a[1], tree.y + tree.high, a[2] } })
+    end
+    for _, one in ipairs(PILLARS) do
+        pillar(builder, tree, tree.high, { one[1] * radius, one[2] * radius, one[3] * radius, one[4] * radius, one[5] * radius, one[6] })
     end
 end
 
@@ -133,6 +192,8 @@ end
 
 local function crown(builder, tree)
     local wide, high = tree.crown, tree.y + tree.high
+    -- It hangs back from the camera's side, so the trunk under it is seen.
+    local middle = tree.z - wide * 0.3
     -- Boughs hold it.
     for bough = 0, 6 do
         local angle = (bough + 0.5) * 2 * math.pi / 7
@@ -146,7 +207,7 @@ local function crown(builder, tree)
     for ring, count in ipairs({ 19, 16, 11, 6 }) do
         for index = 0, count - 1 do
             local angle, out = index * 2 * math.pi / count + ring, wide * (({ 0.86, 0.66, 0.42, 0.18 })[ring] + 0.08 * (chance(index, ring, 373) - 0.5))
-            masses[#masses + 1] = { tree.x + math.cos(angle) * out, high + ({ 0.3, 1.3, 2.1, 2.7 })[ring] + 0.8 * chance(index, ring, 371), tree.z + math.sin(angle) * out * 0.75,
+            masses[#masses + 1] = { tree.x + math.cos(angle) * out, high + ({ 0.3, 1.3, 2.1, 2.7 })[ring] + 0.8 * chance(index, ring, 371), middle + math.sin(angle) * out * 0.75,
                 wide * (0.15 + 0.08 * chance(index, ring, 372)), index + ring }
         end
     end
@@ -154,13 +215,13 @@ local function crown(builder, tree)
 end
 
 function StageGiants.giant(builder, tree)
-    trunk(builder, tree)
-    local roots = math.floor(6 + tree.radius)
-    for index = 0, roots - 1 do
-        -- All but the far side, which is never seen.
-        root(builder, tree, -0.35 + (math.pi + 0.7) * index / (roots - 1), index + 1)
+    if tree.crown then
+        great_trunk(builder, tree)
+        crown(builder, tree)
+    else
+        trunk(builder, tree)
+        roots(builder, tree)
     end
-    if tree.crown then crown(builder, tree) end
 end
 
 -- A trunk that fell across a gap: round, barked, a little flattened on top by feet, one end torn roots, one end broken.

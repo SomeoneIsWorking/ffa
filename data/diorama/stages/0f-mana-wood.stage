@@ -22,7 +22,7 @@ colour flags   $98
 colour cobble  $c3
 colour sky     $e4
 colour cloud   $0f $a2 $d3 $d4
-colour bark    $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
+colour bark    $b9 $c4 $c5 $c6 $c7 $c8 $c9 $ca $cb
 colour castle  $55 $54 $58 $1f $79 $09 $0a $23 $5a
 colour slate   $0d
 colour fire    $e9
@@ -120,7 +120,7 @@ ivy 47 7 8 3
 ivy 74 9 3.2 0.2
 
 # The Tree, and the old giants.
-giant 55 4.4 2.35 9 crown=7
+giant 55 3 2.5 12 crown=8
 giant 60 12.2 1.75 4.6
 giant 49.4 13 1.7 4.2
 giant 69.4 19.6 1.55 4.2
