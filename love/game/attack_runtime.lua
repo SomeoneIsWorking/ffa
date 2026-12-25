@@ -126,6 +126,7 @@ end
 -- (useEquippedWeaponOrItem 01:5A86), and the spell or item with its power and elements.
 -- Answers the guest's flag: whether the launch frame left a survivor. A weapon thrown at once does not.
 function AttackRuntime:begin(frame_definition, program, facing, position, targets, context)
+    self.attack_animation_frame = frame_definition and frame_definition.animation_type or 0
     if not self:_place_player(position, facing) then
         self.last_error = "attack launch has no player source position"
         return false
@@ -142,7 +143,6 @@ function AttackRuntime:begin(frame_definition, program, facing, position, target
     self.spinning, self.requested_state, self.script_control = false, nil, false
     self.last_hit_target, self.last_collision_direction, self.last_hit_damage = -1, 0, -1
     self.targets, self.frame_source = targets or {}, self.play_frames
-    self.attack_animation_frame = frame_definition.animation_type or 0
     local launched = self:_launch(frame_definition, program, ActiveAttack.FUNCTION_NORMAL)
     if not launched.ok then
         self.last_error = launched.error
@@ -499,7 +499,8 @@ end
 function AttackRuntime:_scan(slot)
     slot.current_position = self:position_of(slot.runtime.source_x, slot.runtime.source_y)
     self:_strike({ object_id = slot.slot, collision_flags = slot.runtime.collision_flags,
-        range_pixels = self.attack_range, position = slot.current_position, direction = slot.runtime.selector % 16 })
+        range_pixels = self.attack_range, position = slot.current_position, direction = slot.runtime.selector % 16,
+        burning = slot.function_state == ActiveAttack.FUNCTION_EFFECT and self.homing_target or nil })
 end
 
 -- The player's new place, where the attack drew it; the records lie around it from here on.
@@ -534,6 +535,12 @@ function AttackRuntime:_strike(attack)
             local class = object_class(target.collision_flags or 0)
             if class ~= 0xA0 and class ~= 0xB0 then targets[#targets + 1] = target end
         end
+    end
+    if attack.burning then
+        -- Fire outlasts a quick enemy's recoil: struck again by the same flames, it would lose the damage still to be spent.
+        local others = {}
+        for _, target in ipairs(targets) do if target ~= attack.burning then others[#others + 1] = target end end
+        targets = others
     end
     local hit = Combat.first_player_attack_hit(attack, targets)
     if not hit.hit then

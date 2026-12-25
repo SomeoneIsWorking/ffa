@@ -8,6 +8,7 @@ local RoomTouch = require("love.app.room_touch")
 local ScriptedChest = require("love.app.scripted_chest")
 local Scripts = require("love.assets.room_scripts")
 local Touch = require("love.game.room_touch_trigger")
+local Walkability = require("love.world.walkability")
 
 local AttackEffects = {}
 
@@ -87,9 +88,24 @@ end
 -- the east or south, and a chain that pixel too short misses the post of a river (map $00 (8,10)).
 local function at_edge(pixel) return pixel % 8 == 7 and pixel + 1 or pixel end
 
+local CHAIN, REACH = 3, 8
+local AHEAD = { east = { 1, 0 }, west = { -1, 0 }, north = { 0, -1 } }
+
+-- FFA's hero is stopped eight pixels before a wall to the side or behind; ours may lean on it, and a blow from there would go past
+-- the tile it is meant for (issue 0282). It is reckoned from where FFA has the hero; what is seen does not move.
 local function player_source(app, position)
     local source = app.world:source_pixel_position(position)
-    return source and { x = at_edge(source.x), y = at_edge(source.y) }
+    if not source then return nil end
+    if app.attack_runtime.attack_animation_frame % 0x10 == CHAIN then return { x = at_edge(source.x), y = at_edge(source.y) } end
+    local ahead = AHEAD[app.simulation.facing]
+    for pixel = 1, ahead and REACH or 0 do
+        local probe = { x = position.x + ahead[1] * pixel / 16, y = position.y, z = position.z + ahead[2] * pixel / 16 }
+        if not Walkability.ground_at(app.world, app.prop_collision, probe) then
+            local back = REACH - pixel + 1
+            return { x = math.max(0, source.x - ahead[1] * back), y = source.y - ahead[2] * back }
+        end
+    end
+    return { x = source.x, y = source.y }
 end
 
 function AttackEffects.hooks(app)
