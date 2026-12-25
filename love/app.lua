@@ -261,8 +261,7 @@ function App:update(delta_seconds)
         return
     end
     self.accumulator = self.accumulator + math.max(0, delta_seconds)
-    local tick_limit = 8
-    local ticks = 0
+    local tick_limit, ticks = 8, 0
     while self.accumulator >= App.FIXED_STEP_SECONDS and ticks < tick_limit do
         local frame = self.input:consume_frame()
         -- Offstage there is no authored world to simulate; only a load to an authored map or a save load leaves.
@@ -274,6 +273,7 @@ function App:update(delta_seconds)
         -- One sound tick per fixed step: the source runs soundEffectPlayStep once per frame, and
         -- the decoded voice renders a frame of PCM per advance.
         assert(self.audio_session:tick())
+        self.random_state:next_byte() -- VBlankInterruptHandler 00:0074 draws once a frame, whatever goes on
         if self.tree_felling then self.tree_felling:tick() end
         self.accumulator = self.accumulator - App.FIXED_STEP_SECONDS
         ticks = ticks + 1

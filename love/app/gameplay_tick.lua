@@ -59,7 +59,7 @@ local function move_player(app, movement)
     -- moveGridlessObject 01:4D85 takes it past objects, doors and script tiles alike.
     if PlayerAttack.untouchable(app) then return end
     local before_move, pad = app.simulation.position, movement
-    movement = PlayerAttack.standing(app) and {} or app.simulation:course(movement)
+    movement = app.simulation:course(movement)
     local thrown = PlayerContact.advance_hurt(app)
     local door = thrown and { ok = true } or RoomDoor.before_move(app, movement)
     assert(door.ok, door.error)
@@ -86,8 +86,9 @@ end
 
 function GameplayTick.run(app, frame)
     tick_timers(app)
-    PlayerAttack.tick(app, frame)
+    -- gameStateNormal 01:49D1 and gameStateAttack 01:4EA9 move the creatures and the boss before the player strikes.
     tick_actors(app)
+    PlayerAttack.tick(app, frame)
     RoomTouch.start_waiting(app)
     move_player(app, PlayerAttack.movement(app, frame.actions))
     RoomTouch.start_queued(app)

@@ -12,6 +12,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/rom_source.h"
@@ -27,6 +28,7 @@ namespace fs = std::filesystem;
 struct Options {
     fs::path project_dir = fs::current_path();
     fs::path rom, keys, log;
+    fs::path fights; // every frame of every boss fight, and every loss of health, or nothing
     long skip  = 0; // the machine's frame that the first recorded frame is held in
     long every = 4; // one picture for so many frames
     long tail  = 0; // frames after the recording ends, in which A is tapped
@@ -42,6 +44,7 @@ bool parse_args(int argc, char** argv, Options& options) {
         else if (name == "--rom") options.rom = value;
         else if (name == "--keys") options.keys = value;
         else if (name == "--log") options.log = value;
+        else if (name == "--fights") options.fights = value;
         else if (name == "--skip") options.skip = std::stol(value);
         else if (name == "--every") options.every = std::stol(value);
         else if (name == "--tail") options.tail = std::stol(value);
@@ -83,13 +86,54 @@ class Witness {
     std::array<bool, 128> set_{};
 };
 
+// What a boss fight is made of, for playing it again in our game (tools/story/duel.lua): the held keys and the memory both games know.
+class FightWitness {
+  public:
+    FightWitness(const ffa::gb::Machine& machine, const ffa::gb::SymbolTable& symbols, std::ostream& log)
+        : machine_(machine), log_(log), boss_hp_(symbols.address_of("wCurrentBossHP").value_or(0)),
+          hp_(symbols.address_of("wHPLow").value_or(0)),
+          ranges_{{{symbols.address_of("wMainGameState").value_or(0), 1}, {symbols.address_of("wRndState0").value_or(0), 2},
+                   {symbols.address_of("wMapNumber").value_or(0), 1}, {symbols.address_of("wRoomX").value_or(0), 1},
+                   {symbols.address_of("wRoomY").value_or(0), 1}, {symbols.address_of("wWillCharge").value_or(0), 1},
+                   {symbols.address_of("wEquippedWeapon").value_or(0), 5}, {hp_, 0x1E},
+                   {symbols.address_of("wObjectRuntimeData").value_or(0), 20 * 16}, {boss_hp_, 2}}} {}
+
+    bool bound() const {
+        return std::ranges::all_of(ranges_, [](const auto& range) { return range.first != 0; });
+    }
+
+    void note(long frame, int held) {
+        const int hp = word(hp_), boss = word(boss_hp_);
+        if (hp < last_hp_) log_ << frame << "\thurt\t" << last_hp_ << '\t' << hp << '\t' << boss << '\n';
+        last_hp_ = hp;
+        if (boss == 0 && last_boss_ == 0) return;
+        last_boss_ = boss;
+        log_ << frame << "\tfight\t" << std::format("{:02x}", held);
+        for (const auto& [start, length] : ranges_) {
+            log_ << '\t';
+            for (int offset = 0; offset < length; ++offset)
+                log_ << std::format("{:02x}", machine_.peek(static_cast<std::uint16_t>(start + offset)));
+        }
+        log_ << '\n';
+    }
+
+  private:
+    int word(std::uint16_t address) const { return machine_.peek(address) | machine_.peek(static_cast<std::uint16_t>(address + 1)) << 8; }
+
+    const ffa::gb::Machine& machine_;
+    std::ostream& log_;
+    std::uint16_t boss_hp_, hp_;
+    std::array<std::pair<std::uint16_t, int>, 10> ranges_;
+    int last_hp_ = 0, last_boss_ = 0;
+};
+
 } // namespace
 
 int main(int argc, char** argv) {
     lucent::config::set_prefix("FFA_");
     Options options;
     if (!parse_args(argc, argv, options)) {
-        lucent::error("film", "needs --keys FILE --log FILE [--skip N] [--every N] [--tail N] [--shift FRAME:BY]...");
+        lucent::error("film", "needs --keys FILE --log FILE [--skip N] [--every N] [--tail N] [--fights FILE] [--shift FRAME:BY]...");
         return 2;
     }
     ffa::load_dotenv(options.project_dir / ".env");
@@ -106,7 +150,10 @@ int main(int argc, char** argv) {
     const std::vector<std::uint8_t> keys{std::istreambuf_iterator<char>(keys_file), {}};
     std::ofstream log(options.log);
     Witness witness(machine, symbols, log);
-    if (keys.empty() || !log || !witness.bound()) {
+    std::ofstream fights_log;
+    if (!options.fights.empty()) fights_log.open(options.fights);
+    FightWitness fights(machine, symbols, fights_log);
+    if (keys.empty() || !log || !witness.bound() || !fights.bound()) {
         lucent::error("film", "no keys, no log or no symbols");
         return 1;
     }
@@ -122,6 +169,7 @@ int main(int argc, char** argv) {
             machine.set_button(static_cast<ffa::gb::Button>(button), held >> button & 1);
         machine.run_frame();
         witness.note(frame);
+        if (fights_log.is_open()) fights.note(frame, held);
         if (frame % options.every == 0) {
             const auto picture = machine.framebuffer();
             if (std::fwrite(picture.data(), 4, picture.size(), stdout) != picture.size()) return 1;

@@ -213,14 +213,8 @@ function PlayerAttack.tick(app, frame)
     app.player_combat.main_game_state = app.attack.state
 end
 
--- In a swing the player stands, whatever carries it or was begun.
-function PlayerAttack.standing(app)
-    local state = app.attack.state
-    return state ~= Attack.NORMAL and state ~= Attack.NORMAL_ALTERNATE and state ~= Attack.SPINNING
-end
-
--- What the pad may still move: everything in play, nothing in a swing, and in a spin the player inside its room
--- (checkPlayfieldBoundaryCollision 01:4E2E).
+-- What the pad may still move: everything in play, nothing in a swing (a step begun before it still runs to the grid),
+-- and in a spin the player inside its room (checkPlayfieldBoundaryCollision 01:4E2E).
 function PlayerAttack.movement(app, actions)
     local state = app.attack.state
     if state == Attack.NORMAL or state == Attack.NORMAL_ALTERNATE then return actions end
