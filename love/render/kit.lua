@@ -81,6 +81,11 @@ function Builder:height(x, z)
     return kind == "water" and WATER or kind == "chasm" and CHASM or 0
 end
 
+-- Walls stand close everywhere in a room.
+function Builder:peak() return math.huge end
+Builder.summit = Builder.peak
+function Builder:plain() return false end
+
 -- How deep something sunken lies: `level` in an open floor, further down in a pit with sides of its own.
 function Builder:sunk(x, z, level)
     return self.pits[z * WIDTH + x] == "well" and math.min(level, -KitCave.PIT) or level
@@ -186,10 +191,11 @@ local function ground(self, x, z, kind)
     end
 end
 
--- Fills a chunk's solid vertices and its water from the live tiles of `art`.
-function Kit.build(chunk, art, pause)
+-- Fills a chunk's solid vertices and its water from the live tiles that a `Kit.key` names.
+function Kit.build(chunk, key)
     chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet, chunk.flames, chunk.hearths = {}, {}, {}, {}, {}, {}
-    chunk.live, chunk.pits = Kit.tiles(chunk, art), {}
+    chunk.live, chunk.pits = {}, {}
+    for tile in key:gmatch("%d+") do chunk.live[#chunk.live + 1] = tonumber(tile) end
     chunk.pits = KitCave.pits(chunk, WIDTH, DEPTH)
     chunk.lamps = {}
     local function lamp(kind, x, z)
@@ -213,7 +219,6 @@ function Kit.build(chunk, art, pause)
                 local model = KitThings[kind] or KitCave[kind]
                 if model then model(chunk, chunk.x0 + x, chunk.z0 + z, x, z) else assert(kind == "floor" or kind == "open" or kind == "shut", "nothing models a " .. kind) end
             end
-            if pause then pause() end
         end
     end
     KitDoors.draw(chunk, ROUGH[chunk.kit.look.wall])

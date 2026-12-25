@@ -68,9 +68,10 @@ function SunShadow.footprint(light, projection, box)
     local across, up = projection.matrix[1], projection.matrix[2]
     local size = across[1] * up[3] - across[3] * up[1]
     local left, right, back, front = math.huge, -math.huge, math.huge, -math.huge
-    for _, y in ipairs({ box.low, box.high }) do
-        for _, corner in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
-            local a, b = corner[1] - across[4] - across[2] * y, corner[2] - up[4] - up[2] * y
+    for level = 0, 1 do
+        local y = level == 0 and box.low or box.high
+        for corner = 0, 3 do
+            local a, b = corner % 2 * 2 - 1 - across[4] - across[2] * y, (corner > 1 and 1 or -1) - up[4] - up[2] * y
             local u, v = plan(light, (a * up[3] - b * across[3]) / size, y, (b * across[1] - a * up[1]) / size)
             left, right, back, front = math.min(left, u), math.max(right, u), math.min(back, v), math.max(front, v)
         end
@@ -89,12 +90,16 @@ function SunShadow.shade(light, box)
     return { box.x0 + left, box.x1 + right, box.z0 + back, box.z1 + front }
 end
 
--- Whether what stands in a box can shade any of these footprints.
-function SunShadow.reaches(light, box, footprints)
-    local shade = SunShadow.shade(light, box)
-    for _, foot in ipairs(footprints) do
-        local across, down = shade[1] < foot[2] and shade[2] > foot[1], shade[3] < foot[4] and shade[4] > foot[3]
-        if across and down and box.high > foot.low then return true end
+-- Whether what stands in a chunk's box, moved by `shift` and `above` higher, can shade any footprint of the sun's view.
+function SunShadow.reaches(view, chunk, shift, above)
+    local light = view.light
+    local low, high = chunk.low + shift.y, chunk.high + shift.y + above
+    local left = chunk.x0 + shift.x + math.min(-light.x * low, -light.x * high)
+    local right = chunk.x1 + shift.x + math.max(-light.x * low, -light.x * high)
+    local back = chunk.z0 + shift.z + math.min(-light.z * low, -light.z * high)
+    local front = chunk.z1 + shift.z + math.max(-light.z * low, -light.z * high)
+    for _, foot in ipairs(view.footprints) do
+        if left < foot[2] and right > foot[1] and back < foot[4] and front > foot[3] and high > foot.low then return true end
     end
     return false
 end

@@ -1,6 +1,7 @@
 -- The fire of a hearth: logs burning in a body of flame. The picture looks through one upright sheet, before the logs, into a room
 -- of its own behind it: each point follows the camera's line of sight through a cloud of heat that climbs and tears, round the logs
 -- and over them, until it meets a log. The logs are round, and lit by the flames about them. Other fires are love/render/stage_fire.lua's.
+local Shaders = require("love.render.shaders")
 local StageHearthFire = {}
 StageHearthFire.__index = StageHearthFire
 
@@ -192,8 +193,8 @@ vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_coords)
 ]]
 
 -- One mesh for `hearths`, each { x, y, z }: the middle of its logs on the floor.
-function StageHearthFire.mesh(hearths)
-    if not hearths[1] then return nil end
+StageHearthFire.FORMAT = FORMAT
+function StageHearthFire.vertices(hearths)
     local vertices = {}
     for _, hearth in ipairs(hearths) do
         local own = (hearth[1] * 0.377 + hearth[3] * 0.619) % 1
@@ -202,11 +203,12 @@ function StageHearthFire.mesh(hearths)
             vertices[#vertices + 1] = { hearth[1] + x, hearth[2] + y, hearth[3] + BEFORE, x, y, BEFORE, own }
         end
     end
-    return love.graphics.newMesh(FORMAT, vertices, "triangles", "static")
+    return vertices
 end
 
+local SOURCE = Shaders.later(VERTEX .. PIXEL)
 function StageHearthFire.new()
-    return setmetatable({ shader = love.graphics.newShader(VERTEX .. PIXEL) }, StageHearthFire)
+    return setmetatable({ shader = Shaders.of(SOURCE) }, StageHearthFire)
 end
 
 -- As love/render/stage_fire.lua's.
@@ -226,7 +228,5 @@ function StageHearthFire:draw(meshes, projection, colors, time, stepped)
     love.graphics.setShader()
     love.graphics.setDepthMode()
 end
-
-function StageHearthFire:release() self.shader:release() end
 
 return StageHearthFire

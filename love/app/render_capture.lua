@@ -345,6 +345,7 @@ function RenderCapture.from_arguments(arguments)
         ffa_vines = argument_value(arguments, "--capture-vines") == "ffa",
         drawn_fire = argument_value(arguments, "--capture-fire") == "drawn",
         mana_tree = argument_value(arguments, "--capture-tree") or Settings.DEFAULTS.mana_tree,
+        hud = argument_value(arguments, "--capture-hud") or Settings.DEFAULTS.hud,
         touch = argument_value(arguments, "--capture-touch") == "on",
         moments = tonumber(argument_value(arguments, "--capture-moments") or 1),
         frames = 0,
@@ -366,7 +367,7 @@ function RenderCapture:stage()
     app.glass.controls.shown = self.touch
     if self.lean then app.camera_lean = CameraLean.fixed(self.lean[1], self.lean[2]) end
     app.settings = Settings.load(Settings.memory_store("colour_mode " .. self.colour_mode .. "\nffa_vines " .. tostring(self.ffa_vines)
-        .. "\ndrawn_fire " .. tostring(self.drawn_fire) .. "\nmana_tree " .. tostring(self.mana_tree) .. "\n"))
+        .. "\ndrawn_fire " .. tostring(self.drawn_fire) .. "\nmana_tree " .. tostring(self.mana_tree) .. "\nhud " .. self.hud .. "\n"))
     return app
 end
 

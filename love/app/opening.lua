@@ -9,6 +9,13 @@ local Opening = {}
 Opening.SCRIPT_INDEX = 0x0003
 Opening.ARENA = { map = 0x01, room = { x = 4, z = 7 } }
 
+-- The middle of the arena, nil if it has no ground there.
+function Opening.middle(world)
+    local place = { x = Opening.ARENA.room.x * 10 + 5, z = Opening.ARENA.room.z * 8 + 4 }
+    place.y = world:floor_at(place)
+    return place.y and place or nil
+end
+
 function Opening.available(app)
     return not app.skips_opening and app.room_session:authors(Opening.ARENA)
 end

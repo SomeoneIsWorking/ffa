@@ -28,7 +28,7 @@ local function same(art, outdoor)
     return true
 end
 
-function StageArt.of(stage, art, outdoor)
+local function pictures_of(stage, art, outdoor)
     if stage.indoors then return kit(art) end
     if not outdoor or outdoor.map == art.map or same(art, outdoor) then return art end
     assert(outdoor.metatile_count <= StageArt.OWN and art.metatile_count <= StageArt.OWN, "the map has too many pictures to lend or borrow")
@@ -36,6 +36,15 @@ function StageArt.of(stage, art, outdoor)
     for index = 1, StageArt.OWN do metatiles[index] = outdoor.metatiles[index] or outdoor.metatiles[1] end
     for index = 1, art.metatile_count do metatiles[StageArt.OWN + index] = art.metatiles[index] end
     return { map = art.map, own = StageArt.OWN, metatiles = metatiles, metatile_count = #metatiles, rooms = art.rooms, attributes = art.attributes }
+end
+
+-- What was worked out for a map's pictures, for its other places.
+local known = { [true] = setmetatable({}, { __mode = "k" }), [false] = setmetatable({}, { __mode = "k" }) }
+function StageArt.of(stage, art, outdoor)
+    if not stage.indoors and not outdoor then return art end
+    local found = known[stage.indoors == true]
+    found[art.metatiles] = found[art.metatiles] or pictures_of(stage, art, outdoor)
+    return found[art.metatiles]
 end
 
 return StageArt

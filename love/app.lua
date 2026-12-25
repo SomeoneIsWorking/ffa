@@ -60,8 +60,7 @@ function App.new(filesystem, arguments)
         shop_window = nil,
         last_level_up = nil,
         player_vitals = nil, player_mana = nil,
-        player_stats = nil,
-        will_charge = nil,
+        player_stats = nil, will_charge = nil,
         player_effects = nil,
         last_player_effect = nil,
         player_status = PlayerStatus.new(0),
@@ -143,7 +142,7 @@ function App:load(rom_bytes)
     self.rom_ready = rom ~= nil
     -- The playback owner exists for the whole session, ROM or not: the source owners call its
     -- request boundary unconditionally, so it must always answer.
-    self.audio_session = AudioSession.new({ rom = rom, filesystem = self.filesystem })
+    self.audio_session = AudioSession.new({ rom = rom, filesystem = self.filesystem, apart = true })
     if rom then self.title_screen:attach_rom(rom) end
     -- A decoder that raises is as much a provisioning failure as one that refuses, and both must land on
     -- the error panel rather than tearing down the callback: the decoders index the ROM directly.
@@ -179,6 +178,7 @@ function App:load(rom_bytes)
     end
     if self.rom_ready then
         self.rom_setup.ready = true
+        Diorama.open(rom, self.world_maps:in_order())
         self.rom_setup.status = ""
         SessionLifecycle.open_title(self) -- before the first update, so no gameplay tick comes before the player's choice
     end
@@ -254,6 +254,7 @@ function App:update(delta_seconds)
         self:publish_control()
         return
     end
+    if self:resting() then self.audio_session:play_on(delta_seconds) return end
     self.camera_lean:update(delta_seconds)
     if not self.title_screen:input_released(self.input:settle()) then
         self:publish_control(self.input:consume_frame()) -- a press made meanwhile is nobody's
@@ -277,15 +278,14 @@ function App:update(delta_seconds)
         self.accumulator = self.accumulator - App.FIXED_STEP_SECONDS
         ticks = ticks + 1
     end
-    if ticks == tick_limit then
-        self.accumulator = 0
-    end
+    if ticks == tick_limit then self.accumulator = 0 end
     self:publish_control()
 end
 
-function App:draw()
-    FrameView.draw(self)
-end
+-- Whether there is no game going on that moves.
+function App:resting() return not self.simulation or Diorama.waits() end
+
+function App:draw() FrameView.draw(self) end
 
 function App:release()
     if self.audio_session then assert(self.audio_session:release()) end

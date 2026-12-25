@@ -1,6 +1,7 @@
 -- A stage's water: lakes, rivers and falls drawn with FFA's own water pictures, set moving, with foam
 -- along the banks and where a fall lands. It works on a 1/16 grid in the four colours of the water's
 -- ramp, so it stays pixel art in both colour modes.
+local Shaders = require("love.render.shaders")
 local StageBends = require("love.render.stage_bends")
 local SunShadow = require("love.render.sun_shadow")
 
@@ -108,16 +109,18 @@ vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_coords)
 ]]
 
 -- How far a point of the water is from the nearest bank, up to one cell away.
+local RADII, WAYS = { 1 / 16, 1 / 8, 3 / 16, 1 / 4, 3 / 8, 1 / 2 }, {}
+for step = 0, 15 do WAYS[step + 1] = { math.cos(step * math.pi / 8), math.sin(step * math.pi / 8) } end
 local function bank_distance(builder, area, x, z)
-    local nearest = FAR
-    for _, radius in ipairs({ 1 / 16, 1 / 8, 3 / 16, 1 / 4, 3 / 8, 1 / 2 }) do
-        for step = 0, 15 do
-            local angle = step * math.pi / 8
-            local height = builder:bank(x + math.cos(angle) * radius, z + math.sin(angle) * radius)
-            if height > area.level + 0.01 then return radius - 1 / 32 end
+    local least, floor = area.level + 0.01, math.floor
+    if builder:summit(floor(x), floor(z), true) <= least then return FAR end
+    for _, radius in ipairs(RADII) do
+        for _, way in ipairs(WAYS) do
+            local at_x, at_z = x + way[1] * radius, z + way[2] * radius
+            if builder:peak(floor(at_x), floor(at_z), true) > least and builder:bank(at_x, at_z) > least then return radius - 1 / 32 end
         end
     end
-    return nearest
+    return FAR
 end
 
 local function fall_distance(builder, area, x, z)
@@ -131,8 +134,19 @@ local function fall_distance(builder, area, x, z)
     return nearest
 end
 
+-- Whether a cell is open water, which no bank, wall or fall is near.
+local function open_water(builder, x, z, level)
+    if not builder:plain(x, z) then return false end
+    local area = builder.stage:area_at(x, z)
+    if area.kind ~= "water" and area.growth ~= "flood" or area.level ~= level then return false end
+    for _, fall in ipairs(builder.falls) do
+        if fall.bottom == level and math.abs(fall.x - x) <= FAR + 1 and math.abs(fall.z - z - 0.5) <= FAR + 0.5 then return false end
+    end
+    return true
+end
+
 -- The water's vertices from a love/render/stage_geometry.lua build.
-function StageWater.vertices(builder, pause)
+function StageWater.vertices(builder)
     local vertices = {}
     local gloom = builder.stage.gloom
     local least = gloom and GLOOM_LEAST or LEAST_LIGHT
@@ -140,8 +154,18 @@ function StageWater.vertices(builder, pause)
         vertices[#vertices + 1] = { x, y, z, u, v, bank, foot, light, falling }
     end
     for _, top in ipairs(builder.water_tops) do
-        local area, bend = top.area, builder:bend(top.x, top.z)
-        for _, polygon in ipairs(StageBends.polygons(top.cell, area, SQUARES, bend)) do
+        local area, bend, banks = top.area, builder:bend(top.x, top.z), {}
+        local open = open_water(builder, top.x, top.z, area.level)
+        if open then
+            local light = builder:light(top.x + 0.5, area.level, top.z + 0.5)
+            local shade = 1 - (1 - least) * (1 - light[2])
+            for _, polygon in ipairs(builder:plain_polygons(top.x, top.z, SQUARES, function(x, z) return open_water(builder, x, z, area.level) end)) do
+                for _, point in ipairs(polygon) do
+                    add(top.x + point[1], area.level, top.z + point[2], top.x + point[1], top.z + point[2], FAR, FAR, shade, 0)
+                end
+            end
+        end
+        for _, polygon in ipairs(open and {} or StageBends.polygons(top.cell, area, SQUARES, bend)) do
             for _, point in ipairs(polygon) do
                 local x, z = top.x + point[1], top.z + point[2]
                 local inner_x, inner_z = top.x + 0.5 + (point[1] - 0.5) * 0.99, top.z + 0.5 + (point[2] - 0.5) * 0.99
@@ -153,10 +177,13 @@ function StageWater.vertices(builder, pause)
                 local foot = fall_distance(builder, area, x, z)
                 -- Foam keeps its own brightness against the wall it falls from.
                 local shaded = math.min(1, foot) * (1 - least) * (1 - light[2])
-                add(x, area.level, z, x, z, bank_distance(builder, area, inner_x, inner_z), foot, 1 - shaded, 0)
+                -- Up to six triangles meet in a point.
+                local place = not bend and point[1] * 64 + point[2]
+                local bank = place and banks[place] or bank_distance(builder, area, inner_x, inner_z)
+                if place then banks[place] = bank end
+                add(x, area.level, z, x, z, bank, foot, 1 - shaded, 0)
             end
         end
-        if pause then pause() end
     end
     for _, point in ipairs(builder.pools_wet) do
         add(point[1], point[2], point[3], point[1], point[3], point[4], FAR, 1 - (1 - least) * (1 - point[5]), 0)
@@ -188,14 +215,13 @@ local function pictures_image(art)
     return image
 end
 
+local SOURCE = Shaders.later(VERTEX .. PIXEL)
 -- One program for a stage's water; each chunk with water has a mesh of its own.
 function StageWater.new(art)
-    return setmetatable({ pictures = pictures_image(art), shader = love.graphics.newShader(VERTEX .. PIXEL) }, StageWater)
+    return setmetatable({ pictures = pictures_image(art), shader = Shaders.of(SOURCE) }, StageWater)
 end
 
-function StageWater.mesh(vertices)
-    return #vertices > 0 and love.graphics.newMesh(FORMAT, vertices, "triangles", "static") or nil
-end
+StageWater.FORMAT = FORMAT
 
 -- `colors` is the water ramp resolved through the scene's shade table; `time` is in seconds, `sun` the frame's
 -- love/render/sun_shadow.lua with its matrix for this view.
@@ -215,7 +241,6 @@ end
 
 function StageWater:release()
     self.pictures:release()
-    self.shader:release()
 end
 
 return StageWater

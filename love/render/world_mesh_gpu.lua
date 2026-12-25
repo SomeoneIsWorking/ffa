@@ -1,3 +1,4 @@
+local Shaders = require("love.render.shaders")
 local SunShadow = require("love.render.sun_shadow")
 
 local WorldMeshGpu = {}
@@ -125,11 +126,17 @@ function WorldMeshGpu.vertex_format(textured)
 end
 
 -- `swaying` moves the vertices of plants in the wind; `sunlit` lights what is drawn by love/render/sun_shadow.lua.
-function WorldMeshGpu.new(textured, swaying, sunlit)
+local function source(textured, swaying, sunlit)
     local place = swaying and SWAYING_POSITION or sunlit and FIGURE_POSITION or SHADER_POSITION
-    local paint = sunlit and (textured and SUNLIT_EFFECT or FIGURE_EFFECT) or textured and TEXTURED_EFFECT or COLOR_EFFECT
-    return setmetatable({ textured = textured, swaying = swaying, sunlit = sunlit,
-        shader = love.graphics.newShader(place .. paint) }, WorldMeshGpu)
+    return place .. (sunlit and (textured and SUNLIT_EFFECT or FIGURE_EFFECT) or textured and TEXTURED_EFFECT or COLOR_EFFECT)
+end
+Shaders.later(source(true, true, true))
+Shaders.later(source(true, true))
+Shaders.later(source(false, false, true))
+Shaders.later(source())
+
+function WorldMeshGpu.new(textured, swaying, sunlit)
+    return setmetatable({ textured = textured, swaying = swaying, sunlit = sunlit, shader = Shaders.of(source(textured, swaying, sunlit)) }, WorldMeshGpu)
 end
 
 -- The sun a sunlit program draws under from here on; `matrix` is the sun's for this view's land.
@@ -137,8 +144,9 @@ function WorldMeshGpu:light(sun, matrix)
     sun:send(self.shader, matrix)
 end
 
--- `write_depth` false draws a translucent overlay that must not hide what is drawn after it.
-function WorldMeshGpu:draw(mesh, projection, origin, compare, write_depth)
+-- What is drawn between `begin` and `finish` stands at one origin in one view. `write_depth` false draws a translucent overlay that
+-- must not hide what is drawn after it.
+function WorldMeshGpu:begin(projection, origin, compare, write_depth)
     self.shader:send("authored_projection", projection.matrix)
     self.shader:send("authored_origin", { origin.x, origin.y, origin.z })
     if self.textured then self.shader:send("opaque", self.swaying and 1 or 0) end
@@ -146,13 +154,17 @@ function WorldMeshGpu:draw(mesh, projection, origin, compare, write_depth)
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.setDepthMode(compare, write_depth ~= false)
     love.graphics.setShader(self.shader)
-    love.graphics.draw(mesh)
+end
+
+function WorldMeshGpu:finish()
     love.graphics.setShader()
     love.graphics.setDepthMode()
 end
 
-function WorldMeshGpu:release()
-    self.shader:release()
+function WorldMeshGpu:draw(mesh, projection, origin, compare, write_depth)
+    self:begin(projection, origin, compare, write_depth)
+    love.graphics.draw(mesh)
+    self:finish()
 end
 
 return WorldMeshGpu

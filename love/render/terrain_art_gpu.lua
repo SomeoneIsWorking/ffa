@@ -65,7 +65,6 @@ function TerrainArtGpu:release()
     if self.sides then self.sides:release() end
     for _, image in pairs(self.images) do image:release() end
     self.images = {}
-    self.program:release()
 end
 
 return TerrainArtGpu

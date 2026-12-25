@@ -8,21 +8,27 @@ local IndoorPlace = require("love.render.indoor_place")
 local OutdoorPlace = require("love.render.outdoor_place")
 local PlayerRender = require("love.render.player")
 local Projection = require("love.render.projection")
+local Shaders = require("love.render.shaders")
 local StaticSceneGpu = require("love.render.static_scene_gpu")
 local RoundWorld = require("love.world.round_world")
 local SpriteGpu = require("love.render.sprite_gpu")
 local StageGpu = require("love.render.stage_gpu")
+local StageWorkshop = require("love.render.stage_workshop")
 local StatusPalette = require("love.render.status_palette")
 local SunShadow = require("love.render.sun_shadow")
 local TiltShift = require("love.render.tilt_shift")
+local WorldMaps = require("love.world.world_maps")
 
 local cached_key, cached_scene
 local stage_scenes = {}
 -- The stages shown last, newest first: a castle has hundreds of rooms, and only these keep their meshes.
-local KEPT, shown = 6, {}
+local KEPT, shown = 9, {}
 -- A step through a door from room to room slides the frame across, as FFA's screen does: { from, to, since }.
 local SLIDE_SECONDS, slide, last_stage = 0.4, nil, nil
 local sprite_gpu, contact_shadow, tilt_shift, sun
+-- The place that last showed whole, and whether the game waits for one now. A place come to anew shows once all of it is there.
+local whole, waits = nil, false
+local NEAR = 4
 
 local function scene_for(world, props, art, with_base, tree)
     if not cached_key or cached_key.world ~= world or cached_key.props ~= props or cached_key.art ~= art
@@ -43,8 +49,9 @@ local function stage_scene_for(stage, art, outdoor, settings)
         stage_scenes[stage] = cached
     end
     cached.scene:dress(art)
-    cached.scene:choose(settings:get("ffa_vines"), settings:get("drawn_fire"), settings:get("mana_tree"))
-    if shown[1] ~= stage then
+    cached.scene:choose({ ffa_vines = settings:get("ffa_vines"), drawn_fire = settings:get("drawn_fire"), mana_tree = settings:get("mana_tree") })
+    -- The open land stays, for one comes back to it all the time.
+    if shown[1] ~= stage and (stage.map ~= WorldMaps.START_MAP or stage.indoors or stage.apart) then
         for index = #shown, 1, -1 do if shown[index] == stage then table.remove(shown, index) end end
         table.insert(shown, 1, stage)
         for index = #shown, KEPT + 1, -1 do
@@ -173,9 +180,39 @@ function Diorama.sliding_focus(stage, anchor, now)
     return { x = from.x + (focus.x - from.x) * along, y = 0, z = from.z + (focus.z - from.z) * along }, slide.from
 end
 
+-- Has a place built that shows soon, while something else covers the screen. `position` is where the hero will stand.
+function Diorama.prepare(world, position, art, outdoor, settings, width, height)
+    local stage = world:stage_at(position)
+    local anchor = stage and Diorama.sprite_anchor(world, position, stage)
+    if not anchor or not love.thread then return end
+    StageWorkshop.collect()
+    local scene = stage_scene_for(stage, art, outdoor, settings)
+    local light = (stage.indoors or stage.gloom) and SunShadow.INDOORS or SunShadow.OUTDOORS
+    scene:look(Projection.new(Diorama.focus(stage, anchor), width, height, scene.depth_extent), nil, light, {})
+    scene:work_ahead()
+end
+
+-- The rooms beside a dungeon's are built before one steps over.
+local function look_ahead(world, stage, art, outdoor, settings)
+    for _, other in ipairs(world.stages) do
+        if neighbours(stage, other) and not stage_scenes[other] then
+            stage_scene_for(other, art, outdoor, settings)
+            stage_scene_for(stage, art, outdoor, settings)
+            return
+        end
+    end
+    for _, other in ipairs(world.stages) do
+        local cached = neighbours(stage, other) and stage_scenes[other]
+        if cached then
+            cached.scene:dress(art)
+            for _, chunk in ipairs(cached.scene.chunks) do cached.scene:ready(chunk, true) end
+        end
+    end
+end
+
 -- `presentation` holds the overworld's art (`outdoor_art`), the active colour scheme, the settings (tilt_shift, contact_shadows,
--- diorama_base, ffa_vines, drawn_fire, mana_tree), the voxel tree standing where AoM has trees, the boss being fought, the player's attack objects and
--- the camera's `lean` (love/render/projection.lua).
+-- diorama_base, ffa_vines, drawn_fire, mana_tree), the voxel tree standing where AoM has trees, the boss being fought, the player's attack objects, which part of the
+-- screen's rows it is drawn in (`scale`) and the camera's `lean` (love/render/projection.lua).
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
     presentation)
     local scheme, settings = presentation.scheme, presentation.settings
@@ -198,6 +235,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local focus, leaving = Diorama.sliding_focus(stage, player_ground.place or player_ground, now)
     if stage and not stage.indoors then focus = boss_camera:focus(focus, player.position, presentation.boss ~= nil, now) end
     leaving = not presentation.view and leaving and stage_scenes[leaving] or nil
+    StageWorkshop.collect()
     local projection = Projection.new(presentation.view or focus, width, height,
         scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view, presentation.lean)
     local copies = stage and world.round and not stage.indoors and RoundWorld.copies(player.position) or nil
@@ -226,6 +264,14 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
             and function(light, matrix)
                 for _, figure in ipairs(figures) do sprite_gpu:cast(figure, light, matrix) end
             end or nil)
+        waits = scene.missing > 0
+        if waits and leaving then slide.since = now
+        elseif waits and not (whole and whole.stage == stage and math.abs(whole.x - focus.x) + math.abs(whole.z - focus.z) < NEAR) then
+            love.graphics.clear(0, 0, 0, 1)
+            sprite_gpu:end_frame()
+            return
+        else whole = { stage = stage, x = focus.x, z = focus.z } end
+        if not waits then look_ahead(world, stage, art, presentation.outdoor_art, settings) end
     end
     local function draw_world()
         -- A room is a lit place in the dark, and so are drains under the ground; a land lies on its table.
@@ -258,24 +304,36 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         love.graphics.push()
         love.graphics.translate(shake, 0)
     end
-    if settings:get("tilt_shift") and (not presentation.view or presentation.view.blur) then
+    local blurs, scale = settings:get("tilt_shift") and (not presentation.view or presentation.view.blur), presentation.scale or 1
+    if blurs or scale < 1 then
         if not tilt_shift then tilt_shift = TiltShift.new() end
-        tilt_shift:draw(width, height, height * Projection.CENTRE_HEIGHT, draw_world)
+        tilt_shift:draw(math.ceil(width * scale), math.ceil(height * scale), Projection.CENTRE_HEIGHT, draw_world, width, height, blurs)
     else
         draw_world()
     end
     if shake ~= 0 then love.graphics.pop() end
 end
 
+-- Has the hands ready that build what is shown, from the player's ROM.
+function Diorama.open(rom, maps)
+    if love and love.thread then StageWorkshop.open(rom, maps) end
+end
+
+-- Whether what the last frame had to show was still being built: the game stands still till then.
+function Diorama.waits() return waits end
+function Diorama.rest() waits = false end
+
 function Diorama.release()
     if cached_scene then cached_scene:release() end
     for _, cached in pairs(stage_scenes) do cached.scene:release() end
     stage_scenes, shown, slide, last_stage = {}, {}, nil, nil
-    boss_camera = BossCamera.new()
+    boss_camera, whole, waits = BossCamera.new(), nil, false
     if sprite_gpu then sprite_gpu:release() end
     if contact_shadow then contact_shadow:release() end
     if tilt_shift then tilt_shift:release() end
     if sun then sun:release() end
+    Shaders.release()
+    StageWorkshop.close()
     cached_key, cached_scene, sprite_gpu, contact_shadow, tilt_shift, sun = nil, nil, nil, nil, nil, nil
 end
 

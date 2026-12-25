@@ -29,6 +29,8 @@
 
 local Audio = require("love.game.audio")
 local AudioSink = require("love.game.audio_sink")
+local EngineChip = require("love.game.engine_chip")
+local SoundApart = require("love.game.sound_apart")
 local WoodSounds = require("love.game.wood_sounds")
 
 local Session = {}
@@ -80,7 +82,7 @@ end
 
 -- The session is always constructible. Without ROM bytes there is nothing to decode a request
 -- against, and the session says so rather than refusing to exist: the source owners call the
--- boundary unconditionally, so the boundary has to answer.
+-- boundary unconditionally, so the boundary has to answer. With `apart` and a device the sound is made by a thread of its own.
 function Session.new(options)
     options = options or {}
     local self = setmetatable({
@@ -99,8 +101,11 @@ function Session.new(options)
     }, Session)
     if type(options.rom) ~= "string" or #options.rom == 0 then
         self.sound_reason = "no FFA ROM bytes, so no source request can be decoded"
+    elseif options.apart and self.sink:is_open() then
+        self.sound = SoundApart.new(options.rom, self.sink.device.source)
     else
-        local sound, sound_error = Audio.new({ rom = options.rom })
+        local sound, sound_error = Audio.new({ rom = options.rom,
+            synth = EngineChip.available() and self.sink.device.queue and EngineChip.new() or nil })
         if sound == nil then
             self.sound_reason = sound_error
         else
@@ -154,6 +159,11 @@ function Session:sample(name)
     if name == "shear" then -- another take each time
         self.take = (self.take or 0) % #WoodSounds.LEAVES + 1
         name = WoodSounds.LEAVES[self.take]
+    end
+    if accepts(self.sound, "sample") then
+        self:_record("sample", name)
+        if not self.sink.muted then self.sound:sample(name, self.sink.volume) end
+        return true
     end
     self.own[name] = self.own[name] or (WoodSounds[name] and WoodSounds[name]() or WoodSounds.recorded(self.filesystem, name))
     self:_record("sample", name)
@@ -241,6 +251,11 @@ end
 -- The rendered buffer is drained in full every tick, whatever the device did with it, so the
 -- voice never accumulates a backlog the device could not take.
 function Session:_drain()
+    local synth = self.sound.synth
+    if synth and synth.take_frames then
+        for _, data in ipairs(synth:take_frames()) do self.sink.device:queue(data) end
+        return 0, 0
+    end
     local chunk_size = self.sound.chunk_samples or Audio.DEFAULT_CHUNK_SAMPLES
     local delivered, undelivered = 0, 0
     while true do

@@ -110,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--vines", choices=("custom", "ffa"), default="custom", help="the twining vines or FFA's own")
     parser.add_argument("--fire", choices=("burning", "drawn"), default="burning", help="burning fires or the drawn ones")
     parser.add_argument("--tree", choices=("ffa", "ancient", "hanging"), default="ffa", help="which Mana Tree: FFA's own, the ancient or the hanging one")
+    parser.add_argument("--hud", choices=("ffa", "minimal"), default="ffa", help="FFA's status bar or the minimal one")
     parser.add_argument("--touch", action="store_true", help="with the buttons a phone shows")
     parser.add_argument("--moments", type=int, default=1, help="with --sheet and one scene: so many pictures of it, 1/30 s apart")
     parser.add_argument("--lean", metavar="YAW,PITCH", help="degrees the camera leans off its place, e.g. --lean=6,-3")
@@ -139,6 +140,8 @@ def main(argv: list[str] | None = None) -> int:
         modes = COLOUR_MODES if args.colour == "both" else (args.colour,)
         size = args.size or ("960x720" if args.sheet else None)
         layout = ["--capture-size", size] if size else []
+        if args.hud != "ffa":
+            layout += ["--capture-hud", args.hud]
         if args.sheet:
             layout += ["--capture-columns", str(min(args.columns, max(args.moments, len(args.scenes))))]
         if args.moments > 1:

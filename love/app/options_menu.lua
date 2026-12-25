@@ -8,6 +8,7 @@ OptionsMenu.__index = OptionsMenu
 
 OptionsMenu.ROWS = {
     { key = "colour_mode", label = "Colours", names = { gb = "Game Boy", colour = "Full colour" } },
+    { key = "hud", label = "Status bar", names = { ffa = "FFA's own", minimal = "Minimal" } },
     { key = "ffa_vines", label = "Vines", names = { [false] = "Twining", [true] = "FFA's own" } },
     { key = "drawn_fire", label = "Fire", names = { [false] = "Burning", [true] = "Drawn" } },
     { key = "mana_tree", label = "Mana Tree", names = { ffa = "FFA's own", ancient = "Ancient", hanging = "Hanging" } },

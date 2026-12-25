@@ -51,7 +51,7 @@ function Selftest.run(filesystem, rom)
                         rooms = rooms + 1
                         local chunk = Kit.chunk(StageGeometry.field(stage, StageArt.of(stage, art)))
                         local started = os.clock()
-                        Kit.build(chunk, art)
+                        Kit.build(chunk, Kit.key(chunk, art))
                         slowest = math.max(slowest, os.clock() - started)
                         vertices = math.max(vertices, #chunk.solid)
                         for _, fault in ipairs(Selftest.dressing_faults(chunk, stage)) do faults[#faults + 1] = fault end

@@ -1,5 +1,6 @@
 local App = require("love.app")
 local Input = require("love.input")
+local Pace = require("love.app.pace")
 local RenderCapture = require("love.app.render_capture")
 
 local app
@@ -39,12 +40,14 @@ function love.load(arguments)
     if has_argument(arguments, "--album") then capture = require("tools.story.album").from_arguments(arguments) end
     if has_argument(arguments, "--teaser") then capture = require("tools.story.teaser").from_arguments(arguments) end
     if capture then
+        require("love.render.stage_workshop").patient = true
         assert(love._hidden, "scene capture runs only in the fork's --hidden mode")
         app = capture:stage()
         return
     end
     app = App.new(nil, arguments)
     app:load()
+    Pace.open()
     if has_argument(arguments, "--probe") then
         local engine_probe = require("love.probe")
         local raw_port = argument_value(arguments, "--probe-port")
@@ -68,14 +71,17 @@ function love.update(delta_seconds)
         app = capture.next_app or app
         return
     end
+    Pace.count(delta_seconds, app:resting())
     app:update(delta_seconds)
     if engine_smoke and love._headless then
+        if app.rom_bytes then require("love.game.engine_chip_selftest").run(app.rom_bytes) end
         love.event.quit((app.error_message or (app.rom_path and not app.rom_ready)) and 1 or 0)
     end
 end
 
 function love.draw()
     app:draw()
+    if not capture then Pace.hold() end
     if capture then
         capture:after_draw()
     elseif engine_smoke then

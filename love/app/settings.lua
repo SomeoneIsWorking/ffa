@@ -5,9 +5,9 @@ Settings.__index = Settings
 
 Settings.PATH = "settings.txt"
 Settings.DEFAULTS = { colour_mode = "gb", tilt_shift = true, contact_shadows = true, diorama_base = true, camera_lean = true, ffa_vines = false,
-    drawn_fire = false, mana_tree = "ffa" }
+    drawn_fire = false, mana_tree = "ffa", hud = "ffa" }
 -- The settings that are more than a switch, each with its values in the order the menu goes through them.
-Settings.CHOICES = { colour_mode = { "gb", "colour" }, mana_tree = { "ffa", "ancient", "hanging" } }
+Settings.CHOICES = { colour_mode = { "gb", "colour" }, mana_tree = { "ffa", "ancient", "hanging" }, hud = { "ffa", "minimal" } }
 
 local function place_of(key, value)
     for place, choice in ipairs(Settings.CHOICES[key]) do

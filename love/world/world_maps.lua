@@ -82,6 +82,14 @@ function WorldMaps.from_filesystem(fs)
     return registry
 end
 
+-- The guest maps, those of the open land and the castle where the game begins first.
+function WorldMaps:in_order()
+    local maps, first = {}, { [0x00] = 1, [0x01] = 2, [0x0F] = 3, [0x0E] = 4 }
+    for index, map in ipairs(self.order) do maps[index] = map end
+    table.sort(maps, function(one, other) return (first[one] or 5 + one) < (first[other] or 5 + other) end)
+    return maps
+end
+
 -- The authored entry for a guest map, or nil.
 function WorldMaps:entry(map)
     return self.maps[map]

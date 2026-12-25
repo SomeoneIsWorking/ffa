@@ -7,6 +7,8 @@ local StageBends = {}
 -- How far a square corner is rounded, in cells. At a half the middle of every side keeps its area.
 local ROUNDED = 0.5
 local OPPOSITE = { ne = "sw", sw = "ne", nw = "se", se = "nw" }
+-- A cell with two such corners has the first of these rounded, whichever thread asks.
+local ORDER = { "nw", "ne", "sw", "se" }
 local HALF_ROOT = math.sqrt(0.5)
 -- What a face of natural rock is made of. A quay of planks or dressed stone keeps its corners.
 local ROCK_FACES = { [0x41] = true, [0x42] = true }
@@ -57,7 +59,8 @@ end
 local function square_bend(field, x, z, cell)
     local stage = field.stage
     if not natural(cell.area) or field.works[Stage.key(x, z)] then return false end
-    for name, corner in pairs(Stage.CORNERS) do
+    for _, name in ipairs(ORDER) do
+        local corner = Stage.CORNERS[name]
         local cx, cz = corner[1], corner[2]
         local side, end_, over = plain(stage, x + cx, z), plain(stage, x, z + cz), plain(stage, x + cx, z + cz)
         local across = over and (over.corner == OPPOSITE[name] and over.cut or over.area)

@@ -5,7 +5,7 @@ local StageCurtains = {}
 local SAMPLES, INSET, UNDER, LEAST = 8, 1 / 8, 0.04, 0.3
 
 -- `builder:height(x, z)` is the ground's height, `bottom` what lies off the plan.
-function StageCurtains.vertices(builder, cells, bottom, pause)
+function StageCurtains.vertices(builder, cells, bottom)
     local vertices = {}
     local function curtain(x, z0, z1, low, high)
         x, high = x + INSET, high - UNDER
@@ -35,7 +35,6 @@ function StageCurtains.vertices(builder, cells, bottom, pause)
                 if under and not first then first, low, high = row, under, over end
             end
         end
-        if pause then pause() end
     end
     return vertices
 end

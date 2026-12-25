@@ -2,6 +2,7 @@ local ColourScheme = require("love.render.colour_scheme")
 local Geometry = require("love.render.terrain_art_geometry")
 local Palette = require("love.render.palette")
 local Projection = require("love.render.projection")
+local Shaders = require("love.render.shaders")
 local StaticSceneGpu = require("love.render.static_scene_gpu")
 local PictureClasses = require("love.render.picture_classes")
 local StatusPalette = require("love.render.status_palette")
@@ -239,9 +240,11 @@ function Selftest.run()
         StatusPalette.BASE.shades)
     assert(model_draws == 2, "a model far outside the frame is not drawn")
     scene:release()
+    assert(released.mesh == 3 and released.image == 2 and released.shader == 0,
+        "terrain art GPU resources have bounded scene lifetime; shaders are shared by every scene")
+    Shaders.release()
     love = previous_love
-    assert(released.mesh == 3 and released.image == 2 and released.shader == 2,
-        "terrain art GPU resources have bounded scene lifetime")
+    assert(released.shader == 2, "the shared shaders go with the renderer")
     return true
 end
 

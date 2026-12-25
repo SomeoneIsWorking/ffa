@@ -44,7 +44,7 @@ screen; rooms scroll continuously.
 Delta from the original (diorama effect): the camera leans up to 6° aside and 4° up or down with a gyro or the mouse;
 a tilt-shift blur away from the player's band, shadows the sun casts
 from everything that stands (0248), and a raised base under the world's open edges on a table-coloured
-backdrop. Each is a setting (love/app/settings.lua); the options menu (Escape; love/app/options_menu.lua) changes them.
+backdrop. Each is a setting (love/app/settings.lua); the options menu (Escape; love/app/options_menu.lua) changes them. They hold a minimal status bar too (plan 0195).
 
 Delta from the original (colour mode): the options menu switches between the Game Boy's four shades and an authored
 colour mode (data/palettes/colour.txt: per map and terrain kind, named metatiles, sprite class, HUD),

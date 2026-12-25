@@ -237,7 +237,7 @@ function Selftest.run()
     assert(trace:find("matrix,origin,lesstrue,shader_on,mesh_draw,shader_off,depth_off", 1, true)
         and trace:find("matrix,origin,lequaltrue,shader_on,mesh_draw,shader_off,depth_off", 1, true),
         "static geometry and opaque actor pixels must share 3D projection and depth testing")
-    assert(released_meshes == uploads and released_shaders == 4,
+    assert(released_meshes == uploads and released_shaders == 1,
         "world replacement, pose changes, fallback, and shutdown must release GPU resources")
     assert(trace:find("player", 1, true), "missing ROM art keeps the explicit diagnostic player marker")
     local feet_world = { project_position = function(_, position) return { x = position.x, y = 0.5, z = position.z } end }

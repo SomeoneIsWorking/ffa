@@ -142,6 +142,12 @@ function AudioSink.love_device(options)
     }, LoveDevice)
 end
 
+-- A device for another thread than the one that opened it: it plays into that one's source and leaves the volume alone.
+function AudioSink.device_over(source)
+    return setmetatable({ source = source, sample_rate = DmgSynth.SAMPLE_RATE, full_scale = DmgSynth.MAX_SAMPLE, bit_depth = 16, channels = 1,
+        why = "", set_volume = function() return { ok = true } end }, LoveDevice)
+end
+
 function LoveDevice:reason()
     return self.why
 end
@@ -185,6 +191,12 @@ function LoveDevice:enqueue(samples)
         -- writes channel 1 and the integer headroom is divided, not clamped.
         data:setSample(index - 1, self.channels, samples[index] / self.full_scale)
     end
+    return self:queue(data)
+end
+
+-- The engine's own sound data, as it is.
+function LoveDevice:queue(data)
+    if self:free_buffer_count() == 0 then return { ok = false, reason = "the audio device's queue has no free buffer" } end
     local queued, queue_error = pcall(self.source.queue, self.source, data)
     if not queued then
         self.why = "the audio device refused a queued buffer: " .. tostring(queue_error)

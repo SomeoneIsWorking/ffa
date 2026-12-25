@@ -2,6 +2,7 @@
 -- made anew every moment from noise that climbs through it, with sparks over it and a wavering glow about it. In full colour it
 -- goes smoothly through the fire's own palette; in the Game Boy's shades it keeps to its four. The drawn flames that stand here
 -- when the player asks for them (setting `drawn_fire`) are love/render/kit_paint.lua's.
+local Shaders = require("love.render.shaders")
 local StageFire = {}
 StageFire.__index = StageFire
 
@@ -143,12 +144,11 @@ function StageFire.vertices(flames)
     return vertices
 end
 
-function StageFire.mesh(flames)
-    return flames[1] and love.graphics.newMesh(FORMAT, StageFire.vertices(flames), "triangles", "static") or nil
-end
+StageFire.FORMAT = FORMAT
 
+local SOURCE = Shaders.later(VERTEX .. PIXEL)
 function StageFire.new()
-    return setmetatable({ shader = love.graphics.newShader(VERTEX .. PIXEL) }, StageFire)
+    return setmetatable({ shader = Shaders.of(SOURCE) }, StageFire)
 end
 
 -- `colors` is the fire's ramp resolved through the scene's shade table; `stepped` keeps to its four colours. Drawn after all that
@@ -174,7 +174,5 @@ function StageFire:draw(meshes, projection, colors, time, stepped)
     love.graphics.setShader()
     love.graphics.setDepthMode()
 end
-
-function StageFire:release() self.shader:release() end
 
 return StageFire

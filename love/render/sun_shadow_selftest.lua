@@ -36,9 +36,10 @@ function Selftest.run()
     -- The sun is in the west: a hill there shades the frame, the same hill in the east does not, nor does one too low to reach it.
     local left = foot[1]
     local function hill(x, high) return { x0 = x, x1 = x + 2, z0 = 48, z1 = 52, low = 0, high = high } end
-    assert(SunShadow.reaches(light, hill(left - 6, 10), { foot }), "a high hill in the west shades the frame")
-    assert(not SunShadow.reaches(light, hill(left - 6, 2), { foot }), "a low one does not reach it")
-    assert(not SunShadow.reaches(light, hill(foot[2] + 1, 10), { foot }), "one in the east shades away from it")
+    local function reaches(box) return SunShadow.reaches({ light = light, footprints = { foot } }, box, { x = 0, y = 0, z = 0 }, 0) end
+    assert(reaches(hill(left - 6, 10)), "a high hill in the west shades the frame")
+    assert(not reaches(hill(left - 6, 2)), "a low one does not reach it")
+    assert(not reaches(hill(foot[2] + 1, 10)), "one in the east shades away from it")
     -- A figure's shadow starts at its feet and falls east; a jumper's starts away from them.
     local anchor = { x = 50, y = 0, z = 50 }
     local turned = SunShadow.figure(light, view.matrix, anchor, anchor, Projection.UPRIGHT)

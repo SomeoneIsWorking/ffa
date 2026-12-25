@@ -17,4 +17,4 @@ letters show at once, a finger may tap them and the OK, and the last line names 
 
 Checked: `love/app/opening_selftest.lua`; on the tablet, two letters tapped and both names kept with the OK, into the arena.
 
-Seen there too: New Game takes about two seconds before this screen opens, and nothing shows that it is loading.
+Seen there too: New Game takes about two seconds before this screen opens, and nothing shows that it is loading (0259).

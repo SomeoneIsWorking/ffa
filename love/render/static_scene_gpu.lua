@@ -99,7 +99,6 @@ function StaticSceneGpu:release()
         if meshes.props then meshes.props:release() end
         for _, mesh in pairs(meshes.models) do mesh:release() end
     end
-    self.program:release()
 end
 
 return StaticSceneGpu

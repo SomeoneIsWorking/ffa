@@ -49,7 +49,6 @@ end
 function ContactShadow:release()
     for _, mesh in pairs(self.meshes) do mesh:release() end
     self.meshes = {}
-    self.program:release()
 end
 
 return ContactShadow

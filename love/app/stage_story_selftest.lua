@@ -98,7 +98,7 @@ function Selftest.run(filesystem, rom)
         local chunks = StageGeometry.chunks(field)
         local function vertices()
             local count = 0
-            for _, chunk in ipairs(chunks) do count = count + #chunk:dressing(live:current()) end
+            for _, chunk in ipairs(chunks) do count = count + #chunk:dressing(chunk:dressing_key(live:current())) end
             return count
         end
         local before = vertices()

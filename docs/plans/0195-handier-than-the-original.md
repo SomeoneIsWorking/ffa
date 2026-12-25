@@ -21,6 +21,13 @@ listed stays as FFA does it.
 | Weapon change | in the menu | hold the wheel's button, point, let go; the game stands still meanwhile | `love/game/quick_wheel.lua`, `love/render/quick_wheel.lua` |
 | Spell change | in the menu | a second wheel; casting has had its own button since the spells were ported | same |
 
+## A minimal status bar
+
+"Can also make a minimal HUD for minimal HUD enjoyers" (the user, 2026-12-25). An option beside FFA's own bar, which stays the default:
+small lines in the corner for HP, MP, the will line and money (`love/render/minimal_hud.lua`). Each comes when its number changes and goes
+after some seconds; HP stays while a third or less is left, the will line until it is full, and an open menu shows all of them.
+`tools/capture_scene.py --hud minimal` shows it.
+
 ## Buttons
 
 | action | key | gamepad |

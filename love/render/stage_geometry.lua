@@ -25,6 +25,7 @@ local StageMarsh = require("love.render.stage_marsh")
 local StageMire = require("love.render.stage_mire")
 local StageMoat = require("love.render.stage_moat")
 local StageModels = require("love.render.stage_models")
+local StageReach = require("love.render.stage_reach")
 local StageRemains = require("love.render.stage_remains")
 local StageSands = require("love.render.stage_sands")
 local StageSkull = require("love.render.stage_skull")
@@ -70,10 +71,13 @@ local CORNER_DARKNESS, CORNER_REACH = 0.30, 0.3
 
 local Builder = {}
 Builder.__index = Builder
+for name, own in pairs(StageReach) do Builder[name] = own end
 
 -- The ground's height at a world point, -math.huge off the plan.
 function Builder:height(x, z)
     local cell_x, cell_z = math.floor(x), math.floor(z)
+    local level = self:even(cell_x, cell_z)
+    if level then return level end
     local bend = self:bend(cell_x, cell_z)
     local area = bend and StageBends.area(bend, x - cell_x, z - cell_z) or self.stage:half(cell_x, cell_z, x - cell_x - 0.5, z - cell_z - 0.5)
     if not area then return -math.huge end
@@ -107,11 +111,15 @@ function Builder:light(x, y, z)
     if self.stage.indoors then return StageFurniture.light(self, x, y, z) end
     if self.stage.gloom then return StageHeights.gloom(self, x, y, z) end
     y = y + self.stage:rise(x, z)
+    if self:summit(math.floor(x), math.floor(z)) <= y + 0.3 then
+        local shade = StageChasm.daylight(y, self:height(x, z))
+        return { shade, shade, shade }
+    end
     local walls = 0
     for step = 0, 7 do
         local angle = step * math.pi / 4
-        local height = self:height(x + math.cos(angle) * CORNER_REACH, z + math.sin(angle) * CORNER_REACH)
-        if height > y + 0.3 then walls = walls + 1 / 8 end
+        local at_x, at_z = x + math.cos(angle) * CORNER_REACH, z + math.sin(angle) * CORNER_REACH
+        if self:peak(math.floor(at_x), math.floor(at_z)) > y + 0.3 and self:height(at_x, at_z) > y + 0.3 then walls = walls + 1 / 8 end
     end
     local shade = (1 - CORNER_DARKNESS * walls * 2) * StageChasm.daylight(y, self:height(x, z))
     return { shade, shade, shade }
@@ -129,6 +137,17 @@ function Builder:top(x, z, cell, area)
     -- The brink and the foot of a fall the hero is dropped down are ground to the story and water to the eye.
     if area.kind == "water" or area.growth == "flood" then
         self.water_tops[#self.water_tops + 1] = { x = x, z = z, cell = cell, area = area }
+        return
+    end
+    if self:plain(x, z) then
+        local id, light = self.atlas.light_slots[area.top] or area.top, self:light(x + 0.5, area.level, z + 0.5)
+        local function evenly(at_x, at_z)
+            local beside = self.stage.cells[Stage.key(at_x, at_z)]
+            return beside ~= nil and beside.area.kind ~= "water" and beside.area.growth ~= "flood" and beside.area.level == area.level and self:plain(at_x, at_z)
+        end
+        for _, polygon in ipairs(self:plain_polygons(x, z, SQUARES, evenly)) do
+            for _, point in ipairs(polygon) do self:vertex(id, x + point[1], area.level, z + point[2], point[1], point[2], light) end
+        end
         return
     end
     local bend = self:bend(x, z)
@@ -427,44 +446,58 @@ function Builder:stand_on(vertices, first, x, z)
     for index = first, #vertices do vertices[index][2] = vertices[index][2] + rise end
 end
 
-function Builder:dressing(art)
-    local vertices = {}
-    for _, plant in ipairs(self.plants) do
-        local tile = plant.row and TerrainArtGeometry.source_metatile(art, plant.x, plant.row)
+-- The plants and changed ground that a `dressing_key` tells of.
+function Builder:dressing(key)
+    local vertices, tiles, changed = {}, {}, {}
+    for word in key:gmatch("%S+") do
+        local at, tile = word:match("^(.*)=(%d+)$")
+        if at then changed[at] = tonumber(tile) else tiles[#tiles + 1] = tonumber(word) or false end
+    end
+    for index, plant in ipairs(self.plants) do
+        local tile = tiles[index]
         if not tile or tile == (plant.tile or self.stage.drawn[plant.kind] or PICTURES[plant.kind]) then
             local first = #vertices + 1
             self:plant(plant, vertices)
             self:stand_on(vertices, first, plant.x + 0.5, plant.z + 0.5)
         end
     end
-    if art.base then
-        self:each_walked(function(x, row, z, area)
-            local tile = TerrainArtGeometry.source_metatile(art, x, row)
-            if tile == TerrainArtGeometry.source_metatile(art.base, x, row) then return end
-            local rises, felled = StageMasonry.changed(self, tile), StageFelling.stump_of(self.stage, x, z, tile)
-            if rises then rises(self, { x = x, z = z, y = area.level }, vertices)
-            elseif felled then StageFelling.stump(self, felled, vertices)
-            elseif not StageMasonry.sealed(self.stage, x, z) then
-                local function corner(along, down)
-                    self:vertex(self.own + tile, x + along, area.level + 1 / 128, z + down, along, down,
-                        self:light(x + 0.5, area.level, z + 0.5), vertices)
-                end
-                local first = #vertices + 1
-                corner(0, 0); corner(1, 0); corner(1, 1); corner(0, 0); corner(1, 1); corner(0, 1)
-                self:lean(vertices, first, x, z, area)
+    if not next(changed) then return vertices end
+    self:each_walked(function(x, row, z, area)
+        local tile = changed[x .. "," .. row]
+        if not tile then return end
+        local rises, felled = StageMasonry.changed(self, tile), StageFelling.stump_of(self.stage, x, z, tile)
+        if rises then rises(self, { x = x, z = z, y = area.level }, vertices)
+        elseif felled then StageFelling.stump(self, felled, vertices)
+        elseif not StageMasonry.sealed(self.stage, x, z) then
+            local function corner(along, down)
+                self:vertex(self.own + tile, x + along, area.level + 1 / 128, z + down, along, down,
+                    self:light(x + 0.5, area.level, z + 0.5), vertices)
             end
-        end)
-    end
+            local first = #vertices + 1
+            corner(0, 0); corner(1, 0); corner(1, 1); corner(0, 0); corner(1, 1); corner(0, 1)
+            self:lean(vertices, first, x, z, area)
+        end
+    end)
     return vertices
+end
+
+-- The rooms of a map share one atlas. The outdoor pictures are map $00's own; a room's furniture uses its whole pictures.
+local atlases, made = { [true] = setmetatable({}, { __mode = "k" }), [false] = setmetatable({}, { __mode = "k" }) }, 0
+local function atlas_of(art, indoors)
+    local known = atlases[indoors == true]
+    if not known[art.metatiles] then
+        local atlas = indoors and TerrainArtGeometry.atlas(art) or TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS, StageGeometry.LIGHTENED)
+        made = made + 1
+        atlas.name, known[art.metatiles] = made, atlas
+    end
+    return known[art.metatiles]
 end
 
 -- What the chunks of a stage in a map's ROM art share.
 function StageGeometry.field(stage, art)
-    -- The outdoor pictures are map $00's own; a room's furniture uses its whole pictures.
-    local atlas = stage.indoors and TerrainArtGeometry.atlas(art) or TerrainArtGeometry.atlas(art, StageGeometry.CUTOUTS,
-        StageGeometry.LIGHTENED)
+    local atlas = atlas_of(art, stage.indoors)
     local field = { stage = stage, atlas = atlas, metatiles = art.metatiles, huts = {}, castles = {}, masses = StageMasonry.masses(stage), stairs = {},
-        fall_faces = {}, falls = {}, caves = {}, inks = {}, bends = {}, own = art.own or 0 }
+        fall_faces = {}, falls = {}, caves = {}, inks = {}, bends = {}, peaks = {}, summits = {}, banks = {}, shores = {}, plains = {}, evens = {}, own = art.own or 0 }
     field.works = StageBends.works(field)
     local lowest, highest = math.huge, -math.huge
     for _, area in pairs(stage.named) do
@@ -622,8 +655,6 @@ local function draw_cell(chunk, x, z, cell)
     chunk:lean(chunk.solid, first, x, z, cell.cut and cell.cut.level > cell.area.level and cell.cut or cell.area)
 end
 
--- Fills a chunk: its solid vertices, water_tops and water_falls. `pause` is called between cells, for a
--- caller that spreads the work over frames.
 -- A chunk is drawn as long as its box shows: it holds all that was built from vertex `first` on, clouds and sails that reach far out too.
 local function hold(chunk, first)
     local solid = chunk.solid
@@ -635,13 +666,13 @@ local function hold(chunk, first)
     end
 end
 
-function StageGeometry.build(chunk, pause)
+-- Fills a chunk: its solid vertices, water_tops and water_falls.
+function StageGeometry.build(chunk)
     local stage = chunk.stage
     chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet, chunk.flames, chunk.hearths = {}, {}, {}, {}, {}, {}
     for _, at in ipairs(chunk.cells) do
         -- A room's walls are modelled whole (love/render/stage_room.lua).
         if not (stage.walls[1] and at.cell.area.kind == "rock") then draw_cell(chunk, at.x, at.z, at.cell) end
-        if pause then pause() end
     end
     for _, standing in ipairs(chunk.standing) do
         local thing, first = standing.thing, #chunk.solid + 1
@@ -650,7 +681,6 @@ function StageGeometry.build(chunk, pause)
             chunk:stand_on(chunk.solid, first, math.floor(thing.x) + 0.5, math.floor(thing.z) + 0.5)
         end
         hold(chunk, first)
-        if pause then pause() end
     end
     return chunk
 end

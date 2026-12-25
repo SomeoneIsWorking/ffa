@@ -88,8 +88,6 @@ function SpriteGpu:release()
         drop(entry)
         self.entries[actor] = nil
     end
-    self.program:release()
-    if self.sunlit then self.sunlit:release() end
 end
 
 return SpriteGpu
