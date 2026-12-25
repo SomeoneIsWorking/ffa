@@ -281,12 +281,26 @@ function SaveContract.transient_leaks()
     return leaks
 end
 
+-- Why a byte with no save field of its own costs the player nothing. An unexplained gap fails the selftest.
+local ENVELOPE = "SaveCodec's own MAGIC and checksum line do this for the LÖVE file"
+local WORN = "worked out from the worn gear and the stats on load (PlayerCombat.refresh_from_inventory)"
+local PLACE = "the position field holds the place in the continuous world"
+local GAP_REASONS = {
+    magic = ENVELOPE, checksum_low = ENVELOPE, checksum_high = ENVELOPE,
+    current_magic_power = "worked out from the spell and Wisdom at each cast (PlayerCombat.resolve_magic_power)",
+    equipped_weapon_elements = WORN, equipped_weapon_power = WORN, equipped_helmet_defense = WORN, dup_total_ap = WORN,
+    equipped_armor_defense = WORN, dup_total_dp_low = WORN, dup_total_dp_high = WORN,
+    equipped_item_amount = "the item in hand stays in its slot, whose inventory.item_amounts entry is saved",
+    resume_map = "the map field", resume_room_x = PLACE, resume_tile_low = PLACE, resume_tile_high = PLACE,
+}
+
 -- Every durable payload byte with no LÖVE owner. Reported by address; never skipped.
 function SaveContract.owner_gaps()
     local gaps = {}
     for _, byte in ipairs(SaveContract.durable_addresses()) do
         if byte.save_field == nil then
-            gaps[#gaps + 1] = { address = byte.address, guest = byte.guest, role = byte.role }
+            gaps[#gaps + 1] = { address = byte.address, guest = byte.guest, role = byte.role,
+                reason = GAP_REASONS[byte.role] }
         end
     end
     return gaps

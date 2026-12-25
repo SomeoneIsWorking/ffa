@@ -160,6 +160,7 @@ function SaveContractSelftest.run()
     for _, gap in ipairs(gaps) do
         check(failures, unique[gap.address] == true,
             "reported owner gap " .. string.format("0x%04x", gap.address) .. " is not a durable address")
+        check(failures, gap.reason ~= nil, "owner gap " .. gap.guest .. " says not why the player loses nothing by it")
         gap_seen[gap.address] = true
     end
     local owned = 0

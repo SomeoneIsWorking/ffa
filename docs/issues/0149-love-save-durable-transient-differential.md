@@ -50,3 +50,10 @@ asserts the re-primed 480 rather than the fixture's elapsed 473.
 Six ranges remain excluded and are refused rather than carried: NPC runtime, projectile runtime, the
 RNG pair, the Will charge and the Will subpoint. `tools/measure_plateau_heights.py`-style
 instrumentation is not involved; this comparator needs only the player's ROM through the producer.
+
+## The sixteen bytes without a field of their own (2026-12-25)
+
+None of them costs the player anything, and each now says why in `love/oracle/save_contract.lua` (the selftest refuses one without a
+reason): three are the file's magic and checksum, which the LÖVE file has its own of; eight are attack, defence and magic sums, worked
+out again on load or at the cast; four are the place, held in the world's own coordinates; and one is the amount of the item in hand, which
+stays in its slot. `love/app/save_resume_selftest.lua` saves with a potion in hand, drinks it and gets it back.
