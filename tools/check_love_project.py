@@ -149,6 +149,8 @@ LUA_FILES = (
     "love/assets/music_program.lua",
 
     "love/game/audio_selftest.lua",
+    "love/game/dmg_synth_selftest.lua",
+    "love/oracle/sound.lua",
     "love/game/dmg_synth.lua",
     "love/game/new_game_state.lua",
     "love/game/title_screen.lua",

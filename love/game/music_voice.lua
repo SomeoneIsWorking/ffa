@@ -1,74 +1,25 @@
--- Playback owner for FFA's three-track music.
+-- One song playing: love/game/music_player.lua steps FFA's three tracks (love/assets/music_program.lua decodes them, with the 0f:
+-- address of every rule), and this hands each frame's register writes to the sound chip that love/game/audio.lua gave it.
 --
--- love/assets/music_program.lua decodes bank $0F's music programs and love/game/music_player.lua
--- is the sequencer; their headers carry the 0f: address of every rule. This module owns what
--- happens to a decoded song in the shipping product: the request lifecycle, the mapping from the
--- sequencer's ordered register writes onto love/game/dmg_synth.lua, and chunked PCM delivery. It
--- re-implements no rule of its own.
---
--- The lifecycle is the source's, not the differential's:
---
---   * musicSongInit (0f:409e) treats a song number of zero as silence: it re-initialises the
---     engine and returns without touching a track pointer. So `set_music(0)` stops the music
---     rather than starting a song, and 1..$1e are the thirty songs musicSongChannelPointers holds.
---   * A song REPLACES the previous one, the way runSoundEngineReal (0f:4031) re-initialises
---     whenever hCurrentMusic differs from hPlayingMusic.
---   * A song ends when all three music channels are ended (0f:411d), which is what
---     musicSpecialSongCheckFinished tests. Until then it keeps sounding, including across the
---     point where the sequencer's own state repeats; that repeat is the guest producer's
---     observation, not the source's, and this module does not treat it as an ending.
---   * The four WRAM bytes soundEffectRestoreChannel1 (0f:414d) reads belong to this voice, because
---     the music engine's opcodes are the only things in the ROM that write them. It publishes them
---     on request (channel_1_restore_snapshot) and applies the restore to its own channel 1
---     (apply_channel_1_restore); love/game/channel1_restore.lua owns the rule itself.
---
--- PCM comes from dmg_synth, one instance per square channel. Both instances are created together
--- and advanced one frame at a time, so their 512 Hz frame sequencers and 64 Hz envelope clocks
--- stay in the same phase, which is what the hardware's single shared sequencer gives.
---
--- What is NOT rendered: the wave channel. dmg_synth models a square channel and the noise
--- channel, and FFA's music uses channel 1, channel 2 and the wave channel, so channel 3's NR30,
--- NR32, NR33, NR34 and wave RAM writes are modelled and recorded by the sequencer but reach no
--- synthesiser. Rendering them would mean a second synthesiser for one channel, which is not this
--- module's to write; the register-level fidelity of channel 3 is proven out of process by
--- tools/check_music_register_oracle.py, and its audibility is a named gap, not a silent one.
+--   * A song number of zero is silence (musicSongInit, 0f:409e), so songs here are 1 to $1e.
+--   * A song ends when all three of its tracks have ended (0f:411d). A song that repeats goes on for ever.
+--   * The four WRAM bytes soundEffectRestoreChannel1 (0f:414d) reads are the music engine's own, so they are answered here
+--     (channel_1_restore_snapshot); love/game/channel1_restore.lua has the rule.
 
-local Channel1Restore = require("love.game.channel1_restore")
-local DmgSynth = require("love.game.dmg_synth")
 local MusicProgram = require("love.assets.music_program")
 local MusicPlayer = require("love.game.music_player")
 local MusicState = require("love.game.music_state")
 local MusicVoice = {}
 MusicVoice.__index = MusicVoice
 
-MusicVoice.DEFAULT_CHUNK_SAMPLES = 1024
-
--- Where each of the sequencer's observed register writes lands in a dmg_synth instance:
--- { square = the instance, register = the 1-based NR10..NR14 index }. Channel 3's writes are
--- absent by design; see the header.
--- One DmgSynth mixes all three channels the music uses (pulse 1, pulse 2 and the wave channel), so
--- both pulse voices and the wave voice write into the same synth. `square` is 1 or 2 and selects
--- which pulse channel; `wave` is channel 3.
-local SQUARE_WRITE_TARGETS = {
-    [MusicState.OBSERVED_REGISTERS[1].address] = { square = 1, register = 2 }, -- rNR11
-    [MusicState.OBSERVED_REGISTERS[2].address] = { square = 1, register = 3 }, -- rNR12
-    [MusicState.OBSERVED_REGISTERS[3].address] = { square = 1, register = 4 }, -- rNR13
-    [MusicState.OBSERVED_REGISTERS[4].address] = { square = 1, register = 5 }, -- rNR14
-    [MusicState.OBSERVED_REGISTERS[5].address] = { square = 2, register = 2 }, -- rNR21
-    [MusicState.OBSERVED_REGISTERS[6].address] = { square = 2, register = 3 }, -- rNR22
-    [MusicState.OBSERVED_REGISTERS[7].address] = { square = 2, register = 4 }, -- rNR23
-    [MusicState.OBSERVED_REGISTERS[8].address] = { square = 2, register = 5 }, -- rNR24
-}
--- Channel 3 is the wave channel, whose registers are rNR30..rNR34 and whose wave RAM is the
--- sixteen-byte window rWR0..rWRF ($ff30..$ff3f). FFA's music uses it for the bass line, so it
--- reaches the same synthesiser the two pulse channels do rather than being recorded and discarded.
-local WAVE_WRITE_TARGETS = {
-    [MusicState.OBSERVED_REGISTERS[9].address] = 1,  -- rNR30: DAC enable and length
-    [MusicState.OBSERVED_REGISTERS[10].address] = 3, -- rNR32: output level
-    [MusicState.OBSERVED_REGISTERS[11].address] = 4, -- rNR33: frequency low
-    [MusicState.OBSERVED_REGISTERS[12].address] = 5, -- rNR34: frequency high and trigger
+-- Where the sequencer's observed registers go: the synth's channel, and that channel's register counted from NRx0.
+local TARGETS = {
+    { "square", 2 }, { "square", 3 }, { "square", 4 }, { "square", 5 }, -- NR11 to NR14
+    { "square2", 2 }, { "square2", 3 }, { "square2", 4 }, { "square2", 5 }, -- NR21 to NR24
+    { "wave", 1 }, { "wave", 3 }, { "wave", 4 }, { "wave", 5 }, -- NR30, NR32, NR33, NR34
 }
 local WAVE_RAM_BASE = MusicState.OBSERVED_REGISTERS[14].address
+
 local function failure(message)
     return nil, message
 end
@@ -77,8 +28,8 @@ local function whole(value)
     return type(value) == "number" and value == math.floor(value)
 end
 
-function MusicVoice.new(rom, request_id, options)
-    options = options or {}
+-- `synth` is the one sound chip, a DmgSynth, which sound effects write to as well.
+function MusicVoice.new(rom, request_id, synth)
     if type(rom) ~= "string" or #rom == 0 then
         return failure("music playback needs the FFA ROM bytes to decode requests")
     end
@@ -86,10 +37,6 @@ function MusicVoice.new(rom, request_id, options)
         or request_id > MusicProgram.REQUEST_COUNT then
         return failure(string.format("music request $%s is outside the source's $%02x..$%02x range",
             tostring(request_id), MusicProgram.REQUEST_FIRST_ID, MusicProgram.REQUEST_COUNT))
-    end
-    local chunk_samples = options.chunk_samples or MusicVoice.DEFAULT_CHUNK_SAMPLES
-    if not whole(chunk_samples) or chunk_samples < 1 then
-        return failure("music chunk size must be a positive whole number of samples")
     end
     local program, program_error = MusicProgram.decode_request(rom, request_id)
     if program == nil then
@@ -99,28 +46,19 @@ function MusicVoice.new(rom, request_id, options)
     if player == nil then
         return failure(player_error)
     end
-    local synths = { DmgSynth.new() }
-    -- rNR10, register 1, is muteSoundEngine's and soundEffectRestoreChannel1's. The guest
-    -- producer does not observe it, so the sequencer never records it; the sweep register is set
-    -- once here instead of being routed.
-    for _, synth in ipairs(synths) do
-        local written, write_error = synth.square:write_register(1, 0x00)
-        if written == nil then
-            return failure(write_error)
-        end
-    end
+    -- The pitch an effect gives channel 1 back at stays in memory from song to song, and the only thing ever written there is a
+    -- rest's $07ff (0f:4525), above hearing. Only before the first rest of all would it be 0, a hum.
+    player.state:set_raw(MusicState.SOUND_RESTORE_PITCH_CHANNEL_1, 0xFF)
+    player.state:set_raw(MusicState.SOUND_RESTORE_PITCH_CHANNEL_1 + 1, 0x07)
+    -- musicSongPlay (0f:40a7) writes no register: a new song leaves the chip as it is until its first note.
+    player.state:clear_writes()
     return setmetatable({
         request_id = request_id,
         player = player,
-        synths = synths,
-        chunk_samples = chunk_samples,
-        buffer = {},
-        buffer_head = 1,
-        buffer_tail = 0,
+        synth = synth,
         frames = 0,
         finished = false,
         register_writes = 0,
-        channel_1_restores = 0,
     }, MusicVoice)
 end
 
@@ -156,29 +94,11 @@ function MusicVoice:channel_1_restore_snapshot()
     }
 end
 
--- This voice's channel-1 register file, as the synthesiser holds it. soundEffectRestoreChannel1
--- (0f:414d) is one write to one hardware channel 1, and apply_channel_1_restore() below puts it
--- here; a reader needs the same view to see that it arrived.
-function MusicVoice:channel_1_registers()
-    local registers = {}
-    for index = 1, #self.synths[1].square.nr do
-        registers[index] = self.synths[1].square.nr[index]
-    end
-    return registers
-end
+-- The chip's channel 1, NR10 to NR14.
+function MusicVoice:channel_1_registers() return { unpack(self.synth.square.nr) } end
 
--- Apply a restore the caller got from Channel1Restore.apply() to this voice's channel-1 renderer.
--- The DMG has ONE hardware channel 1 and this product renders it from two synths, so the sound
--- effect's copy of the routine and this one are two views of the same register file. This
--- module does not compute the bytes: love/game/channel1_restore.lua owns that rule.
-function MusicVoice:apply_channel_1_restore(restore)
-    local written, write_error = self.synths[1]:write_square(restore.registers)
-    if written == nil then
-        return failure(write_error)
-    end
-    self.channel_1_restores = self.channel_1_restores + 1
-    return { ok = true, stereo_pan = restore.stereo_pan }
-end
+-- The pan soundEffectRestoreChannel1 leaves in NR51 (0f:416d), which the pan opcodes read back.
+function MusicVoice:restore_pan(value) self.player.state:write_register(MusicState.NR51_PAN, value) end
 
 -- The sound effect in progress is one shared WRAM byte: soundEffectPlay (0f:493c) loads
 -- wSoundEffectDurationChannel1 with 1 and musicChannel1SetDutyCycle (0f:4640) and
@@ -199,14 +119,7 @@ function MusicVoice:advance(sound_effect_duration)
     end
     self.frames = self.frames + 1
     self:_apply_writes(self.player.state.writes)
-    for _, synth in ipairs(self.synths) do
-        synth:advance_frame()
-        local produced = synth:take_samples()
-        for index = 1, #produced do
-            self.buffer_tail = self.buffer_tail + 1
-            self.buffer[self.buffer_tail] = produced[index]
-        end
-    end
+    self.player.state:clear_writes()
     if self.player:is_finished() then
         self.finished = true
     end
@@ -218,70 +131,16 @@ end
 -- would change what the channel starts at.
 function MusicVoice:_apply_writes(writes)
     for position = 1, #writes do
-        local packed = writes[position]
-        local register_index = math.floor(packed / 0x100)
-        local value = packed % 0x100
+        local index, value = math.floor(writes[position] / 0x100), writes[position] % 0x100
+        local target, address = TARGETS[index], MusicState.OBSERVED_REGISTERS[index].address
+        local written, problem = true, nil
+        if target then written, problem = self.synth[target[1]]:write_register(target[2], value)
+        elseif address >= WAVE_RAM_BASE and address <= WAVE_RAM_BASE + 15 then
+            written, problem = self.synth.wave:write_wave_ram(address - WAVE_RAM_BASE, value)
+        end
+        if not written then error(string.format("music request $%02x cannot write r%04x: %s", self.request_id, address, problem), 0) end
         self.register_writes = self.register_writes + 1
-        local address = MusicState.OBSERVED_REGISTERS[register_index].address
-        local target = SQUARE_WRITE_TARGETS[address]
-        if target ~= nil then
-            local written = self.synths[1][target.square == 2 and "square2" or "square"]
-    :write_register(target.register, value)
-            if written == nil then
-                error(string.format("music request $%02x cannot write r%04x",
-                    self.request_id, address), 0)
-            end
-        end
-        local wave_register = WAVE_WRITE_TARGETS[address]
-        if wave_register ~= nil then
-            local written = self.synths[1].wave:write_register(wave_register, value)
-            if written == nil then
-                error(string.format("music request $%02x cannot write r%04x",
-                    self.request_id, address), 0)
-            end
-        end
-        if address >= WAVE_RAM_BASE and address <= WAVE_RAM_BASE + 15 then
-            local written = self.synths[1].wave:write_wave_ram(address - WAVE_RAM_BASE, value)
-            if written == nil then
-                error(string.format("music request $%02x cannot write wave RAM r%04x",
-                    self.request_id, address), 0)
-            end
-        end
     end
-end
-
--- Hand out at most `count` samples (default: the configured chunk size). This partitions the
--- rendered buffer; it never resamples, filters, reorders or re-renders anything.
-function MusicVoice:pull(count)
-    count = count or self.chunk_samples
-    if not whole(count) or count < 0 then
-        return failure("music pull size must be a whole number of samples")
-    end
-    local chunk = {}
-    while #chunk < count and self.buffer_head <= self.buffer_tail do
-        chunk[#chunk + 1] = self.buffer[self.buffer_head]
-        self.buffer[self.buffer_head] = nil
-        self.buffer_head = self.buffer_head + 1
-    end
-    if self.buffer_head > self.buffer_tail then
-        self.buffer_head, self.buffer_tail = 1, 0
-    end
-    return { ok = true, samples = chunk, remaining = self:pending_samples() }
-end
-
-function MusicVoice:pending_samples()
-    return self.buffer_tail - self.buffer_head + 1
-end
-
-function MusicVoice:stats()
-    return {
-        request_id = self.request_id,
-        frames = self.frames,
-        register_writes = self.register_writes,
-        channel_1_restores = self.channel_1_restores,
-        finished = self.finished,
-        pending_samples = self:pending_samples(),
-    }
 end
 
 return MusicVoice

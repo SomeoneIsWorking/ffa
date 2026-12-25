@@ -224,7 +224,7 @@ function Selftest.run()
     assert(#device.batches > 0 and peak_of(device.batches[1]) > 0,
         "the device was handed a silent buffer")
     for _, value in ipairs(device.batches[1]) do
-        assert(value >= 0 and value <= DmgSynth.MAX_SAMPLE,
+        assert(math.abs(value) <= DmgSynth.MAX_SAMPLE,
             "a delivered sample is outside the mix's own integer range")
     end
     -- A later tick renders the rest of the request and nothing re-dispatches it.

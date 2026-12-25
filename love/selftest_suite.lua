@@ -36,6 +36,7 @@ local MODULES = {
     "love.app.chest_session_selftest",
     "love.game.npc_behavior_selftest",
     -- The four owners whose differentials are registered as gate entries. Each is fixture-free.
+    "love.game.dmg_synth_selftest",
     "love.game.audio_selftest",
     "love.game.audio_session_selftest",
     "love.game.audio_restore_selftest",

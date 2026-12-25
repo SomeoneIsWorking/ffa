@@ -61,7 +61,7 @@ local function is_byte(value)
 end
 
 -- Eight-bit band: mask the low eight bits of `value` with `mask`, both plain non-negative
--- integers, the way 0f:416a does. love/game/dmg_synth.lua's band() is the same sixteen-bit rule.
+-- integers, the way 0f:416a does.
 local function band(value, mask)
     local result, bit, remaining, remaining_mask = 0, 1, value, mask
     for _ = 0, 7 do
@@ -91,14 +91,7 @@ end
 -- which initSoundEngineReal seeds with $ff at 0f:4072 and musicOpCodeSetChannel1StereoPan
 -- rewrites at 0f:465c. `published` is how a caller tells a snapshot the music leg actually owns
 -- from one nobody has written.
--- Nothing in the ROM writes rNR51 outside the music engine's pan opcodes and the sound effect's own
--- two play instructions (0f:49b0 `or A, $11` for channel 1 and 0f:4a05 `or A, $88` for channel 4),
--- and this product models neither of those, so `nr51` is the register the music engine tracks. The
--- restore's $ee mask removes bits 0 and 4, which is the whole of the sound effect's channel-1 write,
--- so that half cannot change what is merged. The channel-4 write sets bits 3 and 7, which the mask
--- keeps: in the guest a sound effect's channel 4 would still be panned after its terminator, and
--- this product does not carry that. The divergence is in the pan register only, which no
--- synthesiser here reads.
+-- The sound effect's own two writes to rNR51 (0f:49b0 `or A, $11`, 0f:4a05 `or A, $88`) are love/game/audio.lua's _pan().
 Channel1Restore.SNAPSHOT_FIELDS = {
     "duty", "volume", "pitch_low", "pitch_high", "stereo_pan", "nr51",
 }

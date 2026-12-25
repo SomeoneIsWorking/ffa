@@ -223,7 +223,7 @@ end
 local function assert_music_publishes(rom)
     local audio = assert(Audio.new({ rom = rom }))
     assert(audio:music_request(Selftest.SONG))
-    local previous, moved = nil, { duty = 0, volume = 0, pitch = 0, stereo_pan = 0 }
+    local previous, moved = nil, { duty = 0, volume = 0, stereo_pan = 0 }
     for _ = 1, Selftest.MUSIC_FRAMES do
         assert(audio:advance())
         assert(audio.music ~= nil, "the music voice stopped before the song was measured")
@@ -252,17 +252,10 @@ local function assert_music_publishes(rom)
                     "the published pan byte moved to $%02x but NR51's channel-1 bits are $%02x",
                     snapshot.stereo_pan, band(nr51, 0x11)))
             end
-            if snapshot.pitch_low ~= previous.pitch_low or snapshot.pitch_high ~= previous.pitch_high then
-                moved.pitch = moved.pitch + 1
-                -- 0f:4525..0f:4530 write NR13 and NR14 and then store both halves, so on the
-                -- frame the restore pitch moves the music engine's own registers carry it.
-                local registers = audio.music:channel_1_registers()
-                assert(snapshot.pitch_low == registers[4] and snapshot.pitch_high == registers[5],
-                    string.format("the restore pitch moved to $%02x%02x, not the NR13/NR14 the music"
-                        .. " engine wrote ($%02x%02x)", snapshot.pitch_high, snapshot.pitch_low,
-                        registers[5], registers[4]))
-            end
         end
+        -- 0f:4525 stores a rest's $07ff and nothing stores anything else, so channel 1 comes back above hearing until its next note.
+        assert(snapshot.pitch_low == 0xFF and snapshot.pitch_high == 0x07, string.format(
+            "channel 1 would come back at $%02x%02x, not at a rest's $07ff", snapshot.pitch_high, snapshot.pitch_low))
         previous = snapshot
     end
     -- wMusicNR12DefaultVolumeChannel1 is read at 0f:4155 and written nowhere in the ROM, so it can
@@ -270,7 +263,6 @@ local function assert_music_publishes(rom)
     assert(moved.volume == 0, "the published volume byte moved " .. moved.volume
         .. " times; nothing in the ROM writes $00:c128 after the engine initialises")
     assert(moved.duty > 0, "the published duty byte never moved, so the duty check was vacuous")
-    assert(moved.pitch > 0, "the restore pitch never moved, so its check was vacuous")
     assert(moved.stereo_pan > 0, "the published pan byte never moved, so the pan check was vacuous")
     return audio, previous, moved
 end
