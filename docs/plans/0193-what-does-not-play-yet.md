@@ -50,7 +50,6 @@ spawns, so 03(0,1), 04(6,2) and 0F(1,5) stop there; walked into, all three play 
 
 ## What stays as it is
 
-- A snowman or an empty chest pushed onto a floor switch is not tried on a real switch, and nothing stops it against another object.
 - The ROM's table holds 27 leftover item and equipment names in Japanese, which decode to nonsense. Nobody sees them: no script gives one
   (`sGIVE_ITEM`, `sGIVE_EQUIPMENT`) and none of the seventeen shops sells one.
 - Actions `call_03_4ef0`, `npcDeathAction` and the undefined rows refuse by name; no NPC type picks them.

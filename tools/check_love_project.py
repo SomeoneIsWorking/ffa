@@ -92,6 +92,7 @@ LUA_FILES = (
     "love/app/save_resume.lua",
     "love/app/save_resume_selftest.lua",
     "love/app/player_slide_selftest.lua",
+    "love/app/push_object_selftest.lua",
     "love/app/scripted_chest.lua",
     "love/app/story_operations.lua",
     "love/app/story_operations_selftest.lua",

@@ -23,6 +23,22 @@ function PushObject.is_pushable(target)
     return target.active ~= false and type(flags) == "number" and flags - flags % 0x10 == PushObject.CLASS
 end
 
+-- What stands in a pushed object's way: another that can be pushed, or an enemy behind its shield (class $Bx), 16 pixels each way
+-- (checkNpcsForCollisions 02:4247, 00:2D22, 00:0A33). It goes through people and monsters as in FFA. One that is in another already
+-- may be pushed off it.
+local function in_the_way(app, target, to)
+    local from = target.position
+    for _, other in ipairs(app.room_npc_lifecycle and app.room_npc_lifecycle:collision_targets() or {}) do
+        local flags, at = other.collision_flags, other.position
+        if other ~= target and other.active ~= false and at and type(flags) == "number" and flags >= 0xA0 and flags < 0xC0
+            and math.abs(at.x - to.x) < 1 and math.abs(at.z - to.z) < 1
+            and math.abs(at.x - to.x) + math.abs(at.z - to.z) < math.abs(at.x - from.x) + math.abs(at.z - from.z) then
+            return true
+        end
+    end
+    return false
+end
+
 -- One pixel of `target` toward `facing`; whether it moved.
 local function push(app, target, facing)
     local world, step, from = app.world, STEPS[facing], target.position
@@ -36,7 +52,7 @@ local function push(app, target, facing)
     if x < Playfield.MIN_X or x > Playfield.MAX_X or y < Playfield.MIN_Y or y > Playfield.MAX_Y then return false end
     local to = { x = from.x + step[1] / 16, y = from.y, z = from.z + step[2] / 16 }
     to.y = Walkability.floor_for_step(world, app.prop_collision, from, to)
-    if not to.y then return false end
+    if not to.y or in_the_way(app, target, to) then return false end
     target.position, target.y, target.pushed_facing = to, to.y, facing
     local probes = assert(Touch.probes(source, { x = x, y = y }))
     if #probes > 0 then RoomTouch.object_probes(app, Playfield.room_of(world, to), probes, target.collision_flags) end
@@ -58,7 +74,7 @@ function PushObject.after_move(app, before, stepped)
     local world, position = app.world, app.simulation.position
     local at, room, left = world:source_pixel_position(position), world:room_position(position), world:room_position(before)
     if not at or room.x ~= left.x or room.z ~= left.z then return end
-    for _, target in ipairs(app.targets) do
+    for _, target in ipairs(app.room_npc_lifecycle and app.room_npc_lifecycle:collision_targets() or {}) do
         local source = PushObject.is_pushable(target) and Playfield.source_of(world, target.position)
         if source and ScriptTouch.overlaps(at, source) then
             local side = CollisionDirection.between(before, target.position, 0)
