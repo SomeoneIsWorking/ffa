@@ -294,8 +294,9 @@ function StageTown.barrel(builder, barrel)
 end
 StageTown.WATER = 0x17
 
--- A clipped hedge: a low box of leaves along a street, joined to the hedge beside it. The leaves are FFA's shrub.
-local HEDGE = { high = 0.62, front = 0.84, back = 0.16, end_gap = 0.08 }
+-- A bed of flowering plants along a street, joined to the one beside it: thick leaves, FFA's shrub, with blossoms standing over them.
+local FLOWERS, BLOSSOMS, PETALS = 0x4A, 5, 5
+local HEDGE = { high = 0.4, front = 0.84, back = 0.16, end_gap = 0.08 }
 function StageTown.hedge(builder, plant, vertices)
     local stage, ground = builder.stage, plant.y
     local function joined(x, z)
@@ -323,6 +324,20 @@ function StageTown.hedge(builder, plant, vertices)
             polygon(builder, dark, lit, { { a, ground, z1 + 0.05, left[4], 0.9 }, { b, ground, z1 + 0.05, right[4], 0.9 },
                 { b, right[2], z1, right[4], 0.45 }, { a, left[2], z1, left[4], 0.45 } }, vertices)
         end
+    end
+    for bloom = 0, BLOSSOMS - 1 do
+        local function random(salt) return chance(plant.x * 5 + bloom, plant.z, salt) end
+        local x = x0 + (x1 - x0) * (bloom + 0.15 + 0.7 * random(55)) / BLOSSOMS
+        local z = z0 + (z1 - z0) * ((bloom * 2 % BLOSSOMS) + 0.2 + 0.6 * random(56)) / BLOSSOMS
+        local y, radius, pale = ground + HEDGE.high + 0.12 + 0.07 * random(57), 0.12 + 0.03 * random(58), random(59) > 0.6
+        for petal = 0, PETALS - 1 do
+            local a, b = random(60) + petal * 2 * math.pi / PETALS, random(60) + (petal + 0.86) * 2 * math.pi / PETALS
+            painted(builder, FLOWERS, pale and 0 or 1, light, { { x, y, z }, { x + math.cos(a) * radius, y + 0.035, z + math.sin(a) * radius },
+                { x + math.cos((a + b) / 2) * radius * 1.25, y + 0.03, z + math.sin((a + b) / 2) * radius * 1.25 },
+                { x + math.cos(b) * radius, y + 0.035, z + math.sin(b) * radius } }, vertices)
+        end
+        painted(builder, FLOWERS, pale and 1 or 2, light, { { x - 0.04, y + 0.045, z + 0.04 }, { x + 0.04, y + 0.045, z + 0.04 },
+            { x + 0.04, y + 0.045, z - 0.04 }, { x - 0.04, y + 0.045, z - 0.04 } }, vertices)
     end
 end
 

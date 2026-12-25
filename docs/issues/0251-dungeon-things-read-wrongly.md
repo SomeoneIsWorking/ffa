@@ -42,3 +42,6 @@ shrubs or stones.
 
 Map `$0F`, laid beside the original alone (few of its rooms are matched in Adventures of Mana): the leafy lumps on the strand below the
 sea cliff ($1a, Wendel's hedge) had been built as firs and are shrubs now.
+
+The same tile in the towns (`$1a`: Wendel, Jadd, Menos, the cathedral's porch and garden gallery) had been built as clipped hedges. Adventures of
+Mana has beds of flowers in those places, so a `hedge` is a low bed of leaves with blossoms standing over it now.

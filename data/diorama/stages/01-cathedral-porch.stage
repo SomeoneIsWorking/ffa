@@ -16,6 +16,7 @@ colour slate   $39
 colour castle  $0c $55 $54 $1f $0f $09 $0a
 colour cloud   $5c
 colour bridge  $56 $57
+colour bloom   $4a
 
 #    letter name          level picture row ground
 area F cathedral-porch-porch  1      $65  1   walk growth=marble face=$55
