@@ -6,6 +6,8 @@ follow the original, whose picture and data are read from your own copy of the g
 
 ![The Game Boy room turns into the same room in 3D](docs/media/from-game-boy-to-3d.webp)
 
+**[Watch the teaser on YouTube](https://youtu.be/nRwxFWlt3cY)** (44 seconds)
+
 | | |
 |---|---|
 | ![A walk under a waterfall](docs/media/waterfall.webp) | ![The Mana Tree](docs/media/mana-tree.webp) |
