@@ -168,25 +168,20 @@ local function wheel(key)
     end
 end
 
--- The Dragon armour's chest opened by a hero in Bronze, at the first or the second window (docs/plans/0195).
-local function better_gear(windows)
+-- What the chest with the Dragon armour says to a hero in Bronze, up to the window that begins with `words` (docs/plans/0195).
+local function better_gear(words)
     return function(rom)
-        local app = hillside(72, 41)(rom)
-        local chests = app.chest_session
-        chests.lifecycle = setmetatable({ replace_dynamic_chest = function() return { ok = true } end }, { __index = chests.lifecycle })
-        assert(chests:start(1, 0x432).ok)
-        for window = 1, windows do
-            for _ = 1, 600 do
-                app:update(app.FIXED_STEP_SECONDS)
-                if app.message_controller:view().awaiting_input then break end
-            end
-            if window < windows then
-                app.input:keypressed("z")
-                for _ = 1, 4 do app:update(app.FIXED_STEP_SECONDS) end
-                app.input:keyreleased("z")
-            end
+        local app = new_game(rom)
+        app.touched_object_id = assert(app.room_npc_lifecycle:collision_targets()[1], "nothing here to be a chest").object_id
+        local story = assert(require("love.assets.room_scripts").story_for_index(rom, 0x432))
+        assert(require("love.app.room_flow").start_story(app, app.room_session.current, story, { player_facing = 0, collision_flags = 0xC9 }).ok)
+        for tick = 1, 1200 do
+            local view = app.message_controller:view()
+            if view.awaiting_input and view.text:find("^" .. words) then return app end
+            if tick % 20 == 0 then app.input:keypressed("z") elseif tick % 20 == 4 then app.input:keyreleased("z") end
+            app:update(app.FIXED_STEP_SECONDS)
         end
-        return app
+        error("the chest does not say " .. words)
     end
 end
 
@@ -281,8 +276,8 @@ RenderCapture.SCENES = {
         app.player_menu.open, app.player_menu.page = true, app.player_menu.KEYS
         return app
     end,
-    ["gear-found"] = better_gear(1),
-    ["gear-replaces"] = better_gear(2),
+    ["gear-found"] = better_gear("Found"),
+    ["gear-replaces"] = better_gear("Replaces"),
     fanfare = level_up(60),
     ["level-up"] = level_up(600),
     -- The wheels and the locked door (docs/plans/0195) as they stand while the player decides.

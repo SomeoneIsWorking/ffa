@@ -1,8 +1,11 @@
 -- Which gear takes the place of which, on the ROM's own table, and what comes of it at a chest and in the shop (plan 0195).
+local App = require("love.app")
 local Activation = require("love.app.room_story_activation_selftest")
 local Codes = require("love.assets.ffa_text_codes")
 local GearUpgrade = require("love.game.gear_upgrade")
+local RoomFlow = require("love.app.room_flow")
 local Runner = require("love.game.npc_chest_script_runner")
+local Scripts = require("love.assets.room_scripts")
 local ScriptEvents = require("love.game.script_events")
 local Vendor = require("love.game.vendor")
 
@@ -44,7 +47,27 @@ local function open_chest(app, equipment_id)
     error("the chest does not end")
 end
 
+-- FFA's own script of the chest with the Dragon armour, by the App and its buttons.
+local function assert_story_chest(filesystem, rom)
+    local app = Activation.new_session(filesystem, rom)
+    Activation.finish_story(app)
+    app.touched_object_id = app.room_npc_lifecycle:collision_targets()[1].object_id
+    local money, said = app.progression.money, {}
+    assert(RoomFlow.start_story(app, app.room_session.current, assert(Scripts.story_for_index(rom, 0x432)),
+        { player_facing = 0, collision_flags = 0xC9 }).ok)
+    for tick = 1, 1200 do
+        local view = app.message_controller:view()
+        if view.awaiting_input and said[#said] ~= view.text then said[#said + 1] = view.text end
+        if tick % 20 == 0 then app.input:keypressed("z") elseif tick % 20 == 4 then app.input:keyreleased("z") end
+        app:update(App.FIXED_STEP_SECONDS)
+        if not app.room_story_session:is_active() then break end
+    end
+    assert(table.concat(said, "|") == "Found [ARMOR]Dragon!|Replaces [ARMOR]Bronze.\nYou get 55 GP.", table.concat(said, "|"))
+    assert(app.inventory.equipped_armor_id == 23 and app.player_combat.armor_id == 23 and app.progression.money == money + 55)
+end
+
 function Selftest.run(filesystem, rom)
+    assert_story_chest(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     local inventory, combat = app.inventory, app.player_combat
     assert_table(inventory.equipment_definitions)
