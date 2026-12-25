@@ -10,8 +10,8 @@
 # - The brick walls in (7,1) are a ruin: no roof, gaps, paving broken by grass.
 # - The plain circle in (7,3) ($5e) is the way back to map $01.
 # What was decided
-# - The Mana Tree is alive and has a crown. The other giants are ancient broken trunks, hollow and splintered: their crowns would hide the paths,
-#   and the Tree is to be the only one of its kind.
+# - The Mana Tree and the old giants are all alive, as in FFA and in the other remake. A giant's trunk is short and its crown no wider than its
+#   roots, over the hedges behind it, so no path is hidden. The Tree is the tallest by far, and its crown hangs back from its trunk.
 # - The cliff behind the Tree, the tarn whose water falls past it, and the wood beyond the hedges are invented. North of the firs the land
 #   ends over the clouds, as FFA's sky says.
 stage mana-wood map=0f rooms=5,0:6,1+7,0:7,3 origin=43,-12 colours=hillside apart=1
@@ -121,11 +121,11 @@ ivy 74 9 3.2 0.2
 
 # The Tree, and the old giants.
 giant 55 3 2.5 12 crown=8
-giant 60 12.2 1.75 4.6
-giant 49.4 13 1.7 4.2
-giant 69.4 19.6 1.55 4.2
-giant 69.6 27.6 1.8 4.6
-giant 79.9 28.4 1.7 4.4
+giant 60 12.2 1.75 4.6 crown=3
+giant 49.4 13 1.7 4.2 crown=3
+giant 69.4 19.6 1.55 4.2 crown=3
+giant 69.6 27.6 1.8 4.6 crown=3
+giant 79.9 28.4 1.7 4.4 crown=3
 
 # FFA's firs and hedges.
 tree 65 2  66 2  67 2  68 2  69 2  70 2  71 2  72 2  73 2  74 2  69 3  70 3  70 5  70 6

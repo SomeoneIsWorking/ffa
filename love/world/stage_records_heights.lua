@@ -123,13 +123,14 @@ function Heights.perch(stage, row, where)
     creeper.perches[#creeper.perches + 1] = perch
 end
 
--- A giant tree: x z of its middle, its trunk's radius and height; `crown=R` for a living one with leaves R wide, else it is
--- an ancient broken trunk. It stands on unwalked ground; its roots reach over it.
+-- A giant tree: x z of its middle, its trunk's radius and height; `crown=R` for how wide its leaves
+-- are (more than 5: the Mana Tree's own great crown). It stands on unwalked ground; its roots reach over it.
 function Heights.giant(stage, row, where)
     local giant = options(row, 6, { crown = true, turn = true }, where)
     giant.kind, giant.x, giant.z, giant.radius, giant.high = "giant", tonumber(row[2]), tonumber(row[3]), tonumber(row[4]), tonumber(row[5])
+    assert(giant.crown, where .. ": a giant tree needs crown=R")
     giant.y = ground(stage, giant.x, giant.z, where, "giant tree").level
-    giant.x1, giant.y1 = math.floor(giant.x + (giant.crown or giant.radius * 2)), giant.y + giant.high + (giant.crown or 0)
+    giant.x1, giant.y1 = math.floor(giant.x + giant.crown), giant.y + giant.high + giant.crown
     add(stage, giant)
 end
 

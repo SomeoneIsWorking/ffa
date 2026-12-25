@@ -65,7 +65,7 @@ return {
     glide("hearth", "place-03-37-42-6", 4, { width = 5, x = -3, z = -1.3 }, { width = 3.8, x = -2.8, z = -1.5 }, { tall = 0.8 }),
     glide("viaduct", "place-0f-24-36-20", 5, { width = 21, x = -4 }, { width = 21, x = 3 }),
     glide("ship", "place-0e-45-12-24", 5, { width = 28, x = -5 }, { width = 28, x = 4 }),
-    glide("tree", "place-0f-55-6-18", 6, { width = 15, z = -1 }, { width = 21, z = -3 }),
+    glide("tree", "place-0f-55-7-18", 6, { width = 14, z = -1.5 }, { width = 28, z = -8 }),
     glide("cliff", "place-0f-55-54-22", 5, { width = 22, z = 2 }, { width = 18, z = -2 }),
     played("dragon", "place-01-5-6-14", 6, { width = 15, z = -2 }, { width = 12, z = -2 }, { { 0.6, "v" }, { 2.4, "v" } }, { boss = 20, spell = 8, before = 1.5 }),
     played("kary", "place-01-5-6-14", 6, { width = 15, z = -2 }, { width = 12, z = -2 }, { { 0.6, "v" }, { 2.4, "v" } }, { boss = 14, spell = 5, before = 1.5 }),
