@@ -337,6 +337,8 @@ LUA_FILES = (
     "love/game/weapon_damage.lua",
     "love/game/target.lua",
     "love/game/damage_reaction.lua",
+    "love/game/difficulty.lua",
+    "love/game/difficulty_selftest.lua",
     "love/game/npc_motion.lua",
     "love/world/terrain.lua",
     "love/world/stage.lua",

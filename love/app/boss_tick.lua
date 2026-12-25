@@ -28,8 +28,7 @@ local function touch_player(app, runtime)
     for _, part in ipairs(runtime.parts) do
         if part.active and math.abs(part.position.x - player.x) < reach
             and math.abs(part.position.z - player.z) < reach then
-            PlayerContact.touch(app, part.stats.touch_damage, part.stats.touch_status_effect, part.position,
-                part.direction)
+            PlayerContact.touch(app, part, part.direction)
             return
         end
     end

@@ -34,7 +34,7 @@ end
 local function assert_touch(app)
     local enemy = enemy_beside(app)
     local before, x = app.player_vitals.current_hp, app.simulation.position.x
-    PlayerContact.touch(app, enemy.stats.touch_damage, 0, enemy.position, 2)
+    PlayerContact.touch(app, enemy, 2)
     assert(app.player_vitals.current_hp < before and app.player_hurt:is_thrown(), "a touch hurts and throws")
     assert(not PlayerContact.vulnerable(app), "a blinking player is untouchable")
     for _ = 1, PlayerHurt.HIT_TIMER do app:update(App.FIXED_STEP_SECONDS) end

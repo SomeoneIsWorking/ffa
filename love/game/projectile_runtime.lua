@@ -1,3 +1,4 @@
+local Difficulty = require("love.game.difficulty")
 local ProjectileAssets = require("love.assets.projectile")
 local NpcProjectile = require("love.game.npc_projectile")
 local ProjectileDamage = require("love.game.projectile_damage")
@@ -69,6 +70,7 @@ function ProjectileRuntime:spawn(request, target_position)
     if not projectile then
         return failure(projectile_error)
     end
+    if request.owner then projectile.place, projectile.of_boss = Difficulty.place(request.owner), request.owner.boss ~= nil end
     projectile.pose = projectile_pose(projectile)
     self.projectiles[#self.projectiles + 1] = projectile
     return { ok = true, spawned = true, projectile = projectile }
@@ -84,7 +86,7 @@ function ProjectileRuntime:_owner_state(targets, owner_object_id)
     return { ok = true, active = false }
 end
 
-function ProjectileRuntime:_damage_result(hit, player_position, player_facing)
+function ProjectileRuntime:_damage_result(hit, player_position, player_facing, projectile)
     if not self.player_combat or not self.random_state then
         return nil, "projectile hit requires player combat and random state"
     end
@@ -102,12 +104,14 @@ function ProjectileRuntime:_damage_result(hit, player_position, player_facing)
         self.last_hit = hit
         return shield
     end
-    local damage = ProjectileDamage.resolve(hit.power, hit.element, hit.status_effect,
-        self.player_combat.total_dp, self.player_combat.elemental_resistances,
+    local power = Difficulty.power(self.player_combat, projectile.place, hit.power, projectile.of_boss)
+    local damage = ProjectileDamage.resolve(power, hit.element, hit.status_effect,
+        Difficulty.defense(self.player_combat), self.player_combat.elemental_resistances,
         self.random_state:next_byte())
     if not damage.ok then
         return nil, damage.error
     end
+    damage.damage = Difficulty.taken(self.player_combat, projectile.place, damage.damage)
     hit.damage = damage.damage
     hit.damage_timer = damage.damage_timer
     hit.element_resisted = damage.element_resisted
@@ -125,7 +129,7 @@ function ProjectileRuntime:_strike_enemy(projectile, targets)
     for _, target in ipairs(targets) do
         if target.object_id == hit.target_id then
             self.last_follower_damage = TargetHit.from_follower(projectile, target, hit, self.random_state,
-                self.player_combat and self.player_combat.main_game_state or 0, self.sound)
+                self.player_combat and self.player_combat.main_game_state or 0, self.sound, self.player_combat)
             return
         end
     end
@@ -153,7 +157,7 @@ function ProjectileRuntime:tick(player_position, player_facing, targets, untouch
         end
         results[#results + 1] = result
         if result.phase == "hit_player" then
-            local _, damage_error = self:_damage_result(result, player_position, player_facing)
+            local _, damage_error = self:_damage_result(result, player_position, player_facing, projectile)
             if damage_error then
                 return failure(damage_error)
             end

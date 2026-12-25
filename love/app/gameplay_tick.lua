@@ -16,6 +16,7 @@ local RoomTouch = require("love.app.room_touch")
 local PushObject = require("love.app.push_object")
 local ShieldContactSession = require("love.game.player_shield_contact_session")
 local Simulation = require("love.game.simulation")
+local PlayerStatus = require("love.game.player_status")
 local SpellSparks = require("love.app.spell_sparks")
 
 local GameplayTick = {}
@@ -87,6 +88,9 @@ local function move_player(app, movement)
 end
 
 function GameplayTick.run(app, frame)
+    local combat = app.player_combat
+    combat.expert, combat.moogle = app.settings:get("difficulty") == "expert", app.player_status:has(PlayerStatus.MOOGLE)
+    combat.max_hp = app.player_vitals.max_hp
     tick_timers(app)
     -- gameStateNormal 01:49D1 and gameStateAttack 01:4EA9 move the creatures and the boss before the player strikes.
     tick_actors(app)

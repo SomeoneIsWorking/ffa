@@ -179,7 +179,7 @@ function NpcRuntime:tick(player_position, player_hp)
                 spawn_requests[#spawn_requests + 1] = {
                     position = target.position,
                     direction = target.direction,
-                    owner_object_id = target.object_id,
+                    owner_object_id = target.object_id, owner = target,
                     projectile_type = result.projectile_type,
                 }
             end

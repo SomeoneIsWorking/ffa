@@ -45,7 +45,7 @@ local function hooks(app, fight)
             local position = app.world:position_from_source(fight.room, source)
             if not position then return end
             local spawned = app.projectile_runtime:spawn({ position = position, direction = part.direction,
-                owner_object_id = part.object_id,
+                owner_object_id = part.object_id, owner = part,
                 projectile_type = fight.runtime.definition.projectile_type }, app.simulation.position)
             assert(spawned.ok, spawned.error)
         end,

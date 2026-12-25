@@ -1,5 +1,6 @@
 -- What an attack object's touch does to an enemy or a boss's part: the damage half of
 -- enemyCollisionHandling 03:46F0/03:474A and bossCollisionHandling 04:4480/04:44D3.
+local Difficulty = require("love.game.difficulty")
 local MagicDamage = require("love.game.magic_damage")
 local TargetHit = require("love.game.target_hit")
 local WeaponDamage = require("love.game.weapon_damage")
@@ -59,6 +60,7 @@ function AttackHit.strike(combat, random, spell, target, hit, heal_player, sound
     assert(damage.ok, damage.error)
     if damage.elementally_immune and ice then return { damage = 0, passed = true } end
     if damage.elementally_immune or damage.base_damage == 0 then return turned_away() end
+    damage.queued_damage = Difficulty.dealt(combat, target, damage.queued_damage)
     if not magical and combat.weapon_id == AttackHit.BLOOD_SWORD_ID and heal_player then
         heal_player(math.floor(damage.queued_damage / 4))
     end

@@ -7,6 +7,7 @@ local OptionsMenu = {}
 OptionsMenu.__index = OptionsMenu
 
 OptionsMenu.ROWS = {
+    { key = "difficulty", label = "Difficulty", names = { normal = "Normal", expert = "Expert" } },
     { key = "colour_mode", label = "Colours", names = { gb = "Game Boy", colour = "Full colour" } },
     { key = "hud", label = "Status bar", names = { ffa = "FFA's own", minimal = "Minimal" } },
     { key = "ffa_vines", label = "Vines", names = { [false] = "Twining", [true] = "FFA's own" } },

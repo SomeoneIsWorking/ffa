@@ -1,6 +1,7 @@
 -- What touches the player in the live session: an enemy's body or projectile, a boss, a spike metatile.
 -- The hurt state lives in love/game/player_hurt.lua; this composes it with the player's vitals, status,
 -- position and sprite, and starts FFA's death script when nothing is left (checkForPlayerDeath 00:3E46).
+local Difficulty = require("love.game.difficulty")
 local MetatileAttributes = require("love.game.room_metatile_attributes")
 local PlayerAttack = require("love.app.player_attack")
 local PlayerForm = require("love.game.player_form")
@@ -35,9 +36,12 @@ function PlayerContact.wound(app, hit, attacker, attacker_direction)
 end
 
 -- playerHit 01:50AC with an enemy's touch power and status byte (03:46D4).
-function PlayerContact.touch(app, power, status_effect, attacker, attacker_direction)
-    local rolled = PlayerHitDamage.resolve(power, app.player_combat.total_dp or 0, app.random_state:next_byte())
+function PlayerContact.touch(app, enemy, attacker_direction)
+    local combat, place, attacker, status_effect = app.player_combat, Difficulty.place(enemy), enemy.position, enemy.stats.touch_status_effect
+    local power = Difficulty.power(combat, place, enemy.stats.touch_damage, enemy.boss)
+    local rolled = PlayerHitDamage.resolve(power, Difficulty.defense(combat), app.random_state:next_byte())
     assert(rolled.ok, rolled.error)
+    rolled.damage = Difficulty.taken(combat, place, rolled.damage)
     PlayerContact.wound(app, { damage = rolled.damage, status_effect = status_effect }, attacker, attacker_direction)
     return rolled
 end
@@ -54,8 +58,7 @@ function PlayerContact.resolve_bodies(app)
     app.last_shield_contact = contact.blocked and contact.object_id or nil
     if contact.blocked or not contact.target then return end
     local target = contact.target
-    PlayerContact.touch(app, target.stats.touch_damage, target.stats.touch_status_effect, target.position,
-        target.direction)
+    PlayerContact.touch(app, target, target.direction)
 end
 
 -- tileScriptOrSpikeDamage 00:1746 for the move just made: level * player level, no throw.

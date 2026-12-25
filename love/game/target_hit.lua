@@ -1,5 +1,6 @@
 -- What a blow leaves on the NPC it struck, whoever struck it: processHitNpc 03:4A26 holds the damage for the
 -- flicker and starts the recoil. A follower's attack works its own damage out (03:479D, 04:450E).
+local Difficulty = require("love.game.difficulty")
 local DamageReaction = require("love.game.damage_reaction")
 local Target = require("love.game.target")
 local WeaponDamage = require("love.game.weapon_damage")
@@ -23,7 +24,7 @@ end
 
 -- A follower's projectile on an NPC or a boss's part: its own element and power against the plain physical
 -- defence, with neither the player's weakness bonus nor Will. Returns the damage, 0 when it is turned away.
-function TargetHit.from_follower(projectile, target, hit, random, main_game_state, sound)
+function TargetHit.from_follower(projectile, target, hit, random, main_game_state, sound, combat)
     local stats = target.stats or {}
     local power = projectile.definition.power
     if main_game_state == 5 then power = math.floor(power * 3 / 4) end
@@ -37,6 +38,7 @@ function TargetHit.from_follower(projectile, target, hit, random, main_game_stat
         input.random_byte = random:next_byte()
         damage = WeaponDamage.resolve(input)
     end
+    damage.queued_damage = Difficulty.dealt(combat, target, damage.queued_damage)
     if damage.queued_damage == 0 then
         if target.boss then
             target.boss:refuse_hit()

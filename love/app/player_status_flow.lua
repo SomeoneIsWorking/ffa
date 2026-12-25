@@ -1,5 +1,6 @@
 -- The player's status ailments in the live session: the per-tick status consequence, the infliction roll
 -- a damaging hit queues, and the status window that applies the ailment when it closes.
+local Difficulty = require("love.game.difficulty")
 local LevelUp = require("love.game.level_up")
 local PlayerStatus = require("love.game.player_status")
 
@@ -9,7 +10,7 @@ function PlayerStatusFlow.tick(app)
     local result = app.player_status:tick(app.player_vitals.max_hp, app.player_vitals.current_hp, 0)
     assert(result.ok, result.error)
     if result.damage > 0 then
-        assert(app.player_vitals:subtract_damage(result.damage).ok)
+        assert(app.player_vitals:subtract_damage(Difficulty.poison(app.player_combat, result.damage, app.player_vitals.current_hp)).ok)
     end
     if result.healing > 0 then
         assert(app.player_vitals:restore_health(result.healing).ok)
@@ -52,6 +53,9 @@ function PlayerStatusFlow.advance_window(app, held_buttons)
     if result.completed then
         local applied = app.player_status:inflict(result.status_mask)
         assert(applied.ok, applied.error)
+        if app.player_combat.expert and result.status_mask / PlayerStatus.MOOGLE % 2 >= 1 then
+            app.player_status.duration_remaining[PlayerStatus.MOOGLE] = Difficulty.MOOGLE_FRAMES
+        end
         assert(app.audio_session:play_jingle(result.music_id))
     end
     return was_active or result.blocks_gameplay

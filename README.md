@@ -31,7 +31,7 @@ stages and with help (it was healed, given some gold, and loaded a save a few ti
 It differs from the original on purpose in a few places: items stack, locked doors ask before they use a Key, special keys work from
 the pack, and there are wheels for weapons and magic ([docs/plans/0195](docs/plans/0195-handier-than-the-original.md)). The options menu switches
 between the Game Boy's four shades and a colour palette made for this remake, and between FFA's status bar and a minimal one that shows
-only what has just changed or runs low.
+only what has just changed or runs low. Its Expert difficulty softens the hardest early enemies and strengthens the later ones.
 
 ## Playing
 
