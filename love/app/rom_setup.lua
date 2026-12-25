@@ -44,11 +44,40 @@ end
 function RomSetup.new(on_ready, store)
     return setmetatable({ on_ready = on_ready, store = store or RomStore.new(), path_text = "",
         status = "Final Fantasy Adventure (USA), as a .gb file or in a ZIP.", dialog_open = false,
-        ready = false }, RomSetup)
+        ready = false, handed = love and love.system and love.system.getOS() == "Android"
+            and RomSetup.handed_path(love.filesystem.getSaveDirectory()) or nil }, RomSetup)
+end
+
+-- Where a computer leaves the ROM for an Android device it sets up (tools/release/set_up_android.py): the app's own folder on the shared
+-- storage. Nothing else is asked of the player then. LÖVE's save folder is /data/user/<user>/<app>/files/...
+function RomSetup.handed_path(save_directory)
+    local user, app = tostring(save_directory):match("^/data/user/(%d+)/([^/]+)/")
+    if not app then
+        user, app = "0", tostring(save_directory):match("^/data/data/([^/]+)/")
+    end
+    return app and ("/storage/emulated/%s/Android/data/%s/files/ffa.gb"):format(user, app) or nil
+end
+
+-- The ROM a computer left, kept like a chosen one. It is removed once it is taken, which also tells the computer so.
+function RomSetup:_take_handed()
+    local path = self.handed
+    local file = path and io.open(path, "rb")
+    if not file then
+        return nil
+    end
+    file:close()
+    local result = self.store:accept_path(path)
+    if result.ok then
+        os.remove(path)
+    end
+    return result
 end
 
 function RomSetup:load()
     local result = self.store:load()
+    if not result.ok then
+        result = self:_take_handed() or result
+    end
     self.ready = result.ok
     -- On a first start nothing is wrong yet: the screen keeps saying what it asks for.
     if not result.ok and not result.missing then

@@ -44,8 +44,15 @@ function SessionLifecycle.reset(app)
     SessionLifecycle.clear(app)
     app.message_controller:reset()
     assert(app.audio_session:music_request(0).ok)
-    app.title_screen:open()
+    SessionLifecycle.open_title(app)
     return true
+end
+
+-- The title screen with its song: startTitleScreenMusicScript 02:7b9c is sSET_MUSIC 1. A new game keeps it until its own script asks for
+-- another.
+function SessionLifecycle.open_title(app)
+    assert(app.audio_session:music_request(1).ok)
+    app.title_screen:open()
 end
 
 -- The one path from a decision to a live session. The canonical new-game owner installs every

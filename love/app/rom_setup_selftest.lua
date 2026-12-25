@@ -50,6 +50,26 @@ local function run()
     assert(setup:load().missing and not setup.ready)
     setup:textinput("/user/ffa.gb")
     assert(setup:keypressed("return").ok and setup.ready and callback_result.bytes == valid_rom)
+
+    -- A ROM a computer left for an Android device is taken at the start, and only then removed.
+    assert(RomSetup.handed_path("/data/user/0/a.b/files/save/ffa") == "/storage/emulated/0/Android/data/a.b/files/ffa.gb")
+    assert(RomSetup.handed_path("/data/data/a.b/files/save") == "/storage/emulated/0/Android/data/a.b/files/ffa.gb")
+    assert(RomSetup.handed_path("/home/someone/.local/share/ffa") == nil)
+    local function left(accepts)
+        local path = os.tmpname()
+        local waiting = RomSetup.new(nil, { load = setup_store.load, accept_path = function(_, given)
+            return { ok = accepts, bytes = accepts and valid_rom or nil, path = given, error = "not FFA" }
+        end })
+        waiting.handed = path
+        local result = waiting:load()
+        local file = io.open(path, "rb")
+        if file then file:close(); os.remove(path) end
+        return result, waiting, file ~= nil
+    end
+    local taken, waiting, still_there = left(true)
+    assert(taken.ok and waiting.ready and not still_there)
+    taken, waiting, still_there = left(false)
+    assert(not taken.ok and not waiting.ready and still_there and waiting.status == "not FFA")
 end
 
 return { run = run }

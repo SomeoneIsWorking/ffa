@@ -36,6 +36,19 @@ Choosing a file with an accented name, the title, both names and the first fight
 took its window (the file chooser, Home): fixed in our fork (`Graphics::recreateSwapChain` waits for the app to be back). In the first
 arena a frame takes 18.7 ms on average and one in eight is late, so it is just short of a steady 60.
 
+## Tried as packages, 2026-12-25 (the build before issue 0257)
+
+- Windows, under Wine, as a user and from a folder named `Łukasz`: first screen, title, naming, the first fight played and won.
+- Linux AppImage with OpenGL: the same screens, into the first fight.
+- macOS: built, never started.
+
+## Setting a device up from the PC
+
+"Agents should be able to remotely set up the games also on the phone without needing GUI" (the user).
+`tools/release/set_up_android.py DEVICE APK ROM [--start]` installs the APK and leaves the ROM in the app's own folder; the game takes it on
+its next start and removes it there. Tried on the tablet with a fresh install: a wrong file is refused with the reason on the screen, the
+right one is taken, and an update keeps it.
+
 ## Not done
 
 - The Mac app is signed by nobody (no Apple account), so macOS asks before the first start.

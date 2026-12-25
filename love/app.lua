@@ -180,9 +180,7 @@ function App:load(rom_bytes)
     if self.rom_ready then
         self.rom_setup.ready = true
         self.rom_setup.status = ""
-        -- The title screen is open before the first update and consumes the frame that carries a
-        -- decision, so no gameplay tick can be spent before the player has chosen.
-        self.title_screen:open()
+        SessionLifecycle.open_title(self) -- before the first update, so no gameplay tick comes before the player's choice
     end
 end
 
@@ -245,12 +243,14 @@ function App:update(delta_seconds)
         return
     end
     if self.options_menu:is_open() then
+        self.audio_session:play_on(delta_seconds)
         self.options_menu:handle(self.input:consume_frame().newly_pressed_buttons, self.settings)
         self:publish_control()
         return
     end
     if not self.simulation then
         self:advance_title_screen()
+        self.audio_session:play_on(delta_seconds)
         self:publish_control()
         return
     end

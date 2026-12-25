@@ -34,6 +34,14 @@ function AppSelftest.run(filesystem, sword_frame)
     app:load(rom)
     assert(app.world ~= nil and app.simulation == nil,
         "a loaded ROM must reach the title screen, not a running session")
+    -- startTitleScreenMusicScript 02:7b9c asks for song 1; it plays there and behind the options, before any session.
+    local heard = app.audio_session.rendered_frames
+    for _ = 1, 10 do app:update(App.FIXED_STEP_SECONDS) end
+    app:toggle_options()
+    for _ = 1, 10 do app:update(App.FIXED_STEP_SECONDS) end
+    app:toggle_options()
+    assert(app.audio_session.song == 1 and app.audio_session.sound:is_playing_music()
+        and app.audio_session.rendered_frames >= heard + 19, "the title screen must play its song")
     decide_new_game(app)
     assert(app.simulation ~= nil and app.simulation.tick_count == 1 and not app.error_message,
         "the New Game decision must install the canonical session and start ticking")

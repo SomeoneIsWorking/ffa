@@ -228,6 +228,16 @@ function Session:tick()
     return { ok = true, started = started, sink = self.sink:tick() }
 end
 
+-- The screens outside the game's own steps (the title, the options) keep the song going by the clock.
+Session.STEP_SECONDS = 1 / 59.727500569606
+function Session:play_on(delta_seconds)
+    self.owed = math.min((self.owed or 0) + math.max(0, delta_seconds), 8 * Session.STEP_SECONDS)
+    while self.owed >= Session.STEP_SECONDS do
+        self.owed = self.owed - Session.STEP_SECONDS
+        assert(self:tick())
+    end
+end
+
 -- The rendered buffer is drained in full every tick, whatever the device did with it, so the
 -- voice never accumulates a backlog the device could not take.
 function Session:_drain()
