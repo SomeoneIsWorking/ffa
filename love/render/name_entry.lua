@@ -1,12 +1,14 @@
 -- FFA's naming screen in its two windows, windowData.namingScreenTop 02:5CCC and namingScreenBottom 02:5CD6:
--- the name so far above, and six of the grid's nine rows below, scrolled to keep the cursor in view.
+-- the name so far above, and five of the grid's nine rows below, scrolled to keep the cursor in view (FFA shows six; the last has
+-- the hint).
+local NativeMenuRender = require("love.render.native_menu")
 local Window = require("love.render.ffa_window")
 
 local NameEntryRender = {}
 
 local TOP = { x = 0, y = 0, width_delta = 14, height_delta = 3 }
 local BOTTOM = { x = 0, y = 4, width_delta = 19, height_delta = 13 }
-local VISIBLE_ROWS = 6
+local VISIBLE_ROWS = 5
 
 local function draw_text(font, record, metrics, text, column, row)
     local x, y = Window.position(record, metrics, column, row)
@@ -34,6 +36,9 @@ function NameEntryRender.draw(view, width, height, font)
             draw_text(font, BOTTOM, metrics, letter, 2 + column * 2, 1 + shown * 2)
         end
     end
+    -- FFA leaves the player to find out that Start keeps the name.
+    local hint = NativeMenuRender.hint(view.hint)
+    draw_text(font, BOTTOM, metrics, hint, (BOTTOM.width_delta + 1 - #hint) / 2, BOTTOM.height_delta - 1)
     local x, y = Window.position(BOTTOM, metrics, 1 + view.column * 2, 1 + (view.row - first) * 2)
     Window.pointer(font, x, y, metrics.scale)
 end

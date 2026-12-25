@@ -31,17 +31,18 @@ local function enter_names(app)
     press(app, "down")
     press(app, "z")
     press(app, "z")
-    press(app, "z")
-    assert(entry:view().name == "ABKK", "four letters at most")
+    assert(entry:view().name == "ABKK")
     press(app, "x")
     assert(entry:view().name == "ABK", "B rubs the last letter out")
     press(app, "m")
     assert(entry:view().label == "Girl" and entry:view().name == "")
     press(app, "up")
     press(app, "z")
-    press(app, "m")
+    for _ = 1, 3 do press(app, "z") end
+    assert(entry:view().name == "AAAA")
+    press(app, "z")
     assert(app.name_entry == nil and app.message_controller.names.hero == "ABK"
-        and app.message_controller.names.heroine == "A", "both names are kept")
+        and app.message_controller.names.heroine == "AAAA", "both names are kept, a full one by A")
 end
 
 function Selftest.run(filesystem, rom)

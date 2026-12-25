@@ -255,8 +255,8 @@ function App:update(delta_seconds)
         return
     end
     self.camera_lean:update(delta_seconds)
-    if not self.title_screen:input_released(self.input.held_buttons) then
-        self:publish_control()
+    if not self.title_screen:input_released(self.input:settle()) then
+        self:publish_control(self.input:consume_frame()) -- a press made meanwhile is nobody's
         return
     end
     self.accumulator = self.accumulator + math.max(0, delta_seconds)

@@ -27,6 +27,15 @@ build the engine.
 - A keyboard or controller sends them away; the next touch brings them back and does nothing else.
 - Android's back gesture opens the options. The file chooser hands over a `content://` name, which LÖVE's `openNativeFile` reads.
 
+- A tap shorter than a frame is held for the one frame that takes it (`love/input.lua`).
+- The naming screen says which button keeps the name, and A on a full name keeps it: FFA leaves a new player to guess Start.
+
+## Tried on the tablet (Huawei BKY-W09, 2800 x 1840, 60 Hz), 2026-12-25
+
+Choosing a file with an accented name, the title, both names and the first fight by touch; Home and back. LÖVE crashed whenever Android
+took its window (the file chooser, Home): fixed in our fork (`Graphics::recreateSwapChain` waits for the app to be back). In the first
+arena a frame takes 18.7 ms on average and one in eight is late, so it is just short of a steady 60.
+
 ## Not done
 
 - The Mac app is signed by nobody (no Apple account), so macOS asks before the first start.

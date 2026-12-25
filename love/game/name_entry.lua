@@ -67,9 +67,9 @@ function NameEntry:tick(held_buttons)
     if self:_move(pressed) then return { ok = true, complete = false } end
     if Input.pressed(pressed, Input.A) then
         self.sound(NameEntry.BUTTON_SFX)
-        if #self.entered < NameEntry.MAX_LENGTH then
-            self.entered[#self.entered + 1] = self.letters[self.row * NameEntry.COLUMNS + self.column + 1]
-        end
+        -- FFA does nothing on a full name; here one more press keeps it, as Start does.
+        if #self.entered == NameEntry.MAX_LENGTH then return { ok = true, complete = self:_confirm() } end
+        self.entered[#self.entered + 1] = self.letters[self.row * NameEntry.COLUMNS + self.column + 1]
     elseif Input.pressed(pressed, Input.MENU) then
         self.sound(NameEntry.BUTTON_SFX)
         return { ok = true, complete = self:_confirm() }
@@ -82,7 +82,8 @@ end
 
 function NameEntry:view()
     return { label = self.labels[self.phase] or "", name = table.concat(self.entered), letters = self.letters,
-        column = self.column, row = self.row, columns = NameEntry.COLUMNS, rows = NameEntry.ROWS }
+        column = self.column, row = self.row, columns = NameEntry.COLUMNS, rows = NameEntry.ROWS,
+        hint = #self.entered > 0 and "M WHEN DONE" or "Z PICKS A LETTER" }
 end
 
 return NameEntry

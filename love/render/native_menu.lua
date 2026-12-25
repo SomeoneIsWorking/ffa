@@ -14,7 +14,7 @@ local PITCH = 1.5
 -- A hint as the hand at play knows it: the keys, or the buttons on the glass (`on_glass`).
 function NativeMenuRender.hint(text)
     if not NativeMenuRender.on_glass then return text end
-    return (text:gsub("%f[%w]Z%f[%W]", "A"):gsub("%f[%w]X%f[%W]", "B"):gsub("ARROWS", "PAD"))
+    return (text:gsub("%f[%w]Z%f[%W]", "A"):gsub("%f[%w]X%f[%W]", "B"):gsub("%f[%w]M%f[%W]", "MENU"):gsub("ARROWS", "PAD"))
 end
 
 -- What the window holds: its size in letters and every text's place in it. Pure, for the test.

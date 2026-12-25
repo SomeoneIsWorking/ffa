@@ -50,7 +50,8 @@ end
 function RomSetup:load()
     local result = self.store:load()
     self.ready = result.ok
-    if not result.ok then
+    -- On a first start nothing is wrong yet: the screen keeps saying what it asks for.
+    if not result.ok and not result.missing then
         self.status = result.error
     end
     return result

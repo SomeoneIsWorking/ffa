@@ -139,6 +139,7 @@ function AppSelftest.run(filesystem, sword_frame)
         local waiting = app.status_infliction.phase == "waiting"
         if waiting then app.input:keypressed("z") end
         PlayerStatusFlow.advance_window(app, app.input.held_buttons)
+        app.input:consume_frame()
         if waiting then app.input:keyreleased("z") end
         if not app.status_infliction:is_active() then completed = true break end
     end

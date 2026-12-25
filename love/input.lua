@@ -36,11 +36,12 @@ Input.PAD_KEYS = { dpright = "right", dpleft = "left", dpup = "up", dpdown = "do
 local STICK_ON, STICK_OFF = 0.5, 0.35
 
 function Input.new()
-    return setmetatable({ held_buttons = 0, newly_pressed_buttons = 0 }, Input)
+    return setmetatable({ held_buttons = 0, newly_pressed_buttons = 0, leaving = {} }, Input)
 end
 
 function Input:keypressed(key)
     local bit = KEY_BITS[key]
+    if bit and self.leaving[bit] then self:_let_go(bit) end
     if bit and not self:is_held(bit) then
         self.held_buttons = self.held_buttons + bit
         if math.floor(self.newly_pressed_buttons / bit) % 2 == 0 then
@@ -49,11 +50,23 @@ function Input:keypressed(key)
     end
 end
 
+function Input:_let_go(bit)
+    self.held_buttons, self.leaving[bit] = self.held_buttons - bit, nil
+end
+
+-- A tap shorter than a frame stays held for the one frame that takes it, or what reads the held buttons would never see it.
 function Input:keyreleased(key)
     local bit = KEY_BITS[key]
-    if bit and self:is_held(bit) then
-        self.held_buttons = self.held_buttons - bit
+    if not bit or not self:is_held(bit) then return end
+    if Input.pressed(self.newly_pressed_buttons, bit) then self.leaving[bit] = true else self:_let_go(bit) end
+end
+
+-- Lets go of the taps whose frame has been; returns what is held.
+function Input:settle()
+    for bit in pairs(self.leaving) do
+        if not Input.pressed(self.newly_pressed_buttons, bit) then self:_let_go(bit) end
     end
+    return self.held_buttons
 end
 
 -- The left stick as the four directions, and the left trigger as the magic wheel's button.
@@ -103,6 +116,7 @@ function Input:actions()
 end
 
 function Input:consume_frame()
+    self:settle()
     local frame = {
         actions = self:actions(),
         newly_pressed_buttons = self.newly_pressed_buttons,
