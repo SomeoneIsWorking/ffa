@@ -258,7 +258,7 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
         love.graphics.push()
         love.graphics.translate(shake, 0)
     end
-    if settings:get("tilt_shift") and not presentation.view then
+    if settings:get("tilt_shift") and (not presentation.view or presentation.view.blur) then
         if not tilt_shift then tilt_shift = TiltShift.new() end
         tilt_shift:draw(width, height, height * Projection.CENTRE_HEIGHT, draw_world)
     else
