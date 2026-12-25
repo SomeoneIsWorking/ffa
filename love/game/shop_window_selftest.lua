@@ -7,6 +7,7 @@ local Inventory = require("love.game.inventory")
 local ItemTables = require("love.assets.item_tables")
 local Progression = require("love.game.progression")
 local ShopWindow = require("love.game.shop_window")
+local FullPack = require("love.game.full_pack")
 local Vendor = require("love.game.vendor")
 local VendorInventories = require("love.assets.vendor_inventories")
 
@@ -100,6 +101,10 @@ function Selftest.run(rom)
     progression.money = 100
     local full = Vendor.buy(stock[1], progression, inventory)
     assert(full.ok and full.outcome == "cannot_carry" and progression.money == 100)
+    assert(FullPack.line(full.definition, full.kind_full) == "Pack is full!")
+    inventory.item_slots[1], inventory.item_amounts[1] = KEY, 98
+    local many = Vendor.buy(stock[4], progression, inventory)
+    assert(many.outcome == "cannot_carry" and FullPack.line(many.definition, many.kind_full) == "No more Keys!" and progression.money == 100)
 
     -- Sell prices: half the table price over the use count, times the uses held.
     local sell_window, sell_inventory, sell_progression = fixture(rom, 0xFFF0)

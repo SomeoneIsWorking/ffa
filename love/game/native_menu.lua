@@ -21,6 +21,9 @@ local function name_of(definitions, id)
     return definition and definition.name or string.format("$%02X", id)
 end
 
+-- FFA writes a small picture before most names, which tells a Bronze Key from bronze armour.
+local function icon_of(definitions, id) return definitions[id] and definitions[id].icon end
+
 local WORN_FIELDS = { "equipped_weapon_id", "equipped_armor_id", "equipped_helm_id", "equipped_shield_id" }
 local KINDS = { { Inventory.CATEGORY_WEAPON, "weapon" }, { Inventory.CATEGORY_ARMOR, "armor" },
     { Inventory.CATEGORY_HELM, "helmet" }, { Inventory.CATEGORY_SHIELD, "shield" } }
@@ -137,10 +140,11 @@ function NativeMenu:view(item_definitions, spell_definitions, equipment_definiti
     local first = math.max(0, math.min(self.cursor - NativeMenu.ROWS, #entries - NativeMenu.ROWS))
     for index = first + 1, math.min(first + NativeMenu.ROWS, #entries) do
         local entry = entries[index]
-        local label, equipped = entry.label, false
+        local label, equipped, icon = entry.label, false, nil
         if self.page == NativeMenu.ITEMS then
             label = string.format("%-8s x%d", name_of(item_definitions, entry.id), entry.amount or 0)
             equipped = self.inventory.equipped_item_id == entry.stored_id
+            icon = icon_of(item_definitions, entry.id)
         elseif self.page == NativeMenu.MAGIC then
             local spell = spell_definitions[entry.id]
             label = string.format("%-8s %2d MP", name_of(spell_definitions, entry.id), spell and spell.mana_cost or 0)
@@ -149,8 +153,9 @@ function NativeMenu:view(item_definitions, spell_definitions, equipment_definiti
             label = string.format("%-8s %-7s %3d", name_of(equipment_definitions, entry.id),
                 kind_of(equipment_definitions[entry.id]), entry.amount or 0)
             equipped = entry.worn == true
+            icon = icon_of(equipment_definitions, entry.id)
         end
-        labels[#labels + 1] = { label = label, value = equipped and "in use" or nil, selected = index == self.cursor }
+        labels[#labels + 1] = { label = label, icon = icon, value = equipped and "in use" or nil, selected = index == self.cursor }
     end
     return { open = self.open, page = self.page, pages = NativeMenu.PAGES, page_title = NativeMenu.PAGES[self.page],
         options = labels, message = self.message, note = "" }

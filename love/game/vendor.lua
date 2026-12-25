@@ -31,7 +31,7 @@ function Vendor.stock(vendors, item_tables, vendor_number)
             if not definition then
                 return nil, string.format("vendor %d buy ID $%02x has no decoded record", vendor_number, buy_id)
             end
-            entries[index] = { buy_id = buy_id, kind = kind, id = id, name = definition.name,
+            entries[index] = { buy_id = buy_id, kind = kind, id = id, name = definition.name, icon = definition.icon,
                 price = definition.price }
         end
     end
@@ -50,7 +50,7 @@ function Vendor.buy(entry, progression, inventory)
         given = inventory:give_equipment(entry.id)
     end
     if not given.ok then return given end
-    if not given.added then return { ok = true, outcome = "cannot_carry" } end
+    if not given.added then return { ok = true, outcome = "cannot_carry", definition = given.definition, kind_full = given.kind_full } end
     local taken = progression:take_money(entry.price)
     if not taken.ok then return taken end
     return { ok = true, outcome = "bought", name = entry.name, money = progression.money }
@@ -92,7 +92,7 @@ function Vendor.sell_list(item_tables, inventory)
         if definition and not definition.unsellable then
             -- One of a stack is sold at a time.
             local quantity = math.max(1, math.min(inventory.item_amounts[slot], math.max(1, definition.default_amount)))
-            entries[#entries + 1] = { kind = "item", slot = slot, id = id, name = definition.name,
+            entries[#entries + 1] = { kind = "item", slot = slot, id = id, name = definition.name, icon = definition.icon,
                 quantity = quantity, price = sell_price(definition, quantity) }
         end
     end
@@ -101,7 +101,7 @@ function Vendor.sell_list(item_tables, inventory)
     for slot, id in ipairs(inventory.equipment_slots) do
         local definition = id ~= 0 and not skipped[slot] and item_tables.equipment[id]
         if definition and not definition.unsellable then
-            entries[#entries + 1] = { kind = "equipment", slot = slot, id = id, name = definition.name,
+            entries[#entries + 1] = { kind = "equipment", slot = slot, id = id, name = definition.name, icon = definition.icon,
                 quantity = 1, price = sell_price(definition, 1) }
         end
     end

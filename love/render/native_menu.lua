@@ -19,9 +19,12 @@ end
 
 -- What the window holds: its size in letters and every text's place in it. Pure, for the test.
 function NativeMenuRender.layout(view)
-    local columns = COLUMNS
+    local columns, icons = COLUMNS, false
+    for _, option in ipairs(view.options) do icons = icons or option.icon ~= nil end
+    -- FFA's picture of a thing stands before its name; a page that has one keeps all its names in line.
+    local start = icons and 4.5 or 3
     for _, option in ipairs(view.options) do
-        columns = math.max(columns, #option.label + (option.value and #option.value + 2 or 0) + 5)
+        columns = math.max(columns, math.ceil(#option.label + (option.value and #option.value + 2 or 0) + start + 2))
     end
     columns = math.min(columns, MOST)
     local inner, texts, pointer = columns - 4, {}, nil
@@ -37,11 +40,12 @@ function NativeMenuRender.layout(view)
             x = x + gap + #page
         end
     else centred(Window.writable(view.heading or view.page_title), 1.25) end
-    local pointers = { pointer }
+    local pointers, drawings = { pointer }, {}
     for index, option in ipairs(view.options) do
         local row = 3.5 + (index - 1) * PITCH
         if option.selected then pointers[#pointers + 1] = { x = 1.75, y = row } end
-        texts[#texts + 1] = { text = Window.writable(option.label), x = 3, y = row }
+        if option.icon then drawings[#drawings + 1] = { icon = option.icon, x = 3, y = row } end
+        texts[#texts + 1] = { text = Window.writable(option.label), x = start, y = row }
         if option.value then
             texts[#texts + 1] = { text = Window.writable(option.value), x = columns - 2 - #option.value, y = row }
         end
@@ -52,7 +56,7 @@ function NativeMenuRender.layout(view)
             for _, line in ipairs(Window.wrap(footer, inner)) do centred(line, row) row = row + 1.25 end
         end
     end
-    return { columns = columns, rows = math.ceil(row + 0.75), texts = texts, pointers = pointers }
+    return { columns = columns, rows = math.ceil(row + 0.75), texts = texts, pointers = pointers, icons = drawings }
 end
 
 function NativeMenuRender.draw(view, width, height, font)
@@ -67,6 +71,9 @@ function NativeMenuRender.draw(view, width, height, font)
     Window.frame(font, left, top, layout.columns, layout.rows, scale)
     for _, text in ipairs(layout.texts) do
         assert(font:draw_text(text.text, math.floor(left + text.x * size), math.floor(top + text.y * size), scale))
+    end
+    for _, drawing in ipairs(layout.icons) do
+        assert(font:draw_text("[" .. drawing.icon .. "]", math.floor(left + drawing.x * size), math.floor(top + drawing.y * size), scale))
     end
     for _, pointer in ipairs(layout.pointers) do Window.pointer(font, left + pointer.x * size, top + pointer.y * size, scale) end
 end

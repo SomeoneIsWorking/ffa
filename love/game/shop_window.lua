@@ -5,6 +5,7 @@
 -- the native menu's; B backing out one level (Exit at the greeting) is the native panel's control.
 local Input = require("love.input")
 local Vendor = require("love.game.vendor")
+local FullPack = require("love.game.full_pack")
 
 local ShopWindow = {}
 ShopWindow.__index = ShopWindow
@@ -16,7 +17,6 @@ ShopWindow.OPTION_LABELS = { "Buy", "Sell", "Exit" }
 ShopWindow.CONFIRM_LABELS = { "Sell", "No" }
 -- windowVendorShowBuyMessage 02:5182 and call_02_547e's cantCarryTextLabel 00:3F10.
 ShopWindow.NOT_ENOUGH_MONEY = "Not enough GP!"
-ShopWindow.CANNOT_CARRY = "Can't carry!"
 
 local function failure(message)
     return { ok = false, error = message }
@@ -130,7 +130,7 @@ function ShopWindow:_buy(entry)
         return { ok = true, closed = false }
     end
     self.notice = ({ bought = "Bought " .. tostring(bought.name) .. ".", not_enough_money = ShopWindow.NOT_ENOUGH_MONEY,
-        cannot_carry = ShopWindow.CANNOT_CARRY })[bought.outcome]
+        cannot_carry = bought.definition and FullPack.line(bought.definition, bought.kind_full) })[bought.outcome]
     self.state = ShopWindow.NOTICE
     return { ok = true, closed = false, outcome = bought.outcome }
 end
@@ -142,20 +142,22 @@ end
 
 function ShopWindow:view()
     if not self:is_open() then return { open = false } end
-    local labels, rows = {}, {}
+    local labels, rows, goods = {}, {}, {}
     if self.state == ShopWindow.OPTIONS or self.state == ShopWindow.NOTICE then
         rows = ShopWindow.OPTION_LABELS
     elseif self.state == ShopWindow.CONFIRM_SELL then
         rows = ShopWindow.CONFIRM_LABELS
     elseif self.state == ShopWindow.BUY then
+        goods = self.stock
         for index, entry in ipairs(self.stock) do rows[index] = stock_label(entry) end
     else
+        goods = self.entries
         for index, entry in ipairs(self.entries) do
             rows[index] = string.format("%-8s x%-3d %5d GP", entry.name, entry.quantity, entry.price)
         end
     end
     for index, label in ipairs(rows) do
-        labels[index] = { label = label, selected = self.state ~= ShopWindow.NOTICE and index == self.cursor }
+        labels[index] = { label = label, icon = goods[index] and goods[index].icon, selected = self.state ~= ShopWindow.NOTICE and index == self.cursor }
     end
     local message = self.state == ShopWindow.NOTICE and self.notice
         or self.state == ShopWindow.CONFIRM_SELL and string.format("Sell %s for %d GP?", self.selling.name, self.selling.price)

@@ -18,6 +18,8 @@ listed stays as FFA does it.
 | Door with a key of its own (Bone, Bronze) | the key must be held | opens for whoever carries the key, without a question; without it "Locked. Needs a special key." | `love/app/locked_door.lua` |
 | Other scripts that ask for an item in hand | the item must be equipped | carrying it is enough; a weapon or armour must still be worn | `love/game/script_events.lua` `_holds_all` |
 | Mattock | equipped as the item, then used | a button of its own. It does nothing unless a rock or a secret wall it can break is in front, so a wrong press wastes no use | `love/app/mattock_button.lua` |
+| Names in the menu and the shop | FFA's little picture stands before each name | the same: the menu, the shop's lists and the weapon wheel show it, and names stand in line | `love/render/native_menu.lua` |
+| No room in the shop | "Can't carry!" | it says what there is no room for: "No more Keys!" at 99 uses, "Pack is full!" without a free slot | `love/game/full_pack.lua` |
 | Weapon change | in the menu | hold the wheel's button, point, let go; the game stands still meanwhile | `love/game/quick_wheel.lua`, `love/render/quick_wheel.lua` |
 | Spell change | in the menu | a second wheel; casting has had its own button since the spells were ported | same |
 

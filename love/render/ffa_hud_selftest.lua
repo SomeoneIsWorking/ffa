@@ -58,6 +58,7 @@ local function assert_menu_layout()
     for index = 1, 6 do options[index] = { label = "Longsword Weapon 42   in use", selected = index == 2 } end
     for _, view in ipairs({
         { page = 3, pages = { "ITEM", "MAGIC", "EQUIP", "SYSTEM" }, options = options, message = "Press Z again to save slot 1" },
+        { heading = "SHOP", options = { { label = "Bronze     110 GP", icon = "ARMOR", selected = true }, { label = "-" } } },
         { heading = "OPTIONS", options = { { label = "Colours", value = "Full colour", selected = true } }, hint = "ARROWS CHANGE   X BACK" },
         { heading = "SHOP   50 GP", options = {}, message = "Sell (one) of these, which is a sentence longer than a line?" },
     }) do
@@ -69,6 +70,10 @@ local function assert_menu_layout()
                 assert(math.abs(other.y - text.y) >= 1.25 or text.x >= other.x + #other.text + 1, text.text .. " runs into " .. other.text)
             end
             lines[#lines + 1] = text
+        end
+        for _, drawing in ipairs(layout.icons) do
+            assert(Font.layout("[" .. drawing.icon .. "]"), "a menu shows a picture FFA has not")
+            for _, text in ipairs(lines) do assert(text.y ~= drawing.y or text.x >= drawing.x + 1.25, text.text .. " covers its picture") end
         end
         assert(#layout.pointers == (view.pages and 2 or #view.options > 0 and 1 or 0), "the pointer stands at the page and the line")
     end
