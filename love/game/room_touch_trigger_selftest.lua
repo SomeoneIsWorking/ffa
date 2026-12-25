@@ -56,6 +56,9 @@ function Selftest.run()
     local refused = Touch.find(probes(72, 33, 72, 32), function() return nil, "no word" end, record)
     assert(not refused.ok and refused.error == "no word")
     assert(not Touch.probes({ x = 72.5, y = 32 }, { x = 72, y = 32 }))
+    assert(#probes(143, 33, 143, 32) == 0 and #Touch.probes(Touch.beside_wall({ x = 143, y = 33 }, { x = 143, y = 32 })) > 0,
+        "a walk along a wall in the east reaches the stairs in its corner (issue 0271)")
+    assert(#Touch.probes(Touch.beside_wall({ x = 142, y = 32 }, { x = 143, y = 32 })) == 0, "the way walked is as long as it is")
     print("touch triggers: 8px gate, direction bytes, prepareTileScriptOrSpikeDamage probe tiles, (Y<<4)|X lookup, on/off bit 7")
     return true
 end

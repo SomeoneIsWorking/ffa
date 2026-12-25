@@ -40,7 +40,13 @@ local function reader(kind, known)
             -- One built against a wall keeps only its front cells.
             local deep = (kind == "rail" or work.engaged == 1) and 1 or math.max(1, work.x1 - work.x + 1)
             for z = work.z - deep + 1, work.z do
-                for x = work.x, work.x1 do stage.blocked[z * 65536 + x] = true end
+                for x = work.x, work.x1 do
+                    stage.blocked[z * 65536 + x] = true
+                    -- Who passes a column or a tower is drawn clear of it (love/render/outdoor_place.lua).
+                    local ground = kind ~= "rail" and stage:area_at(x, z)
+                    local over = ground and work.y + work.high - ground.level or 0
+                    if over > 0 then stage.housed[z * 65536 + x] = over end
+                end
             end
         end
         if kind == "doorway" then

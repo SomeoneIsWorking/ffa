@@ -296,6 +296,8 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     local anchors, figures = {}, {}
     if not player_ground.climbing and not player_ground.flying then anchors[1] = player_ground end
     gather(figures, world, actors, npc_colors, anchors, stage, art)
+    -- Whom the land hides is seen as an outline, like the hero; indoors a counter hides its keeper's legs, and may.
+    local outlined = stage and not stage.indoors and #figures or 0
     gather(figures, world, chests, npc_colors, anchors, stage, art)
     if presentation.boss then
         gather_boss(figures, world, presentation.blows and presentation.blows:shown_boss(presentation.boss) or presentation.boss,
@@ -349,10 +351,15 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
             scene:draw(projection, scheme, background_shades)
         end
         sprite_gpu:under(stage and sun or nil)
+        -- Before the figures, so that none shows through another.
+        for index = 1, outlined do
+            local figure = figures[index]
+            sprite_gpu:draw_behind(figure.item, figure.pose, figure.anchor, projection, figure.colors)
+        end
         for _, figure in ipairs(figures) do
             sprite_gpu:draw(figure.item, figure.pose, figure.anchor, projection, figure.colors)
         end
-        if shows and stage then sprite_gpu:draw_behind(player, player_anchor, projection) end
+        if shows and stage then sprite_gpu:draw_behind(player, pose, player_anchor, projection, player_colors) end
         if not pose then
             local px, py = projection:screen(player_anchor)
             PlayerRender.draw_fallback(player, px, py, projection.scale)

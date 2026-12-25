@@ -25,6 +25,11 @@ local function way(stage, position, column)
     return false
 end
 
+-- Whether a cell holds a bridge laid level at the feet's height, from west to east.
+local function decked(stage, anchor, column, row)
+    return stage.decks[stage.key(column, row)] == anchor.y
+end
+
 -- How far a cell's rock, ledge or town house rises over the feet. A cell cut along its diagonal is half open, a slope and a way up all.
 local function rises(stage, position, anchor, column, row)
     local storeys = stage.housed[stage.key(column, row)]
@@ -35,8 +40,10 @@ local function rises(stage, position, anchor, column, row)
     return high >= LEAST and not way(stage, position, column) and high or 0
 end
 
--- Whether the row before `edge` is water and the one behind it the ground stood on.
+-- Whether the row before `edge` is water and the one behind it the ground stood on; or a bridge, with nothing before it.
 local function brink(stage, anchor, column, edge)
+    if decked(stage, anchor, column, edge - 1) then return false end
+    if decked(stage, anchor, column, edge) then return true end
     local water, ground = stage:area_at(column, edge - 1), stage:area_at(column, edge)
     return water and water.kind == "water" and ground and ground.kind == "walk" and ground.level == anchor.y
 end
@@ -44,7 +51,7 @@ end
 -- Whether a cell is water beside the ground stood on: feet are not drawn over it.
 local function wet(stage, position, anchor, column, row)
     local area = stage:area_at(column, row)
-    return area ~= nil and area.kind == "water" and not way(stage, position, column)
+    return area ~= nil and area.kind == "water" and not decked(stage, anchor, column, row) and not way(stage, position, column)
 end
 
 -- `shift` for the wider of the two columns the sprite stands over, less where it only touches one.
@@ -57,12 +64,14 @@ end
 -- `position` is the sprite's in FFA's picture, `anchor` that in the stage. `place` is where the sprite
 -- stands for the game, for the camera, which stays with that.
 function OutdoorPlace.anchor(stage, position, anchor)
-    if anchor.climbing or not stage.cells then return anchor end
+    -- On stairs one is beside their walls too, but neither before nor behind any.
+    if anchor.climbing and not anchor.on_stairs or not stage.cells then return anchor end
     local ground = stage:area_at(math.floor(anchor.x), math.floor(anchor.z))
     local ashore = ground ~= nil and ground.kind == "walk"
     local x = IndoorPlace.beside(function(column, row)
         return rises(stage, position, anchor, column, row) > 0 or ashore and wet(stage, position, anchor, column, row)
     end, anchor)
+    if anchor.climbing then return x == anchor.x and anchor or { x = x, y = anchor.y, z = anchor.z, climbing = true, place = anchor } end
     local line = math.ceil(anchor.z - 1 / 64)
     local z = anchor.z - over_columns(x, function(column)
         return math.max(0, math.min(FARTHEST_BACK, HIDDEN * rises(stage, position, anchor, column, line) - (line - anchor.z)))

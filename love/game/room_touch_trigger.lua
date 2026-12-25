@@ -38,6 +38,20 @@ function Touch.direction(delta_y, delta_x)
     return l >= 0x80 and Touch.WEST or Touch.EAST
 end
 
+-- FFA's hero stands with the middle on the very edge of a wall to the east or south; ours is stopped one pixel before it, where a
+-- walk along that wall would never be on the grid (issue 0271). Both places of a straight move, that pixel made up across it.
+local ROOM_WIDE = 160
+function Touch.beside_wall(previous, source)
+    local function edge(pixel) return pixel % 8 == 7 and pixel + 1 < ROOM_WIDE and pixel + 1 or pixel end
+    if not previous or not source then return previous, source end
+    if previous.x == source.x and previous.y ~= source.y then
+        return { x = edge(previous.x), y = previous.y }, { x = edge(source.x), y = source.y }
+    elseif previous.y == source.y and previous.x ~= source.x then
+        return { x = previous.x, y = edge(previous.y) }, { x = source.x, y = edge(source.y) }
+    end
+    return previous, source
+end
+
 -- The probes of one move from `previous` to `source` (room-local source pixels, the object's raw OAM
 -- anchor), in the guest's order. Each is an 8px tile and the direction byte B handed to the script.
 function Touch.probes(previous, source)

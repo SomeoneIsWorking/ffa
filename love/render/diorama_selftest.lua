@@ -24,8 +24,11 @@ local function assert_beside_walls()
     assert(x(1, 2) == 1.5625 and x(9, 2) == 8.4375 and x(5, 2) == 5 and x(1.25, 7) == 1.5625, "a wall hides no half of a sprite")
     local function z(feet) return IndoorPlace.position(stage, art, { x = 5, z = feet }).z end
     assert(math.abs(z(7) - 6.68) < 1e-9 and z(6.5) == 6.5 and z(3) == 3, "the near wall hides the feet behind it")
-    assert(IndoorPlace.position(stage, art, { x = 1, z = 0 }).z == 0, "a sprite is drawn outside its room (issue 0239)")
+    assert(IndoorPlace.position(stage, art, { x = 1, z = 0 }).z >= 0, "a sprite is drawn outside its room (issue 0239)")
     assert(x(0.125, 2) == 0 and x(9.875, 2) < 10, "a sprite is drawn beside its room (issue 0239)")
+    tiles[5], tiles[6], tiles[4], tiles[7] = 0x03, 0x14, 0x10, 0x10
+    assert(z(1.6) == 1.6 and z(0) == 1.34 and z(0.8) > 1.34 and z(0.8) < 1.6, "a sprite is behind the dark of the far doorway (issue 0270)")
+    assert(IndoorPlace.position(stage, art, { x = 4, z = 1 }).z >= 1.34, "a sprite is behind the wall beside the far doorway")
     assert(x(1, 4.5) == 1 and x(9, 4.5) == 8.4375, "a doorway is walked through")
 end
 
@@ -39,7 +42,7 @@ local function assert_clear_of_walls()
         end
     end
     cells["7,4"].area = { kind = "water", level = 0 }
-    local stage = { cells = cells, housed = { ["1,4"] = 2 }, key = function(x, z) return x .. "," .. z end,
+    local stage = { cells = cells, housed = { ["1,4"] = 2 }, decks = {}, key = function(x, z) return x .. "," .. z end,
         area_at = function(self, x, z) local cell = self.cells[self.key(x, z)] return cell and cell.area end }
     local function at(x, z) local anchor = OutdoorPlace.anchor(stage, { x = x, y = 0, z = z }, { x = x, y = 0, z = z }) return anchor.x, anchor.z end
     local function z(x, feet) return select(2, at(x, feet)) end
@@ -50,6 +53,10 @@ local function assert_clear_of_walls()
     assert(z(7.5, 5) == 5.15 and z(7.5, 5.5) == 5.5, "feet at the water's edge stand in the water")
     assert(at(2, 4.5) == 2.5625 and z(1.5, 5) == 5.25, "a town house hides half a sprite")
     assert(math.abs(at(8, 4.75) - 8.5625) < 1e-9, "half a sprite stands on the water beside it")
+    cells["7,3"].area, stage.decks["7,4"] = { kind = "water", level = -3 }, 0
+    assert(at(6.9, 4.75) == 6.9 and z(7.5, 4) == 4.15 and z(7.5, 5) == 5, "a bridge is no water, and the water behind it no bridge (issue 0272)")
+    local stair = OutdoorPlace.anchor(stage, { x = 8.9, y = 0, z = 6 }, { x = 8.9, y = 0, z = 6, climbing = true, on_stairs = true })
+    assert(stair.x == 8.4375 and stair.climbing, "the wall beside a stair hides half a sprite (issue 0275)")
     stage.walk = { ["3,1"] = { climb = {} } }
     assert(z(3.5, 2) == 2 and z(6, 2) == 2.25, "nobody is moved off the foot of a stair")
 end

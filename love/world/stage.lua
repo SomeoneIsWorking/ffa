@@ -74,7 +74,7 @@ function Stage.compose(sources, lend)
     local stage = setmetatable({ sheets = {}, rooms = {}, named = {}, cells = {}, climbs = {}, falls = {}, shaded = {}, huts = {},
         plants = {}, stones = {}, bridges = {}, trails = {}, highland = {}, sands = {}, footbridges = {}, caves = {}, vaults = {}, moats = {}, skulls = {}, vapours = {}, pools = {}, castles = {},
         village = {}, things = {}, masonry = {},
-        raised = {}, heights = {}, creepers = {}, torches = {}, blocked = {}, housed = {}, decided = {}, clearings = {}, drawn = {}, town = {}, walls = {}, works = {},
+        raised = {}, heights = {}, creepers = {}, torches = {}, blocked = {}, housed = {}, decks = {}, decided = {}, clearings = {}, drawn = {}, town = {}, walls = {}, works = {},
         x0 = math.huge, z0 = math.huge, x1 = -math.huge, z1 = -math.huge }, Stage)
     local by_name = {}
     for _, source in ipairs(sources) do
@@ -178,7 +178,7 @@ end
 -- diagonal tiles are not.
 function Stage:_walk()
     self.walk, self.plant_rows, self.plant_cells = {}, {}, {}
-    -- The ground cells that broad steps run out over: the walker goes on from their foot.
+    -- The ground cells that steps run out over: the walker goes on from their foot.
     self.landings = {}
     for z = self.z0, self.z1 - 1 do
         for x = self.x0, self.x1 - 1 do
@@ -209,7 +209,7 @@ function Stage:_walk()
         end
     end
     for _, climb in ipairs(self.climbs) do
-        if climb.broad then self.landings[key(climb.x, climb.last_row + 1)] = climb.run end
+        if climb.broad or climb.kind == "stairs" and climb.depth == 0 then self.landings[key(climb.x, climb.last_row + 1)] = climb.run end
         for row = climb.first_row, climb.last_row do
             local at = key(climb.x, row)
             assert(not self.walk[at], self.name .. ": a climb crosses walked ground at row " .. row)
@@ -218,7 +218,10 @@ function Stage:_walk()
     end
     for _, thing in ipairs(self.highland) do
         if thing.kind == "span" then
-            for x = thing.x, thing.x1 do self.walk[key(x, thing.z - thing.area.row)] = { area = thing.area, level = thing.y, z = thing.z } end
+            for x = thing.x, thing.x1 do
+                self.walk[key(x, thing.z - thing.area.row)] = { area = thing.area, level = thing.y, z = thing.z }
+                self.decks[key(x, thing.z)] = thing.y
+            end
         end
     end
     for _, bridge in ipairs(self.bridges) do
@@ -247,6 +250,7 @@ function Stage:_walk()
     for _, bridge in ipairs(self.footbridges) do
         for x = bridge.x0, bridge.x1 do
             self.walk[key(x, bridge.z - bridge.area.row)] = { area = bridge.area, level = bridge.area.level, z = bridge.z }
+            self.decks[key(x, bridge.z)] = bridge.area.level + bridge.deck
         end
     end
     for _, creeper in ipairs(self.creepers) do self:_climb_about(creeper) end
@@ -457,7 +461,7 @@ function Stage:lift(position)
             end
         end
         local down = along * drop / hangs
-        return { x = position.x, y = climb.top.level - down, climbing = true, on_vine = climb.kind == "vine" or nil,
+        return { x = position.x, y = climb.top.level - down, climbing = true, on_vine = climb.kind == "vine" or nil, on_stairs = climb.kind == "stairs" or nil,
             z = climb.z + 1 + (climb.kind == "vine" and CLIMB_GAP * math.min(1, 2 * down, 2 * (drop - down))
                 or climb.run * down / drop) }
     end

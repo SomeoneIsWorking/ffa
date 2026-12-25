@@ -42,8 +42,8 @@ function RoomTouch.after_move(app, previous)
     if not room or not previous_room or room.x ~= previous_room.x or room.z ~= previous_room.z then
         return { ok = true }
     end
-    local probes, probe_error = Touch.probes(world:source_pixel_position(previous),
-        world:source_pixel_position(position))
+    local probes, probe_error = Touch.probes(Touch.beside_wall(world:source_pixel_position(previous),
+        world:source_pixel_position(position)))
     if not probes then return failure(probe_error) end
     if #probes == 0 then return { ok = true } end
     local art, words = app.room_art_runtime:current(), app.map_collision.metatile_attributes

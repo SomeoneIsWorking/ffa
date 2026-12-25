@@ -180,7 +180,7 @@ return function(Parser, key, picture)
         local column = on_ground(stage, row, where, "column")
         column.high, column.broken = tonumber(row[4]), row[5] == "broken"
         column.y1, column.x1 = column.y + column.high, column.x
-        stage.blocked[key(column.x, column.z)] = true
+        stage.blocked[key(column.x, column.z)], stage.housed[key(column.x, column.z)] = true, column.high
     end
 
     -- Brick facing on the south faces of the cells z, from x0 on: how high it still stands on each.

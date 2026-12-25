@@ -16,6 +16,10 @@ local TALL = { wall = true, shut = true, pillar = true, statue = true, obelisk =
     outcrop = true, idol = true, orb = true }
 
 local WALLS = { wall = true, shut = true }
+-- What stands in the far wall's row where a way leads out through it (love/render/kit_doors.lua). It is painted dark on the wall, not
+-- dug into it, so who walks in stays before it: the last steps up are drawn as short ones.
+local AWAY = { open = true, rail = true, ice = true }
+local DEEP, SHORT = 1.6, 0.26
 
 local function stands(stage, art, column, row, kinds)
     local kit = stage.kit
@@ -51,11 +55,11 @@ function IndoorPlace.beside(stands_at, position)
 end
 
 -- How much of a sprite at `x` has a wall in `row`, from 0 to 1, whole from a half on.
-local function walled(stage, art, x, row)
+local function walled(stage, art, x, row, kinds)
     local column = math.floor(x - HALF)
     local east = x - HALF - column
-    return math.max(stands(stage, art, column, row, WALLS) and math.min(1, 2 * (1 - east)) or 0,
-        east > 0 and stands(stage, art, column + 1, row, WALLS) and math.min(1, 2 * east) or 0)
+    return math.max(stands(stage, art, column, row, kinds or WALLS) and math.min(1, 2 * (1 - east)) or 0,
+        east > 0 and stands(stage, art, column + 1, row, kinds or WALLS) and math.min(1, 2 * east) or 0)
 end
 
 -- Where a sprite is drawn in a room: beside its walls, clear of the near one, which hides a strip of floor, and of the far one's
@@ -65,6 +69,14 @@ function IndoorPlace.position(stage, art, position)
     local line, behind = math.ceil(position.z - 1 / 64), math.floor(position.z - CLEAR)
     local back, forth = math.max(0, HIDDEN - (line - position.z)), behind + 1 + CLEAR - position.z
     local shift, out = walled(stage, art, x, line), walled(stage, art, x, behind)
+    local far = stage.kit and stage.kit.z * ROOM_DEPTH
+    if far and position.z >= far and position.z < far + DEEP then
+        local away = walled(stage, art, x, far, AWAY)
+        local before = far + 1 + CLEAR
+        local wall = walled(stage, art, x, far) > 0 and math.max(position.z, before) or position.z
+        local passed = before + SHORT * (position.z - far) / DEEP
+        back, forth, out = 0, wall + away * (passed - wall) - position.z, 1
+    end
     -- It stays in its room, whose stage ends at the doorway's line: beyond it there is nothing to stand on.
     local west = math.floor(position.x / ROOM_WIDTH) * ROOM_WIDTH
     return { x = math.max(west, math.min(west + ROOM_WIDTH - 1 / 64, x)), y = position.y,
