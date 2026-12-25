@@ -1,11 +1,11 @@
 ---
 id: 262
 title: A chain we invented leads a new player to death beside the arena
-status: open
+status: fixed
 symptom: Right after the arena a chain hangs on the castle wall; climbing it ends among monsters of the late game, which kill the hero in about three seconds.
 tags: love,stage,design,balance
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 state-items: S005
 ---
 
@@ -19,3 +19,8 @@ hero is dead, and the game is back at the title screen (`castle-chain.png`). Cli
 FFA's own room (3,6) has a solid wall there: no chain and no way up. Ours is `climb vine 37 54` and `hung chain 37 54` in
 `data/diorama/stages/01-glaive-castle.stage`, made because the story throws the hero down that wall. A chain is a clear invitation, and the
 hero wakes right below it.
+
+## Fixed
+
+The chain is gone from `01-glaive-castle.stage`, so the wall is as solid as FFA's; the story still throws the hero over it. With the keys above
+he stands at its foot.

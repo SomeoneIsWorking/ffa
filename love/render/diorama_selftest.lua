@@ -39,15 +39,17 @@ local function assert_clear_of_walls()
         end
     end
     cells["7,4"].area = { kind = "water", level = 0 }
-    local stage = { cells = cells, key = function(x, z) return x .. "," .. z end,
+    local stage = { cells = cells, housed = { ["1,4"] = 2 }, key = function(x, z) return x .. "," .. z end,
         area_at = function(self, x, z) local cell = self.cells[self.key(x, z)] return cell and cell.area end }
     local function at(x, z) local anchor = OutdoorPlace.anchor(stage, { x = x, y = 0, z = z }, { x = x, y = 0, z = z }) return anchor.x, anchor.z end
     local function z(x, feet) return select(2, at(x, feet)) end
     assert(math.abs(z(3, 7) - 6.75) < 1e-9 and math.abs(z(3, 6.875) - 6.75) < 1e-9 and z(3, 6.5) == 6.5, "a parapet hides the feet behind it")
     assert(z(6, 7) == 7 and z(5.5, 7) == 7, "a wall that ends moves nobody beyond it")
     assert(z(3, 2) == 2.25 and z(3, 2.5) == 2.5, "a sprite lies in the face of the wall behind it")
-    assert(at(9, 5) == 8.4375 and at(8, 5) == 8 and at(8.9, 2) == 8.4375, "a wall beside it hides half a sprite")
+    assert(at(9, 5) == 8.4375 and at(8, 6) == 8 and at(8.9, 2) == 8.4375, "a wall beside it hides half a sprite")
     assert(z(7.5, 5) == 5.15 and z(7.5, 5.5) == 5.5, "feet at the water's edge stand in the water")
+    assert(at(2, 4.5) == 2.5625 and z(1.5, 5) == 5.25, "a town house hides half a sprite")
+    assert(math.abs(at(8, 4.75) - 8.5625) < 1e-9, "half a sprite stands on the water beside it")
     stage.walk = { ["3,1"] = { climb = {} } }
     assert(z(3.5, 2) == 2 and z(6, 2) == 2.25, "nobody is moved off the foot of a stair")
 end

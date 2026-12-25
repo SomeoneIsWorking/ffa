@@ -204,6 +204,8 @@ function Diorama.focus(stage, anchor)
 end
 
 local boss_camera = BossCamera.new()
+-- How far down the picture the hero's feet are, from 0 to 1; nil where no world shows.
+local hero_height
 
 -- Whether two rooms lie side by side.
 local function neighbours(one, other)
@@ -288,6 +290,8 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     StageWorkshop.collect()
     local projection = Projection.new(presentation.view or focus, width, height,
         scene.depth_extent + (presentation.view and presentation.view.height or 0), presentation.view, presentation.lean)
+    local _, hero_y = projection:screen(player_ground)
+    hero_height = hero_y / projection.height
     local copies = stage and world.round and not stage.indoors and RoundWorld.copies(player.position) or nil
     local anchors, figures = {}, {}
     if not player_ground.climbing and not player_ground.flying then anchors[1] = player_ground end
@@ -388,7 +392,9 @@ end
 
 -- Whether what the last frame had to show was still being built: the game stands still till then.
 function Diorama.waits() return waits end
-function Diorama.rest() waits = false end
+function Diorama.rest() waits, hero_height = false, nil end
+
+function Diorama.hero_height() return hero_height end
 
 function Diorama.release()
     if cached_scene then cached_scene:release() end

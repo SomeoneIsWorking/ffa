@@ -162,8 +162,6 @@ pennon 38 38 45 y=5.4 high=4
 pennon 49 49 45 y=5.4 high=4
 pennon 42 42 54 y=0.8 high=3
 pennon 45 45 54 y=0.8 high=3
-climb vine 37 54 T o
-hung chain 37 54 $55
 decided 37 47 the story throws the hero over the wall here (script $02c4), and he comes down its face
 decided 37 48 the story throws the hero over the wall here (script $02c4), and he comes down its face
 decided 37 49 the story throws the hero over the wall here (script $02c4), and he comes down its face

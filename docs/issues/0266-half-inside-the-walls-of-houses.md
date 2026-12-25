@@ -1,11 +1,11 @@
 ---
 id: 266
 title: In a town the hero stands half inside the side wall of a house
-status: open
+status: fixed
 symptom: Walking against the side of a taller house cuts the hero down the middle, with loose bits of outline on the wall.
 tags: love,render,stage,towns
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 state-items: S005
 ---
 
@@ -18,3 +18,8 @@ the hero is behind the house's side, and scraps of outline float on it (`houses.
 (6.5,5.0), save 23, a thatched roof hides his head as he comes out of the house by the door.
 
 0202 mended this for the walls of rooms; the houses of towns still reach into the cell the hero may stand in.
+
+## Fixed
+
+A town house now moves a figure beside it, before it or behind it as a wall of rock does (`housed` in `love/world/stage_records.lua`).
+Looked at in Jadd on both sides of the lane; the thatched roof of 0E (5,3) was not visited again.

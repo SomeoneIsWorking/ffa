@@ -1,11 +1,11 @@
 ---
 id: 261
 title: The hero vanishes against the back wall of a room
-status: open
+status: fixed
 symptom: Walking along the far wall indoors, the hero is swallowed by it, wholly or but for a patch of hair, and no outline shows.
 tags: love,render,rooms
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 state-items: S005
 ---
 
@@ -25,3 +25,9 @@ middle, so he stands unseen behind it and does not leave; from the middle (x 5.0
 
 It happens in the row nearest the wall, z 1.0. At z 1.4 and beyond the hero is whole. Likely, not yet proven: the figure stands on or just
 behind the wall's face there, and `SpriteGpu:draw_behind` draws an outline only behind things 0.8 or more in front (`NEAR`).
+
+## Fixed
+
+It was the wall's own dressing: panelling, crystals and the door's leaves stand up to a third of a cell out of it. A figure with a wall behind
+it is now drawn that far before it (`love/render/indoor_place.lua`), and the outline shows from half a unit of cover on (`NEAR`). Looked
+at in the inn, the coffin room and the cave with the keys above.

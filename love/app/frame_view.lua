@@ -100,7 +100,7 @@ local function draw_session(app, width, height)
         assert(hud_drawn, hud_error)
     end
     StatusRender.draw(app.status_infliction:view(), width, height, app.hud_font)
-    MessageRender.draw(app.message_controller:view(), width, height, app.hud_font)
+    MessageRender.draw(app.message_controller:view(), width, height, app.hud_font, Diorama.hero_height())
     if app.level_up then
         LevelUpRender.draw(app.level_up:view(app.player_stats.values), width, height, app.hud_font, app.player_stats.values,
             { hp = app.player_vitals.current_hp, max_hp = app.player_vitals.max_hp, mp = app.player_mana.current_mana,

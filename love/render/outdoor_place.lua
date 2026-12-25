@@ -25,8 +25,10 @@ local function way(stage, position, column)
     return false
 end
 
--- How far a cell's rock or ledge rises over the feet. A cell cut along its diagonal is half open, a slope and a way up all.
+-- How far a cell's rock, ledge or town house rises over the feet. A cell cut along its diagonal is half open, a slope and a way up all.
 local function rises(stage, position, anchor, column, row)
+    local storeys = stage.housed[stage.key(column, row)]
+    if storeys then return storeys end
     local cell = stage.cells[stage.key(column, row)]
     local area = cell and not cell.corner and not cell.rises and cell.area
     local high = area and (area.kind == "rock" or area.kind == "walk") and area.level - anchor.y or 0
@@ -37,6 +39,12 @@ end
 local function brink(stage, anchor, column, edge)
     local water, ground = stage:area_at(column, edge - 1), stage:area_at(column, edge)
     return water and water.kind == "water" and ground and ground.kind == "walk" and ground.level == anchor.y
+end
+
+-- Whether a cell is water beside the ground stood on: feet are not drawn over it.
+local function wet(stage, position, anchor, column, row)
+    local area = stage:area_at(column, row)
+    return area ~= nil and area.kind == "water" and not way(stage, position, column)
 end
 
 -- `shift` for the wider of the two columns the sprite stands over, less where it only touches one.
@@ -50,7 +58,11 @@ end
 -- stands for the game, for the camera, which stays with that.
 function OutdoorPlace.anchor(stage, position, anchor)
     if anchor.climbing or not stage.cells then return anchor end
-    local x = IndoorPlace.beside(function(column, row) return rises(stage, position, anchor, column, row) > 0 end, anchor)
+    local ground = stage:area_at(math.floor(anchor.x), math.floor(anchor.z))
+    local ashore = ground ~= nil and ground.kind == "walk"
+    local x = IndoorPlace.beside(function(column, row)
+        return rises(stage, position, anchor, column, row) > 0 or ashore and wet(stage, position, anchor, column, row)
+    end, anchor)
     local line = math.ceil(anchor.z - 1 / 64)
     local z = anchor.z - over_columns(x, function(column)
         return math.max(0, math.min(FARTHEST_BACK, HIDDEN * rises(stage, position, anchor, column, line) - (line - anchor.z)))

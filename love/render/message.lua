@@ -24,11 +24,24 @@ local function draw_choice(choice, dialog, metrics, font)
     Window.pointer(font, cursor_x, cursor_y, metrics.scale)
 end
 
-function MessageRender.draw(view, width, height, font)
-    if not view or not view.active or view.visible_rows == 0 then return end
+-- FFA's still screen has the window at the top for a player in the lower half. Our camera goes with the hero, so what counts is
+-- `hero_height`, how far down the picture their feet are (0 to 1, nil where none is shown). A window stays where it opened.
+local HERO_FREE = 0.57
+local on_top
+local function stands_on_top(view, hero_height)
+    if not hero_height then return math.floor(view.player_source_y / 8) >= DIALOG_WINDOW.y end
+    if on_top == nil then on_top = hero_height > HERO_FREE end
+    return on_top
+end
+
+function MessageRender.draw(view, width, height, font, hero_height)
+    if not view or not view.active or view.visible_rows == 0 then
+        on_top = nil
+        return
+    end
     assert(font, "source dialog window requires decoded FFA font tiles")
     local record = DIALOG_WINDOW
-    if math.floor(view.player_source_y / 8) >= DIALOG_WINDOW.y then
+    if stands_on_top(view, hero_height) then
         record = { x = DIALOG_WINDOW.x, y = 0,
             width_delta = DIALOG_WINDOW.width_delta, height_delta = DIALOG_WINDOW.height_delta }
     end

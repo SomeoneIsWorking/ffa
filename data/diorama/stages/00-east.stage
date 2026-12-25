@@ -210,6 +210,10 @@ footbridge 107 107 44 p jetty
 cave 96 44
 cave 96 48
 cave 90 48 width=2
+clearing 90 51 $17 the river's arm goes under the mountain here, over FFA's grass
+clearing 91 51 $17 the river's arm goes under the mountain here, over FFA's grass
+clearing 90 50 $17 the river's arm goes under the mountain here, over FFA's grass
+clearing 91 50 $17 the river's arm goes under the mountain here, over FFA's grass
 
 hut 123 125 58 p 124
 castle 120 129 50 P 124-125 wall=7 gate=open

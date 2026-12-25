@@ -43,6 +43,10 @@ local function reader(kind, known)
                 for x = work.x, work.x1 do stage.blocked[z * 65536 + x] = true end
             end
         end
+        if kind == "doorway" then
+            -- Its dark opening is flat: who walks in is taken away before it, not behind it (love/render/outdoor_place.lua).
+            for x = work.x, work.x1 do stage.housed[work.z * 65536 + x] = work.high end
+        end
         stage.masonry[#stage.masonry + 1] = work
     end
 end

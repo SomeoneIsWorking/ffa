@@ -63,7 +63,7 @@ end
 
 -- The outline of what was drawn this frame shows through whatever stands well before it: NEAR units toward the camera, so
 -- grass round the feet does not count.
-local NEAR = 0.8
+local NEAR = 0.5
 function SpriteGpu:draw_behind(actor, anchor, projection)
     local entry, toward = self.entries[actor], projection.toward
     if not (entry and entry.mesh) then return end
