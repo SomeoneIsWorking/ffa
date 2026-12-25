@@ -1,7 +1,7 @@
 ---
 id: 278
 title: A slab of snow with trees on it stands where the snow meets the desert
-status: open
+status: fixed
 symptom: East of the ice cave's mouth a straight white strip one cell wide, with a dark edge and evenly spaced trees, runs between snow and rock.
 tags: love,stage,design
 created: 2026-12-26
@@ -19,3 +19,10 @@ right, so it reads as a wall somebody painted white, or a hole in the ground's p
 
 FFA has nothing but rock there, with one gap at row 5 to 6 that leads east to the ammonite shore. Guess: the last column of the snow's own land,
 next to the first column of the desert's.
+
+## Fixed
+
+The strip was a column of snowed crag (x 139, z 29 to 38), higher than the snow on one side and the rock on the other. It is now the bare crest of that rock,
+uneven in height and strewn with stones, without the pines (`00-northeast.stage`). FFA draws rock there.
+
+Looked at with the keys above and from the snow's south-eastern corner.

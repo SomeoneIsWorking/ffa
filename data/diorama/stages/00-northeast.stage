@@ -71,6 +71,7 @@ area k northeast-wall 9.5 $41 - rock growth=crags
 area r northeast-ridge 13.2 $41 - rock growth=crags
 area q northeast-peak 12 $41 - rock growth=crags
 area L northeast-lawn 1 $00 -  rock
+area i northeast-isle-scree 1 $41 - rock growth=rubble
 area w north-skerry 0  $41  -  rock growth=crags
 area u north-rock 3    $41  -  rock growth=crags
 
@@ -91,11 +92,11 @@ plan 1   ~~~~~~~~~~~~~o~~~~~~~~~~~~~~~~~~~~IIIIIyyyyyyyyyyyyyyyyyyy~~~~~~~~~~~~
 plan 2   ~~~~~~~~~~~~~~~~~~~~~~~~~~oo~~~~~~IIIIIIIIIIffffIIIIIffffI~~~~~~~~~~~~
 plan 3   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~IIIIIIIIIIIIIIIIIIffffIIII~~~~~~~~~~
 plan 4   ~~~~sss~~~~~~~ssss~~~~~~~~~~~~~~~~~IIIIIIIIIIIIIIfffFFFFfIII~~~~~~~~~~
-plan 5   sssssssssssssssssssssss~~~~~~~kk~~~~~~~~~IIIIIIIfFFFGGGFFIIF~~~~~~~~~~
-plan 6   sssssSSSSSSSSSSSSSSSSSSs~~~~~~kkhFf~~~~~~~IIIIIIfFFFFFIIIIIF~~~~~~~~~~
-plan 7   SSSSSSSSSSSSSSSSSSSSSSSSs~~~~AkkhhFf~~~~~~~IIIIIIFFIIIIIIIFF~~~~~~~~~~
-plan 8   SSSSSSSSSSSSSSSSSSSSSSSSSSSsAAkkhhFf~~~~~~~IIIIIIfFyyyyffFFG~~~~~~~~~~
-plan 9   SSSSSSSSSSSSSSSSSSSSSSSSSSSSAAhbbbXX~~~~~~~IIIIIIFGfffffFFGh~~~~~~~~~~
+plan 5   sssssssssssssssssssssss~~~~~~~kk~~~~~~~~~IIIIIIIfFFFGGGFFIIi~~~~~~~~~~
+plan 6   sssssSSSSSSSSSSSSSSSSSSs~~~~~~kkhFf~~~~~~~IIIIIIfFFFFFIIIIIi~~~~~~~~~~
+plan 7   SSSSSSSSSSSSSSSSSSSSSSSSs~~~~AkkhhFf~~~~~~~IIIIIIFFIIIIIIIiy~~~~~~~~~~
+plan 8   SSSSSSSSSSSSSSSSSSSSSSSSSSSsAAkkhhFf~~~~~~~IIIIIIfFyyyyyyiff~~~~~~~~~~
+plan 9   SSSSSSSSSSSSSSSSSSSSSSSSSSSSAAhbbbXX~~~~~~~IIIIIIFGfffffffFF~~~~~~~~~~
 plan 10  SSSSSSSSSSSSSSSSSScccSSSSSSSAAhXXXXX~~~~~~~IIIIIIfFfIIIIIIFG~~~~~~~~~~
 plan 11  eeSSSSSSSSSSSSSSccAAAcccccSSAAhXXXXX~~~~~~~IIIIIIIIIIIIIIIIF~~~~~~~~~~
 plan 12  ~~eSSSSSSSSSSSSSccABBcccccSSAAhXXXXX~~~~~~~~~IIIIIIIIIIIIIII~~~~~~~~~~
@@ -115,16 +116,16 @@ plan 25  ...UUUUUUUCSSSSSSSSSSSSSSSSSSCChdddddddGFfXXXX~~~~~~~~~~~~~~~~~ww~~~~~
 plan 26  ...UUUUUUUCCSSSSSSSccSSSSSCCCCCCggggggggFXXXXXXXXXXXX~~~~~~~~~~~~~~~~~
 plan 27  ..........CCSSSSSSCCCCCCCCCCCCCChhhhhhhhFXXXXXXXXXXXXXXX~~~~~~~~~~~~~~
 plan 28  ..............................CCkkkkkkkkhttXXXXXXXXXXXXXX~~~~~~~~~~~~~
-plan 29  ..............................AAkkkkkkkChtttXXXXttttXXXXXX~~~~~~~~~~~~
-plan 30  ..............................AArrrrrrrCkffttttttttttttXXX~~~~~~~~~~~~
-plan 31  ..............................AACCCSSSCCkfftttttfffftttXXX~~~~~~~~~~~~
-plan 32  ..............................CCSSSSSSSCkFFfffffFFFFfffXXX~~~~~~~~~~~~
-plan 33  ..............................SSSSSSSSSCkFppppppFGFfXXXXXX~~~~~~~~~~~~
-plan 34  ..............................SSSSSSSSSCkpp~~~~ppGFXXXXXXX~~~~~~~~~~~~
-plan 35  ..............................SSSSSSSSSCkpp~~~~pphFXXXXXX~~~~~~~~~~~~~
-plan 36  ..............................SSSSSSSSSCkpp~~~~pphGXXXXX~~~~~~~~~~~~~~
-plan 37  ..............................SSSSSSSSSChtpppppppGFtXXXX~~~~~~~~~~~~~~
-plan 38  ..............................SSSSSSSSSChtttpptttFFtttXX~~~~~~~~~~~~~~
+plan 29  ..............................AAkkkkkkkqhtttXXXXttttXXXXXX~~~~~~~~~~~~
+plan 30  ..............................AArrrrrrrrkffttttttttttttXXX~~~~~~~~~~~~
+plan 31  ..............................AACCCSSSCqkfftttttfffftttXXX~~~~~~~~~~~~
+plan 32  ..............................CCSSSSSSSqkFFfffffFFFFfffXXX~~~~~~~~~~~~
+plan 33  ..............................SSSSSSSSSrkFppppppFGFfXXXXXX~~~~~~~~~~~~
+plan 34  ..............................SSSSSSSSSrkpp~~~~ppGFXXXXXXX~~~~~~~~~~~~
+plan 35  ..............................SSSSSSSSSqkpp~~~~pphFXXXXXX~~~~~~~~~~~~~
+plan 36  ..............................SSSSSSSSSqkpp~~~~pphGXXXXX~~~~~~~~~~~~~~
+plan 37  ..............................SSSSSSSSSrhtpppppppGFtXXXX~~~~~~~~~~~~~~
+plan 38  ..............................SSSSSSSSSqhtttpptttFFtttXX~~~~~~~~~~~~~~
 plan 39  ..............................SSSSSSSSS...............................
 plan 40  ..............................SSSSSSSOO...............................
 
@@ -329,8 +330,8 @@ shell 146 26  144 27  146 27  153 28  154 28  153 34  154 35  155 35
 flowers 143 33  144 33  145 33  146 33  142 34  147 34  142 35  147 35  142 36  147 36  143 37  144 37  145 37  146 37
 # Invented: pines on the ledges and the crags, firs on the turf.
 snowpine 104 18  102 12  112 20  113 20  115 19  117 11  123 12  124 12  119 12  120 13  119 20  120 19  119 27  120 27  125 27  129 23
-snowpine 110 23  110 25  110 27  111 27  129 15  129 17  128 27  130 25  130 27  131 28  139 30  139 32  139 34  139 37
-snowpine 105 4  115 4  100 5  108 5  119 5  139 38  130 32  131 26
+snowpine 110 23  110 25  110 27  111 27  129 15  129 17  128 27  130 25  130 27  131 28
+snowpine 105 4  115 4  100 5  108 5  119 5  130 32  131 26
 tree 103 24  132 25  133 25  138 25  134 22  139 22  142 38  147 38  148 38  152 38
 # Boulders: x z size. Those round the spring stand in its edge, those at x 142 before the island's landing.
 stone 119.5 11.5 0.7  120.4 13.4 0.6  111.4 18.5 0.6  119.6 20.5 0.6  120.5 16.4 0.45  110.4 25.4 0.6  129.5 21.4 0.6  129.4 26.5 0.7
@@ -343,6 +344,8 @@ stone 143.4 36.3 0.26  144.3 36.75 0.22  145.6 36.78 0.24  146.5 36.4 0.24
 stone 146.5 1.5 0.5  152.5 5.5 0.5  150.4 9.5 0.6  159.5 9.5 0.7  154.6 9.6 0.5
 stone 142.4 8.3 0.55  142.5 9.2 0.45  141.6 8.8 0.35  140.6 7.2 0.5  148.5 13.4 0.6  151.6 13.5 0.4  135.5 6.4 0.5
 stone 140.6 15.6 0.5  147.4 20.6 0.6  148.3 21.4 0.35  152.5 17.6 0.4  157.4 18.4 0.5  152.4 20.7 0.35  155.5 21.4 0.4  158.5 31.4 0.5  157.4 36.5 0.45
+stone 159.6 5.7 0.5  158.7 7.7 0.45
+stone 139.3 32.4 0.7  139.6 35.3 0.8  139.35 36.4 0.6  139.5 38.4 0.7
 # Where the walked ground leaves FFA's collision on purpose.
 decided 136 26 the cave is entered by touching its mouth
 decided 154 4 the door is entered by touching it

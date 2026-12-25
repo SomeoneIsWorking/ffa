@@ -167,11 +167,13 @@ local function cornice(builder, work)
     end
 end
 
--- FFA's star, a disc of bronze let into the paving, in a raised ring.
-local function emblem(builder, work)
+-- FFA's star, a disc of bronze let into the paving, in a raised ring. `size` is 1 where the paving round it is its own.
+local function emblem(builder, work, size)
+    size = type(size) == "number" and size or 1
     local x, z, y = work.x + 0.5, work.z + 0.5, work.y
     local light = builder:light(x, y + 0.1, z)
     local function ring(number, inner, outer, up)
+        inner, outer = inner * size, outer * size
         for step = 0, 23 do
             local a, b = step * math.pi / 12, (step + 1) * math.pi / 12
             painted(builder, STAR, number, light, { { x + math.cos(a) * inner, y + up, z + math.sin(a) * inner }, { x + math.cos(b) * inner, y + up, z + math.sin(b) * inner },
@@ -184,7 +186,7 @@ local function emblem(builder, work)
     local points = {}
     for step = 0, 15 do
         local across, down = math.cos(step * math.pi / 8) * 0.56, math.sin(step * math.pi / 8) * 0.56
-        points[#points + 1] = { x + across, y + 0.03, z + down, 0.5 + across * 0.87, 0.5 + down * 0.87 }
+        points[#points + 1] = { x + across * size, y + 0.03, z + down * size, 0.5 + across * 0.87, 0.5 + down * 0.87 }
     end
     polygon(builder, STAR, light, points)
 end
@@ -332,11 +334,17 @@ local function shut_edge(builder, at, vertices)
     rail(proxy, { x = at.x, x1 = at.x, z = at.z, y = at.y, high = 0.85 })
 end
 
+-- The star that opens where a guardian fell: round as the others, and no wider than its one tile, which columns may stand beside.
+local OPENED = 0.67
+local function opened_star(builder, at, vertices)
+    emblem(setmetatable({ solid = vertices }, { __index = builder }), at, OPENED)
+end
+
 StageTemple.block, StageTemple.plate, StageTemple.slab, StageTemple.STONE, StageTemple.BRICK = block, plate, slab, STONE, BRICK
 StageTemple.MODELS = { pillar = pillar, entablature = entablature, rail = rail, cornice = cornice, emblem = emblem, lattice = lattice, pilaster = pilaster,
     doorway = doorway, pennon = pennon, window = window, stairhead = stairhead, steps = steps }
 StageTemple.GROWTHS = { marble = marble, chequer = chequer }
-StageTemple.CHANGED = { [0x2F] = shut_edge }
+StageTemple.CHANGED = { [0x2F] = shut_edge, [STAR] = opened_star }
 StageTemple.HEIGHTS = {
     pillar = function(work, x, z)
         local radius = radius_of(work)

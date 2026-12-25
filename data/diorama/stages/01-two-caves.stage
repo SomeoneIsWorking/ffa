@@ -25,6 +25,7 @@ area 6 two-caves-rockm2h5     -2.5   $00  -   rock growth=bracken
 area 7 two-caves-rockm3h5     -3.5   $00  -   rock growth=bracken
 area 8 two-caves-rock9        9      $41  -   rock growth=crags
 area 9 two-caves-rock1        1      $41  -   rock growth=rubble
+area B two-caves-scree         0      $41  -   rock growth=rubble
 area A two-caves-rock2h5      2.5    $41  -   rock growth=rubble
 
 plan -9  18888888888888888888888888881121
@@ -40,9 +41,9 @@ plan 0   33332222222222333333223333333444
 plan 1   33332222333223333333333333344444
 plan 2   44333233333333339gg3333222444444
 plan 3   444433333333333AA9gg332224444444
-plan 4   4444433222333ggg99gg332224444444
-plan 5   444444222333gggg9gg9333222444444
-plan 6   4444442555556ggggggg333222444444
+plan 4   4444433222333ggg99gg932224444444
+plan 5   444444222333gggg9ggB9A3222444444
+plan 6   4444442555556gggggggBA3222444444
 plan 7   44444455566666555555533522556444
 plan 8   54444566666676666556655552666654
 plan 9   65555566666777666666655655666664

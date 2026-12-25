@@ -87,6 +87,7 @@ area A northwest-rock-11  11    $41  -  rock growth=crags
 area B northwest-rock-13  13    $41  -  rock growth=crags
 area C northwest-rock-15  15    $41  -  rock growth=crags
 area E northwest-rock-17  17    $41  -  rock growth=crags
+area z northwest-scree-17 17   $41  -  rock growth=rubble
 area N northwest-rock-18  18    $41  -  rock growth=crags
 area F northwest-rock-20  20    $41  -  rock growth=crags
 area H northwest-rock-21  21    $41  -  rock growth=crags
@@ -122,17 +123,17 @@ plan 12  ~~~~~~~~~~MMMMMMMMMPQRSUG55GGG1bbb~~~~b49BBB~~~~~~~~~~~~~~~~~~~~~~9BCC
 plan 13  ~~~~~~~~~~222MMMMMMPQR44477555110bbbb01AEDDDD~~~~~~~~~~~~~~~~~~~~~DDDH
 plan 14  ~~~~~~~~~~~~0MMMMMM33455699765520000112ABDDDDDDDDDDDDDD~~~~~~~~DDDDDDJ
 plan 15  ~~~~~~~~~~~~~MMMMM244598899888841000113ANDDDDDDDDDDDDDDDDDDDDDDDDDDDDJ
-plan 16  ~~~~~~~~~~~~~MMMMM45569978888885ffffff4ENDDDDDDNNDDDDDDDDDDDDDDDDDDNNJ
-plan 17  ~~~~~~~~~~~~~2MMMM556665444468A7ffffff5EFNNDDDNFFNNNDDDDNNDDDDDDDDDFFJ
-plan 18  ~~~~~~~~~~~~~~2MMM333341pppp48A8ffffff7EFFFNlNFFFFFFNDDNFFNNNNDDDNNHHJ
-plan 19  ~~~~~~~~~~~~~~~~~~~~~~~~ppppp8A9hhhhhh9EIHHFlFFIIHFFFDDFHHFFFNDDDFFIIJ
-plan 20  ~~~~~~~~~~~~~~~~~~~~~~~~ppppp8AAhhhhhhAEIIIFlNFIyyIHNDDDDDDDDDDDNHHJJJ
-plan 21  ~~~~~~~~~~~~~ppppppppppppppp1AAAhhhhhhBEIIIFtFFyyyFNDDDDDDDDDDNNFIIJJJ
-plan 22  ~~~~~~~~~~~dbppppp00000000001AAAjjjjjjBEIIIFtNFIyyFDDDDDDDDNNNNFHJIKKJ
-plan 23  ~~~~~~~~~~~dbbpppp1eeee111212AAAjjjjjjBEIwwFtNNFyyFDDDDDDDDFFFFHIJJKKJ
-plan 24  ~~~~~~~~~~~dbbpppp133331p1335iABjjjjjjClwwwFuuuuHIHDDDDDDDDHHHHIJJKKJJ
-plan 25  ~~~~~~~~~~~dbbppppp333pppppp5iABllllllllwwwFuuuuHIINDDDDDDNHIIHHJJJJJJ
-plan 26  ~~~~~~~~~~~dbppppppppppppppppiABkkllllllwwwFuuuuHIHNNDNNNNFHHHHHOOOOOI
+plan 16  ~~~~~~~~~~~~~MMMMM45569978888885ffffff4ENDDDDDDzzDDDDDDDDDDDDDDDDDDzzJ
+plan 17  ~~~~~~~~~~~~~2MMMM556665444468A7ffffff5EFzzDDDzNNzzzDDDDzzDDDDDDDDDNNJ
+plan 18  ~~~~~~~~~~~~~~2MMM333341pppp48A8ffffff7EFNNzlzNFFNNNzDDzzzzzzzDDDzzFFJ
+plan 19  ~~~~~~~~~~~~~~~~~~~~~~~~ppppp8A9hhhhhh9EIFFNlNFHHFFFNDDNNNNNNNDDDNNHHJ
+plan 20  ~~~~~~~~~~~~~~~~~~~~~~~~ppppp8AAhhhhhhAEIHHFlNFIwwHHNDDDDDDDDDDDzFFIIJ
+plan 21  ~~~~~~~~~~~~~ppppppppppppppp1AAAhhhhhhBEIIIFtFFyyyFNDDDDDDDDDDzzNHHJJJ
+plan 22  ~~~~~~~~~~~dbppppp00000000001AAAjjjjjjBEIIIFtNFIyyFDDDDDDDDzzzNNFIIKKJ
+plan 23  ~~~~~~~~~~~dbbpppp1eeee111212AAAjjjjjjBEIwwFtNNFyyFDDDDDDDDNNNFFHJJKKJ
+plan 24  ~~~~~~~~~~~dbbpppp133331p1335iABjjjjjjClwwwFuuuuHIHDDDDDDDDFFFHHIJKKJJ
+plan 25  ~~~~~~~~~~~dbbppppp333pppppp5iABllllllllwwwFuuuuHIINDDDDDDzHHHHHJJJJJJ
+plan 26  ~~~~~~~~~~~dbppppppppppppppppiABkkllllllwwwFuuuuHIHzzDzzzzNHHHHHOOOOOI
 plan 27  ~~~~~~12~~~dbpppppp00ppppppppiiA99kkkkllwvvvvvvvv.....................
 plan 28  ~~~~~~11~~~dbppppp122ppppppppiiA999999klHvvvvvvvv.....................
 plan 29  ~~~~~~~~~~~dbpp0012441pppppp15iihhgggg9BHvvvvvvvv.....................
@@ -241,64 +242,64 @@ plan 131 ~~~~~~~~~~............................................................
 plan 132 ~~~~~~~~~~............................................................
 
 # Angled edges: the named corner of the cell belongs to the other area. The coast first, then the crags and terraces.
-wedge 28 -4 ne ~ 27 -3 sw ~ 20 -2 nw ~ 21 -1 se ~ 5 2 sw M
-wedge 26 2 nw ~ 28 2 nw 5 30 2 ne ~ 17 3 sw G 26 3 nw 5 27 3 nw 6
-wedge 28 3 nw 9 26 4 nw 6 31 4 ne 3 32 4 ne ~ 26 5 sw 4 27 5 sw 7
-wedge 29 5 sw A 4 6 nw M 6 6 ne M 9 6 nw P 12 6 ne S 20 6 se 3
-wedge 26 6 sw 2 27 6 sw 5 28 6 sw 9 30 6 sw A 58 6 se A 59 6 nw ~
-wedge 6 7 ne 2 7 7 ne M 9 7 nw 3 15 7 ne G 21 7 se 2 26 7 sw ~ 27 7 sw 2 28 7 sw 5
-wedge 29 7 sw 9 32 7 ne 3 33 7 sw B 57 7 nw ~ 58 7 nw 9 59 7 nw A 6 8 se 4 7 8 ne 2 9 8 sw P
-wedge 14 8 ne 6 15 8 ne 5 21 8 se 0 28 8 sw b 29 8 sw 5 30 8 sw 8 33 8 ne ~ 57 8 nw 9 58 8 nw A
-wedge 5 9 sw M 7 9 se M 12 9 sw S 13 9 sw 6 14 9 se 6 15 9 se G 20 9 se 2
-wedge 21 9 se b 23 9 nw 0 29 9 sw 4 1 10 se M 20 10 se 1 29 10 sw 3
-wedge 56 10 nw ~ 57 10 nw A 58 10 nw B 23 11 sw b 15 12 nw G 16 12 ne G
-wedge 24 12 sw b 27 12 se 0 29 12 nw 3 30 12 nw 8 12 13 nw S 15 13 nw 5
-wedge 16 13 ne 5 19 13 ne G 21 13 ne 0 22 13 ne b 27 13 nw b 28 13 nw 0 29 13 nw 4 35 13 sw D 55 13 se D
-wedge 59 13 nw D 2 14 sw ~ 9 14 nw P 12 14 nw 4 15 14 nw 7 16 14 ne 7 17 14 ne 6 18 14 ne 5 20 14 ne 2
-wedge 21 14 ne 1 26 14 nw 0 45 14 sw D 52 14 se D 59 14 nw H 8 15 nw M 9 15 nw 2 12 15 nw 5 20 15 ne 5
-wedge 21 15 ne 2 22 15 ne 0 12 16 sw 6 13 16 se 7 15 16 sw 7 21 16 ne 4 29 16 nw A 37 16 nw D 38 16 ne D
-wedge 57 16 nw D 3 17 sw ~ 8 17 sw M 10 17 sw 5 12 17 se 5 13 17 se 4 18 17 sw 4 20 17 nw 8
-wedge 28 17 nw 4 30 17 nw N 32 17 ne D 36 17 nw D 37 17 nw N 38 17 ne N 41 17 ne D 46 17 nw D
-wedge 47 17 ne D 57 17 nw N 3 18 ne 2 4 18 sw ~ 13 18 se p 18 18 sw p 28 18 nw 5
-wedge 33 18 ne D 35 18 nw D 36 18 nw N 41 18 ne N 42 18 ne D 45 18 nw D 46 18 nw N
-wedge 47 18 ne N 51 18 ne D 55 18 nw D 57 18 nw F 28 19 nw 7 30 19 nw F 37 19 nw F 39 19 ne F
-wedge 50 19 se N 51 19 se D 55 19 nw N 57 19 nw H 13 20 se p 28 20 nw 9 42 20 se D 54 20 nw D 55 20 nw F
-wedge 57 20 nw I 2 21 se b 18 21 nw p 19 21 nw 8 28 21 nw A 41 21 se D 52 21 nw D 54 21 nw N 55 21 nw H
-wedge 1 22 nw ~ 8 22 nw p 32 22 se w 36 22 sw N 37 22 sw F 49 22 nw D 53 22 nw N 55 22 nw I 8 23 nw 0
-wedge 9 23 nw 1 12 23 ne 1 16 23 nw 1 18 23 nw 1 19 23 sw i 37 23 sw u 38 23 sw H 49 23 nw N 53 23 nw F
-wedge 54 23 nw H 58 23 se J 8 24 sw p 9 24 nw e 13 24 se p 15 24 sw p 16 24 sw 1 28 24 nw B 40 24 ne F
-wedge 49 24 nw F 54 24 nw I 57 24 se J 9 25 sw p 11 25 se p 18 25 sw p 41 25 ne D 48 25 nw D 54 25 sw O
-wedge 20 26 sw i 21 26 sw A 24 26 sw k 32 26 se v 38 26 sw v 42 26 ne D 44 26 nw D -4 27 nw ~ 9 27 nw p
-wedge 10 27 ne p 24 27 sw 9 28 27 sw k -4 28 sw ~ -3 28 se ~ 8 28 nw p 9 28 nw 1 10 28 ne 0 19 28 sw 5
-wedge 28 28 sw 9 29 28 sw B 1 29 sw ~ 5 29 nw p 7 29 nw 0 8 29 nw 1 9 29 nw 3 10 29 ne 2 11 29 ne p
-wedge 18 29 nw p 23 29 se c 2 30 nw b 5 30 nw 0 6 30 nw 1 8 30 nw 3 10 30 ne 4
-wedge 12 30 ne 0 13 30 ne p 20 30 sw 5 21 30 se 6 22 30 se c 28 30 sw c 2 31 nw 0 3 31 nw 1
-wedge 10 31 ne 6 18 31 sw p 0 32 ne 1 1 32 sw ~ 2 32 sw 0 4 32 se p 8 32 sw p 9 32 sw 7 10 32 se 5
-wedge 11 32 se p 19 32 sw 2 29 32 sw 9 10 33 se 2 20 33 sw 2 21 33 se 4 24 33 se 1 26 33 sw 1 38 33 nw x
-wedge 1 34 nw ~ 10 34 se p 13 34 nw p 16 34 ne p 19 34 sw p 20 34 se p 24 34 se p 26 34 sw p 28 34 sw 1
-wedge 13 35 sw p 16 35 se p 32 35 ne x 36 35 nw x 1 37 sw ~ 3 37 nw b 4 37 ne p 9 37 nw p 10 37 ne p
-wedge 19 37 nw p 29 37 nw 9 30 37 nw I 32 37 ne I 36 37 nw I 1 38 ne d 2 38 nw b 3 38 nw 0 4 38 ne 0
-wedge 9 38 nw 0 11 38 ne 0 12 38 ne p 14 38 nw p 15 38 ne 0 16 38 ne p 18 38 nw p 29 38 nw B 1 39 se 1
-wedge 3 39 nw 1 4 39 ne 2 5 39 ne 1 8 39 nw 1 9 39 nw 2 10 39 ne 2 11 39 ne 1 12 39 ne 0 14 39 nw 1
-wedge 15 39 ne 1 16 39 ne 0 18 39 nw 1 19 39 nw 2 20 39 ne 1 29 39 nw C 3 40 sw d 5 40 se p 8 40 sw p
-wedge 11 40 ne 2 14 40 sw p 19 40 nw 3 20 40 ne 4 1 41 se ~ 2 41 nw d 4 41 sw ~ 9 41 sw p 10 41 sw 2
-wedge 11 41 se 1 12 41 se p 20 41 nw 6 21 41 ne 4 28 41 nw 4 4 42 ne d 4 43 se p 26 43 nw q 28 43 nw i
-wedge 29 43 sw E -6 44 nw ~ 3 44 se b 9 44 nw p 10 44 ne p 19 44 sw 2 20 44 sw g 26 44 sw q 28 44 sw i
-wedge 29 44 sw 9 -5 45 se ~ 2 45 nw ~ 8 45 nw p 9 45 nw 1 10 45 ne 0 15 45 nw p 16 45 ne p 5 46 nw p
-wedge 6 46 nw 0 8 46 nw 1 10 46 ne 2 11 46 ne p 13 46 nw p 14 46 nw 0 15 46 ne 0 5 47 sw p 6 47 sw 0
-wedge 13 47 sw p 14 47 sw 0 15 47 se 0 16 47 se p 19 47 sw 1 20 47 sw e 7 48 sw p 8 48 sw 1 9 48 sw 2
-wedge 23 48 se 0 25 48 sw 0 28 48 sw 1 9 49 sw p 19 49 sw 0 20 49 sw 1 22 49 se 0 23 49 se p 28 49 sw p
-wedge 29 49 sw 2 2 50 sw ~ 19 50 sw p 20 50 sw 0 21 50 se 0 22 50 se p 2 51 ne d 29 51 sw 1 3 52 ne p
-wedge 5 53 ne p 10 53 ne p 14 53 nw p 15 53 ne p 19 53 nw p 20 53 ne p 25 53 nw p 26 53 ne p 6 54 nw p
-wedge 7 54 nw 0 9 54 nw 2 10 54 ne 1 11 54 ne p 13 54 nw p 14 54 nw 1 15 54 ne 0 19 54 nw 0 21 54 ne 0
-wedge 24 54 nw 0 25 54 nw 1 26 54 ne 1 27 54 ne 0 29 54 nw 1 6 55 nw 0 7 55 nw 1 10 55 ne 3 11 55 ne 1
-wedge 25 55 sw 1 26 55 se 1 28 55 nw 1 29 55 nw 2 5 56 se 1 6 56 nw 1 7 56 nw 2 9 56 nw 5 10 56 ne 4
-wedge 11 56 se 1 13 56 sw p 15 56 se p 19 56 sw 0 21 56 se s 27 56 sw s 28 56 sw 1 29 56 sw 2 0 57 nw ~
-wedge 4 57 nw ~ 5 57 nw 0 6 57 nw 2 7 57 nw 3 9 57 nw 6 10 57 ne 6 11 57 se p 19 57 sw s 20 57 se s
-wedge 28 57 sw s 1 58 se ~ 4 58 nw 0 5 58 nw 1 6 58 nw 3 10 58 ne 7 4 59 nw 1 5 59 nw 3 10 59 se 6
-wedge 19 59 ne s 23 59 nw s 25 59 ne s 29 59 sw 1 10 60 se 5 20 60 ne s 23 60 sw s 25 60 se s 10 61 se 4
-wedge 11 61 ne 0 19 61 nw 0 20 61 ne 0 21 61 ne s 26 61 nw s 13 62 ne 0 18 62 nw 0 21 62 ne 0 -7 70 nw ~
-wedge -7 71 sw ~ -6 71 se ~ -5 97 nw ~ -4 98 se ~ -8 118 nw ~ -7 118 ne ~ -7 119 se ~
+wedge 28 -4 ne ~  27 -3 sw ~  20 -2 nw ~  21 -1 se ~  5 2 sw M
+wedge 26 2 nw ~  28 2 nw 5  30 2 ne ~  17 3 sw G  26 3 nw 5  27 3 nw 6
+wedge 28 3 nw 9  26 4 nw 6  31 4 ne 3  32 4 ne ~  26 5 sw 4  27 5 sw 7
+wedge 29 5 sw A  4 6 nw M  6 6 ne M  9 6 nw P  12 6 ne S  20 6 se 3
+wedge 26 6 sw 2  27 6 sw 5  28 6 sw 9  30 6 sw A  58 6 se A  59 6 nw ~
+wedge 6 7 ne 2  7 7 ne M  9 7 nw 3  15 7 ne G  21 7 se 2  26 7 sw ~  27 7 sw 2  28 7 sw 5
+wedge 29 7 sw 9  32 7 ne 3  33 7 sw B  57 7 nw ~  58 7 nw 9  59 7 nw A  6 8 se 4  7 8 ne 2  9 8 sw P
+wedge 14 8 ne 6  15 8 ne 5  21 8 se 0  28 8 sw b  29 8 sw 5  30 8 sw 8  33 8 ne ~  57 8 nw 9  58 8 nw A
+wedge 5 9 sw M  7 9 se M  12 9 sw S  13 9 sw 6  14 9 se 6  15 9 se G  20 9 se 2
+wedge 21 9 se b  23 9 nw 0  29 9 sw 4  1 10 se M  20 10 se 1  29 10 sw 3
+wedge 56 10 nw ~  57 10 nw A  58 10 nw B  23 11 sw b  15 12 nw G  16 12 ne G
+wedge 24 12 sw b  27 12 se 0  29 12 nw 3  30 12 nw 8  12 13 nw S  15 13 nw 5
+wedge 16 13 ne 5  19 13 ne G  21 13 ne 0  22 13 ne b  27 13 nw b  28 13 nw 0  29 13 nw 4  35 13 sw D  55 13 se D
+wedge 59 13 nw D  2 14 sw ~  9 14 nw P  12 14 nw 4  15 14 nw 7  16 14 ne 7  17 14 ne 6  18 14 ne 5  20 14 ne 2
+wedge 21 14 ne 1  26 14 nw 0  45 14 sw D  52 14 se D  59 14 nw H  8 15 nw M  9 15 nw 2  12 15 nw 5  20 15 ne 5
+wedge 21 15 ne 2  22 15 ne 0  12 16 sw 6  13 16 se 7  15 16 sw 7  21 16 ne 4  29 16 nw A  37 16 nw D  38 16 ne D
+wedge 57 16 nw D  3 17 sw ~  8 17 sw M  10 17 sw 5  12 17 se 5  13 17 se 4  18 17 sw 4  20 17 nw 8
+wedge 28 17 nw 4  30 17 nw N  32 17 ne D  36 17 nw D  41 17 ne D  46 17 nw D
+wedge 47 17 ne D  3 18 ne 2  4 18 sw ~  13 18 se p  18 18 sw p  28 18 nw 5
+wedge 33 18 ne D  35 18 nw D  42 18 ne D  45 18 nw D
+wedge 51 18 ne D  55 18 nw D  28 19 nw 7  30 19 nw F  37 19 nw F
+wedge 51 19 se D  13 20 se p  28 20 nw 9  42 20 se D  54 20 nw D
+wedge 2 21 se b  18 21 nw p  19 21 nw 8  28 21 nw A  41 21 se D  52 21 nw D
+wedge 1 22 nw ~  8 22 nw p  32 22 se w  36 22 sw N  37 22 sw F  49 22 nw D  8 23 nw 0
+wedge 9 23 nw 1  12 23 ne 1  16 23 nw 1  18 23 nw 1  19 23 sw i  37 23 sw u  38 23 sw H
+wedge 58 23 se J  8 24 sw p  9 24 nw e  13 24 se p  15 24 sw p  16 24 sw 1  28 24 nw B  40 24 ne F
+wedge 57 24 se J  9 25 sw p  11 25 se p  18 25 sw p  41 25 ne D  48 25 nw D  54 25 sw O
+wedge 20 26 sw i  21 26 sw A  24 26 sw k  32 26 se v  38 26 sw v  42 26 ne D  44 26 nw D  -4 27 nw ~  9 27 nw p
+wedge 10 27 ne p  24 27 sw 9  28 27 sw k  -4 28 sw ~  -3 28 se ~  8 28 nw p  9 28 nw 1  10 28 ne 0  19 28 sw 5
+wedge 28 28 sw 9  29 28 sw B  1 29 sw ~  5 29 nw p  7 29 nw 0  8 29 nw 1  9 29 nw 3  10 29 ne 2  11 29 ne p
+wedge 18 29 nw p  23 29 se c  2 30 nw b  5 30 nw 0  6 30 nw 1  8 30 nw 3  10 30 ne 4
+wedge 12 30 ne 0  13 30 ne p  20 30 sw 5  21 30 se 6  22 30 se c  28 30 sw c  2 31 nw 0  3 31 nw 1
+wedge 10 31 ne 6  18 31 sw p  0 32 ne 1  1 32 sw ~  2 32 sw 0  4 32 se p  8 32 sw p  9 32 sw 7  10 32 se 5
+wedge 11 32 se p  19 32 sw 2  29 32 sw 9  10 33 se 2  20 33 sw 2  21 33 se 4  24 33 se 1  26 33 sw 1  38 33 nw x
+wedge 1 34 nw ~  10 34 se p  13 34 nw p  16 34 ne p  19 34 sw p  20 34 se p  24 34 se p  26 34 sw p  28 34 sw 1
+wedge 13 35 sw p  16 35 se p  32 35 ne x  36 35 nw x  1 37 sw ~  3 37 nw b  4 37 ne p  9 37 nw p  10 37 ne p
+wedge 19 37 nw p  29 37 nw 9  30 37 nw I  32 37 ne I  36 37 nw I  1 38 ne d  2 38 nw b  3 38 nw 0  4 38 ne 0
+wedge 9 38 nw 0  11 38 ne 0  12 38 ne p  14 38 nw p  15 38 ne 0  16 38 ne p  18 38 nw p  29 38 nw B  1 39 se 1
+wedge 3 39 nw 1  4 39 ne 2  5 39 ne 1  8 39 nw 1  9 39 nw 2  10 39 ne 2  11 39 ne 1  12 39 ne 0  14 39 nw 1
+wedge 15 39 ne 1  16 39 ne 0  18 39 nw 1  19 39 nw 2  20 39 ne 1  29 39 nw C  3 40 sw d  5 40 se p  8 40 sw p
+wedge 11 40 ne 2  14 40 sw p  19 40 nw 3  20 40 ne 4  1 41 se ~  2 41 nw d  4 41 sw ~  9 41 sw p  10 41 sw 2
+wedge 11 41 se 1  12 41 se p  20 41 nw 6  21 41 ne 4  28 41 nw 4  4 42 ne d  4 43 se p  26 43 nw q  28 43 nw i
+wedge 29 43 sw E  -6 44 nw ~  3 44 se b  9 44 nw p  10 44 ne p  19 44 sw 2  20 44 sw g  26 44 sw q  28 44 sw i
+wedge 29 44 sw 9  -5 45 se ~  2 45 nw ~  8 45 nw p  9 45 nw 1  10 45 ne 0  15 45 nw p  16 45 ne p  5 46 nw p
+wedge 6 46 nw 0  8 46 nw 1  10 46 ne 2  11 46 ne p  13 46 nw p  14 46 nw 0  15 46 ne 0  5 47 sw p  6 47 sw 0
+wedge 13 47 sw p  14 47 sw 0  15 47 se 0  16 47 se p  19 47 sw 1  20 47 sw e  7 48 sw p  8 48 sw 1  9 48 sw 2
+wedge 23 48 se 0  25 48 sw 0  28 48 sw 1  9 49 sw p  19 49 sw 0  20 49 sw 1  22 49 se 0  23 49 se p  28 49 sw p
+wedge 29 49 sw 2  2 50 sw ~  19 50 sw p  20 50 sw 0  21 50 se 0  22 50 se p  2 51 ne d  29 51 sw 1  3 52 ne p
+wedge 5 53 ne p  10 53 ne p  14 53 nw p  15 53 ne p  19 53 nw p  20 53 ne p  25 53 nw p  26 53 ne p  6 54 nw p
+wedge 7 54 nw 0  9 54 nw 2  10 54 ne 1  11 54 ne p  13 54 nw p  14 54 nw 1  15 54 ne 0  19 54 nw 0  21 54 ne 0
+wedge 24 54 nw 0  25 54 nw 1  26 54 ne 1  27 54 ne 0  29 54 nw 1  6 55 nw 0  7 55 nw 1  10 55 ne 3  11 55 ne 1
+wedge 25 55 sw 1  26 55 se 1  28 55 nw 1  29 55 nw 2  5 56 se 1  6 56 nw 1  7 56 nw 2  9 56 nw 5  10 56 ne 4
+wedge 11 56 se 1  13 56 sw p  15 56 se p  19 56 sw 0  21 56 se s  27 56 sw s  28 56 sw 1  29 56 sw 2  0 57 nw ~
+wedge 4 57 nw ~  5 57 nw 0  6 57 nw 2  7 57 nw 3  9 57 nw 6  10 57 ne 6  11 57 se p  19 57 sw s  20 57 se s
+wedge 28 57 sw s  1 58 se ~  4 58 nw 0  5 58 nw 1  6 58 nw 3  10 58 ne 7  4 59 nw 1  5 59 nw 3  10 59 se 6
+wedge 19 59 ne s  23 59 nw s  25 59 ne s  29 59 sw 1  10 60 se 5  20 60 ne s  23 60 sw s  25 60 se s  10 61 se 4
+wedge 11 61 ne 0  19 61 nw 0  20 61 ne 0  21 61 ne s  26 61 nw s  13 62 ne 0  18 62 nw 0  21 62 ne 0  -7 70 nw ~
+wedge -7 71 sw ~  -6 71 se ~  -5 97 nw ~  -4 98 se ~  -8 118 nw ~  -7 118 ne ~  -7 119 se ~
 
 # Climbs: x, z of the cell on top, and the areas they join.
 climb stairs 22 4 G b depth=4    # 5, down to the cove
@@ -350,6 +351,7 @@ stone 40.4 -5.5 1  41.3 -4.9 0.6  46.6 2.4 0.9  47.4 3.2 0.5  38.5 5.4 0.7
 stone 13.4 17.6 0.5  26.5 15.6 0.6  27.5 13.5 0.5  28.4 17.5 0.6  22.4 29.6 0.5  28.4 29.4 0.5  32.5 26.4 0.6  36.6 34.6 0.7  32.4 35.5 0.6  52.4 25.5 0.7  59.4 25.4 0.6
 stone 20.5 32.5 0.5  26.5 48.4 0.4  22.6 48.6 0.5  6.5 31.5 0.6  4.4 32.4 0.5  27.6 56.5 0.5  13.5 55.6 0.4
 stone -3.5 66.4 1  -2.6 67.1 0.5  -8.5 78.5 0.9  -2.5 84.4 0.8  -7.4 90.5 1.1  -6.5 91.2 0.6  -3.4 104.5 0.9  -8.5 109.4 1  -4.5 114.5 0.7  -2.5 125.4 1  -7.5 128.5 0.8
+stone 46.35 17.8 0.4  46.8 17.55 0.6  47.25 17.6 0.5  47.6 17.85 0.4  46.8 18.4 0.5  48.3 18.35 0.45  49.4 18.3 0.6  50.4 18.35 0.45
 
 # Where the walked ground leaves FFA's collision on purpose: picture x and row, and why.
 decided 3 3 the hut's door is its front

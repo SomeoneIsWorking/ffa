@@ -54,7 +54,8 @@ StageGeometry.CUTOUTS = { PICTURES.door }
 StageGeometry.LIGHTENED = { PICTURES.rock, PICTURES.tree, PICTURES.bush }
 -- One picture pixel of dark outline along rock's edge above a drop, lifted off the top it lies on.
 local OUTLINE, OUTLINE_LIFT = 1 / 16, 1 / 256
-local HEM = 1 / 16
+-- How deep the hem of the round world sinks, and how far it runs out for its depth.
+local HEM, HEM_RUN = 1 / 24, 8
 -- The row of a picture a brink is lined with.
 local BRINK_ROW = 10.5 / 16
 
@@ -359,10 +360,11 @@ function Builder:outline(area, x0, z0, x1, z1)
     corner(x0, z0); corner(x1, z1 - OUTLINE); corner(x0, z0 - OUTLINE)
 end
 
--- Over the edge of the round overworld the ground goes on a hair lower (love/world/round_world.lua): its last row hangs down that far.
+-- Over the edge of the round overworld the ground goes on a hair lower (love/world/round_world.lua): its last row runs on over the
+-- edge and sinks into it. It lies nearly flat, since the sun would shade a hem that hangs and draw a dark line across the meadow.
 function Builder:hem(x, z, area)
     local id, light = self.atlas.light_slots[area.top] or area.top, self:light(x + 0.5, area.level, z - 0.01)
-    local function corner(along, y) self:vertex(id, x + along, y, z, along * 0.98 + 0.01, 0.97, light) end
+    local function corner(along, y) self:vertex(id, x + along, y, z + (area.level - y) * HEM_RUN, along * 0.98 + 0.01, 0.97, light) end
     local high, low = area.level, area.level - HEM
     corner(0, high); corner(1, high); corner(1, low); corner(0, high); corner(1, low); corner(0, low)
 end

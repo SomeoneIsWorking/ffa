@@ -7,13 +7,16 @@ local StageGrove = {}
 local PICTURES = StageModels.PICTURES
 local chance, painted, scaled = StageModels.chance, StageModels.painted, StageModels.scaled
 
--- A palm: a ringed trunk leaning over, a crown of feathered fronds that rise and hang, nuts under it.
-local TRUNK = { height = 1.12, rings = 6, foot = 0.105, crown = 0.06, lean = 0.3 }
-local FRONDS, FROND_REACH = 9, 0.7
+-- A palm: a ringed trunk leaning over, a crown of feathered fronds that rise and hang, nuts under it. FFA draws one small palm to a
+-- tile, so the crown keeps over its own cell: fronds over the next one would cut whoever stands there to pieces.
+local TRUNK = { height = 0.92, rings = 6, foot = 0.085, crown = 0.05, lean = 0.12 }
+local FRONDS, FROND_REACH = 9, 0.47
+-- Where in its cell a palm stands, counted from the north, and how much shorter its fronds are toward north and south.
+local STAND, DEEP = 0.4, 0.85
 -- A frond's rib from the crown out: { part of its reach, height over the crown, half width of its leaflets }.
-local RIB = { { 0, 0, 0.05 }, { 0.26, 0.16, 0.2 }, { 0.52, 0.17, 0.24 }, { 0.78, 0.02, 0.19 }, { 1, -0.25, 0 } }
+local RIB = { { 0, 0, 0.04 }, { 0.26, 0.13, 0.14 }, { 0.52, 0.13, 0.17 }, { 0.78, 0, 0.13 }, { 1, -0.2, 0 } }
 -- How far the leaflets hang below the rib, and how far the wind moves a frond's tip.
-local HANG, SWAY = 0.13, 0.4
+local HANG, SWAY = 0.1, 0.25
 
 local function trunk(builder, light, x, z, ground, lean, size, vertices)
     local crown_x, crown_y
@@ -38,7 +41,7 @@ local function trunk(builder, light, x, z, ground, lean, size, vertices)
 end
 
 local function frond(builder, light, x, y, z, angle, size, vertices)
-    local out_x, out_z = math.cos(angle), math.sin(angle)
+    local out_x, out_z = math.cos(angle), math.sin(angle) * DEEP
     local function rib(at)
         local point = RIB[at]
         return x + out_x * point[1] * FROND_REACH * size, y + point[2] * size, z + out_z * point[1] * FROND_REACH * size, point[3] * size,
@@ -75,18 +78,18 @@ end
 function StageGrove.palm(builder, plant, vertices)
     local size, ground = 0.94 + 0.22 * chance(plant.x, plant.z, 31), plant.y
     local lean = (chance(plant.x, plant.z, 32) - 0.5) * 2 * TRUNK.lean
-    local x, z = plant.x + 0.5 - lean * 0.6, plant.z + 0.6
+    local x, z = plant.x + 0.5 - lean, plant.z + STAND
     local light = builder:light(plant.x + 0.5, ground + 1, plant.z + 0.9)
     local crown_x, crown_y = trunk(builder, light, x, z, ground, lean, size, vertices)
     for nut = -1, 1 do
-        local nx, ny = crown_x + nut * 0.075, crown_y - 0.05 - 0.03 * (nut % 2)
+        local nx, ny = crown_x + nut * 0.06, crown_y - 0.05 - 0.03 * (nut % 2)
         painted(builder, PICTURES.wall, 3, light, { { nx - 0.05, ny, z + 0.05 }, { nx, ny - 0.055, z + 0.05 }, { nx + 0.05, ny, z + 0.05 },
             { nx, ny + 0.055, z + 0.05 } }, vertices)
     end
     local turn = chance(plant.x, plant.z, 33) * math.pi
     for index = 0, FRONDS - 1 do
         frond(builder, light, crown_x, crown_y, z, turn + index * 2 * math.pi / FRONDS + 0.2 * (chance(plant.x + index, plant.z, 34) - 0.5),
-            size * (0.88 + 0.2 * chance(plant.x + index, plant.z, 35)), vertices)
+            size * (0.86 + 0.14 * chance(plant.x + index, plant.z, 35)), vertices)
     end
 end
 

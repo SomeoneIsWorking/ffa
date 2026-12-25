@@ -122,11 +122,11 @@ parapet 72 9 74 9 s  77 8 78 8 s
 
 # The Tree, and the old giants.
 giant 55 3 2.5 12 crown=8
-giant 60 12.2 1.75 4.6 crown=3
-giant 49.4 13 1.7 4.2 crown=3
-giant 69.4 19.6 1.55 4.2 crown=3
-giant 69.6 27.6 1.8 4.6 crown=3
-giant 79.9 28.4 1.7 4.4 crown=3
+giant 60.3 12 1.75 4.3 crown=2.2
+giant 48.5 13 1.7 4.2 crown=2.4
+giant 68.6 19.6 1.55 4.2 crown=2.4
+giant 69.2 27.6 1.8 4.6 crown=2.4
+giant 80.8 28.4 1.7 4.4 crown=2.4
 
 # FFA's firs and hedges.
 tree 65 2  66 2  67 2  68 2  69 2  70 2  71 2  72 2  73 2  74 2  69 3  70 3  70 5  70 6

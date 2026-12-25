@@ -1,7 +1,7 @@
 ---
 id: 273
 title: More open ground where the rock in front hides the hero and creatures
-status: open
+status: fixed
 symptom: In five places that 0237 does not list, a hero on open ground shows only as an outline or a head, and creatures vanish.
 tags: love,stage,design
 created: 2026-12-26
@@ -26,3 +26,16 @@ None of these rooms is in the list left in 0237. FFA's own rooms show bare groun
 The shore of (15,0) is the worst: it is the straight way from the boss's cave, and what attacks there is not seen.
 
 2026-12-26: outdoors, creatures and people that something hides now show as an outline, as the hero does. The ground itself is being reshaped.
+
+## Fixed
+
+The rock south of each walk now begins with a row of broken stone level with the walk and rises behind it, so it hides no more than a hero's feet at the
+very edge. What is walked is unchanged.
+
+- 00 (15,0): the ridge between the shore and the hut of the next room steps from 1 over 1.6 and 2.5 to 4 (`00-northeast.stage`).
+- 00 (3,0), (4,0) and the coast's other rocks to x 58, with the two bays south of them: level first row, then 18, 20 and up (`00-northwest.stage`).
+- 01 (7,0): the bend's eastern rock is 0 to 1 beside the path and 2.5 behind (`01-two-caves.stage`).
+- 01 (7,5): the rock on either side of the stairs is lower, and level with the path in its eastern corner (`01-cloud-ridge.stage`).
+
+Looked at with the keys above, in every place, and at (7.9,7.0) of the shrine's path: the hero is seen whole or but for his feet, and so were the creatures on
+the shore. Not changed: north of the rock with the shut door in (15,0), tiles (9 to 11,2) and (15,2) of the same shore, feet at a cell's southern edge are still covered.

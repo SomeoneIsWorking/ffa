@@ -14,9 +14,9 @@ local MAP = 0x01
 -- The rooms and tiles of the scripts' loads whose ground lies at an edge of FFA's picture: a stair, a wall the hero is thrown off
 -- (script_02c4), and both sides of the castle's gate.
 local LANDINGS = { { 0, 0, 16, 2 }, { 0, 1, 16, 12 }, { 0, 7, 2, 2 }, { 3, 6, 14, 254 }, { 4, 0, 14, 1 }, { 4, 5, 7, 12 }, { 4, 6, 7, 8 }, { 7, 5, 12, 12 } }
--- Picture cell, the tile a script puts there, and whether it shuts the cell. `flat` ones are drawn as the picture itself.
+-- Picture cell, the tile a script puts there, and whether it shuts the cell.
 local TILES = {
-    { 8, 1, 0x59, false, flat = true }, { 2, 41, 0x59, false, flat = true }, { 18, 39, 0x2F, true }, { 43, 51, 0x1F, true }, { 44, 51, 0x1F, true },
+    { 8, 1, 0x59, false }, { 2, 41, 0x59, false }, { 18, 39, 0x2F, true }, { 43, 51, 0x1F, true }, { 44, 51, 0x1F, true },
     { 44, 56, 0x6A, false, seal = true }, { 45, 56, 0x6A, false, seal = true }, { 44, 57, 0x6A, false, seal = true }, { 45, 57, 0x6A, false, seal = true },
     { 49, 61, 0x6C, true }, { 18, 58, 0x4C, false, seal = true },
 }
@@ -108,7 +108,6 @@ function Selftest.run(filesystem, rom)
         assert(changed.closed == shut, where .. (shut and " leaves its cell open" or " leaves its cell shut"))
         local more = vertices() - before
         if change.seal then assert(more <= 0, where .. " leaves standing what sealed its cell")
-        elseif change.flat then assert(more == FLAT, where .. " is not drawn on its ground")
         else assert(more > FLAT, where .. " has no model") end
     end
     assert_bridge_shows(entry, outdoor)
