@@ -101,7 +101,7 @@ local function assert_colour_scheme()
     assert(scheme:class_ramp(0x0d, "rock") == named.cavern, "cave walls are cavern")
     assert(scheme:class_ramp(0x03, "floor") == named.hearth, "interior floors are hearth")
     assert(scheme:class_ramp(0x00, nil) == named.meadow, "a picture no cell shows takes the unseen palette")
-    assert(not pcall(scheme.class_ramp, scheme, 0x00, "magma"), "a class without a palette is refused")
+    assert(not pcall(scheme.class_ramp, scheme, 0x00, "treacle"), "a class without a palette is refused")
     assert(scheme:base_ramp() == named.walnut, "the diorama base is walnut")
     assert(scheme:sprite_ramp("player") == named.hero and scheme:sprite_ramp("npc") == named.folk
         and scheme:sprite_ramp("projectile") == named.spark, "each sprite class has its palette")
