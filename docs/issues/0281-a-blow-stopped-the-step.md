@@ -18,3 +18,7 @@ Found by pressing the keys of prieR57's run of the original (plan 0196, CC BY 2.
 
 The first Jackal now loses its health on the original's ticks until the player is touched. The fights still part later on, and that is left
 so: the user does not want the original's difficulty matched tick by tick.
+
+The step that now runs out brought the story player (`tools/play_story.lua`) right up to a tree in 02 (0,6), from where its axe also killed
+the caged creature it has to freeze. It chops from half a step further back (`Skills:freeze_behind`). With that, and with the changes of
+0282 to 0284, it plays all 53 chapters to The End (chapters 1 to 12 and 47 to 53 run again on 2026-12-26).

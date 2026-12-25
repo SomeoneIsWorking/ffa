@@ -392,7 +392,16 @@ end
 function Skills:freeze_behind(x, z, tile_x, tile_y, button)
     local step, tree = Boxes.STEPS[button], self:spot(x, z, tile_x, tile_y)
     local cage = { x = tree.x + step[1], z = tree.z + step[2] }
-    if tile_word(self, x, z, tile_x, tile_y) % 8 == STUMP then self:clear_tile(x, z, tile_x, tile_y, "z", "Battle") end
+    -- From half a step back: right before the tree the axe reaches the creature too.
+    for _ = 1, 8 do
+        if tile_word(self, x, z, tile_x, tile_y) % 8 ~= STUMP then break end
+        self:walk({ x = tree.x - step[1] * 1.5, z = tree.z - step[2] * 1.5 }, 0.1)
+        self:equip("Battle")
+        self:tick(button)
+        self:tick("z")
+        for _ = 1, 60 do self:tick() end
+        self:forget()
+    end
     for _ = 1, 10 do
         self:walk({ x = tree.x - step[1], z = tree.z - step[2] }, 0.2)
         self:drink_magic()
