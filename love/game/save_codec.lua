@@ -186,7 +186,9 @@ local function validate_resume(resume)
             return failure("save name is not one to four letters")
         end
     end
-    if resume.form ~= nil and not PlayerForm.is_valid(resume.form) then return failure("save form is unknown") end
+    if resume.form ~= nil and resume.form ~= PlayerForm.MINECART and not PlayerForm.is_valid(resume.form) then
+        return failure("save form is unknown")
+    end
     if resume.music ~= nil and not is_u8(resume.music) then return failure("save music is not a byte") end
     if resume.tiles ~= nil and not valid_array(resume.tiles, 2) then
         return failure("save resume tiles must be two metatiles")

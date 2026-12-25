@@ -31,7 +31,7 @@ NPC action rows that refuse by name (`call_03_4ef0`, `npcDeathAction` and the un
 | 10 | Weapon frames other than the sword's, chain pull, attack-tile scripts | Chain Flail, Mattock | `weaponAnimations` 01:5DCD, 01:5214, 01:5203 | runs; pushing a snowman or an empty chest with it |
 | 11 | `$EC` into a room that still has live NPCs | various | `love/app/room_session.lua` | runs |
 | 12 | `$ED`/`$EE` run the exit or all-killed script | script_01a0 | 00:0E77, 00:0E7B | runs |
-| 13 | Chocobo, Chocobot, Chocoboat, minecart | Chocobo's egg | 01:5136-5195, 00:01A3-01DB | runs: the boat swims FFA's water at the stage's height (`love/world/water.lua`), and the shores turn it into the Chocobot and back; sliding is row 15 |
+| 13 | Chocobo, Chocobot, Chocoboat, minecart | Chocobo's egg | 01:5136-5195, 00:01A3-01DB | runs: the boat swims FFA's water at the stage's height (`love/world/water.lua`), and the shores turn it into the Chocobot and back; sliding is row 15; a save keeps the minecart ride, as form 4 of 00:0191 and 02:73F7 do |
 | 14 | The map screen (`$A9`, `$AC`-`$AE`) | any overworld room | 00:0D5F-1204 | runs: the menu's Map (`love/app/map_overview.lua`, `love/assets/overview.lua`), checked by `love/app/map_overview_selftest.lua` |
 | 15 | Will-charged special attacks, Lights items, ice | optional, later | `love/game/active_attack.lua` | attacks run; carrying floors take the player and NPCs along (`love/game/object_slide.lua`, `npc_slide.lua`), and a step once begun runs to the 8px grid (00:06AD); Lights items lift a script's darkness (`love/game/player_status.lua`) |
 | 16 | Screen effects: letterbox, dark, fade to white (`$B6`-`$B9`, `$BE`) | the falls, the ending | 00:0D8C, 00:1178, 00:10A7 | runs |
@@ -51,8 +51,8 @@ spawns, so 03(0,1), 04(6,2) and 0F(1,5) stop there; walked into, all three play 
 ## What stays as it is
 
 - A snowman or an empty chest pushed onto a floor switch is not tried on a real switch, and nothing stops it against another object.
-- The ride in the minecart is not in the save: a game saved during one comes back on foot. Whether FFA's menu opens there is not checked.
-- About twenty item and equipment names in the ROM's table are still Japanese and show partly as codes.
+- The ROM's table holds 27 leftover item and equipment names in Japanese, which decode to nonsense. Nobody sees them: no script gives one
+  (`sGIVE_ITEM`, `sGIVE_EQUIPMENT`) and none of the seventeen shops sells one.
 - Actions `call_03_4ef0`, `npcDeathAction` and the undefined rows refuse by name; no NPC type picks them.
 
 ## Opcodes that stop a script

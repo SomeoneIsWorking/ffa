@@ -42,7 +42,10 @@ end
 
 function SaveResume.capture(app)
     local names = app.message_controller and app.message_controller.names or {}
-    local resume = { form = app.simulation.form, music = app.audio_session and app.audio_session.song or nil,
+    local simulation = app.simulation
+    local riding = simulation.form == PlayerForm.NORMAL and simulation.script_pose == "minecart"
+    local resume = { form = riding and PlayerForm.MINECART or simulation.form,
+        music = app.audio_session and app.audio_session.song or nil,
         hero = names.hero, heroine = names.heroine }
     local room, cells = app.room_session and app.room_session.active_room, SaveResume.cells_under(app)
     if room and cells then
@@ -57,7 +60,10 @@ function SaveResume.prepare(app, snapshot)
     local resume = snapshot.resume or {}
     app.message_controller:set_names(resume.hero, resume.heroine)
     local simulation = app.simulation
-    simulation.form, simulation.script_pose = resume.form or PlayerForm.NORMAL, nil
+    -- 02:73F7 turns the saved form into its script operation; 4 becomes $A3, the minecart.
+    local riding = resume.form == PlayerForm.MINECART
+    simulation.form = not riding and resume.form or PlayerForm.NORMAL
+    simulation.script_pose = riding and "minecart" or nil
     simulation.speed = simulation.form == PlayerForm.NORMAL and 1 or 2
     simulation.out_of_view = false
     return Follower.rejoin(app, SaveResume.companion(snapshot.progression))

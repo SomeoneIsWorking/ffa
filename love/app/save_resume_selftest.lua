@@ -106,6 +106,20 @@ local function assert_mounted(app)
     assert(not SessionSnapshot.restore(app, afloat).ok, "nobody stands on water")
 end
 
+-- A ride in the minecart goes on, and a hero on foot loads on foot from within one.
+local function assert_riding(app)
+    local simulation = app.simulation
+    local afoot = saved(app)
+    simulation.script_pose = "minecart"
+    local riding = saved(app)
+    assert(riding.resume.form == "minecart", "the save knows the ride")
+    simulation.script_pose = nil
+    load_save(app, riding)
+    assert(simulation.script_pose == "minecart" and simulation.form == "normal" and simulation.speed == 1, "the ride goes on")
+    load_save(app, afoot)
+    assert(simulation.script_pose == nil and simulation.form == "normal")
+end
+
 -- The hero fights with the gear of the save, not with what a new game starts with.
 local function assert_armed(app)
     local inventory, combat = app.inventory, app.player_combat
@@ -126,8 +140,9 @@ function Selftest.run(filesystem, rom)
     Activation.finish_story(app)
     assert_armed(app)
     assert_standing(app)
+    assert_riding(app)
     assert_mounted(app)
-    print("save resume: names, song, the two tiles underfoot, the flags' companion, the mount, the boat and the gear come back")
+    print("save resume: names, song, the two tiles underfoot, the flags' companion, the minecart, the mount, the boat and the gear come back")
     return true
 end
 

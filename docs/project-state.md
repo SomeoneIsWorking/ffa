@@ -60,4 +60,4 @@ and spell the rooms use is ported (docs/plans/0193), but each was tested by itse
 2. **The user's review** — how the fights, the pacing and the camera feel, and how the places look.
 3. **Downloads** — `.github/workflows/release.yml` builds the packages for every system (docs/plans/0197); the Mac one is signed by
    nobody and has not been tried on a Mac, and there is no browser build.
-4. **Smaller gaps** — Dark's effect on the 3D places during the ending (0134), about twenty Japanese names shown partly as codes.
+4. **Smaller gaps** — Dark's effect on the 3D places during the ending (0134).
