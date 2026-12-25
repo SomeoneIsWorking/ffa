@@ -45,22 +45,22 @@ function RomSetup.new(on_ready, store)
     return setmetatable({ on_ready = on_ready, store = store or RomStore.new(), path_text = "",
         status = "Final Fantasy Adventure (USA), as a .gb file or in a ZIP.", dialog_open = false,
         ready = false, handed = love and love.system and love.system.getOS() == "Android"
-            and RomSetup.handed_path(love.filesystem.getSaveDirectory()) or nil }, RomSetup)
+            and RomSetup.handed_folder(love.filesystem.getSaveDirectory()) or nil }, RomSetup)
 end
 
--- Where a computer leaves the ROM for an Android device it sets up (tools/release/set_up_android.py): the app's own folder on the shared
--- storage. Nothing else is asked of the player then. LÖVE's save folder is /data/user/<user>/<app>/files/...
-function RomSetup.handed_path(save_directory)
+-- Where a computer leaves the ROM for an Android device it sets up (android-port's docs/remote-setup.md): `handed` in the app's own folder on
+-- the shared storage. Nothing else is asked of the player then. LÖVE's save folder is /data/user/<user>/<app>/files/...
+function RomSetup.handed_folder(save_directory)
     local user, app = tostring(save_directory):match("^/data/user/(%d+)/([^/]+)/")
     if not app then
         user, app = "0", tostring(save_directory):match("^/data/data/([^/]+)/")
     end
-    return app and ("/storage/emulated/%s/Android/data/%s/files/ffa.gb"):format(user, app) or nil
+    return app and ("/storage/emulated/%s/Android/data/%s/files/"):format(user, app) or nil
 end
 
--- The ROM a computer left, kept like a chosen one. It is removed once it is taken, which also tells the computer so.
+-- The ROM a computer left, kept like a chosen one. That its folder goes, or the reason beside it, is the computer's answer.
 function RomSetup:_take_handed()
-    local path = self.handed
+    local path = self.handed and self.handed .. "handed/ffa.gb"
     local file = path and io.open(path, "rb")
     if not file then
         return nil
@@ -69,6 +69,10 @@ function RomSetup:_take_handed()
     local result = self.store:accept_path(path)
     if result.ok then
         os.remove(path)
+        os.remove(self.handed .. "handed")
+    else
+        local reason = io.open(self.handed .. "handed.refused", "wb")
+        if reason then reason:write(result.error, "\n"); reason:close() end
     end
     return result
 end

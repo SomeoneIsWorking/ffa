@@ -52,24 +52,29 @@ local function run()
     assert(setup:keypressed("return").ok and setup.ready and callback_result.bytes == valid_rom)
 
     -- A ROM a computer left for an Android device is taken at the start, and only then removed.
-    assert(RomSetup.handed_path("/data/user/0/a.b/files/save/ffa") == "/storage/emulated/0/Android/data/a.b/files/ffa.gb")
-    assert(RomSetup.handed_path("/data/data/a.b/files/save") == "/storage/emulated/0/Android/data/a.b/files/ffa.gb")
-    assert(RomSetup.handed_path("/home/someone/.local/share/ffa") == nil)
+    assert(RomSetup.handed_folder("/data/user/0/a.b/files/save/ffa") == "/storage/emulated/0/Android/data/a.b/files/")
+    assert(RomSetup.handed_folder("/data/data/a.b/files/save") == "/storage/emulated/0/Android/data/a.b/files/")
+    assert(RomSetup.handed_folder("/home/someone/.local/share/ffa") == nil)
     local function left(accepts)
-        local path = os.tmpname()
+        local root = os.tmpname()
+        os.remove(root)
+        assert(os.execute('mkdir -p "' .. root .. '/handed"') ~= nil)
+        assert(io.open(root .. "/handed/ffa.gb", "wb")):close()
         local waiting = RomSetup.new(nil, { load = setup_store.load, accept_path = function(_, given)
             return { ok = accepts, bytes = accepts and valid_rom or nil, path = given, error = "not FFA" }
         end })
-        waiting.handed = path
-        local result = waiting:load()
-        local file = io.open(path, "rb")
-        if file then file:close(); os.remove(path) end
-        return result, waiting, file ~= nil
+        waiting.handed = root .. "/"
+        local result, reason = waiting:load(), io.open(root .. "/handed.refused", "rb")
+        local said = reason and reason:read("*l")
+        if reason then reason:close() end
+        local gone = os.rename(root .. "/handed", root .. "/handed") == nil
+        for _, name in ipairs({ "/handed/ffa.gb", "/handed", "/handed.refused", "" }) do os.remove(root .. name) end
+        return result, waiting, gone, said
     end
-    local taken, waiting, still_there = left(true)
-    assert(taken.ok and waiting.ready and not still_there)
-    taken, waiting, still_there = left(false)
-    assert(not taken.ok and not waiting.ready and still_there and waiting.status == "not FFA")
+    local taken, waiting, gone, said = left(true)
+    assert(taken.ok and waiting.ready and gone and said == nil)
+    taken, waiting, gone, said = left(false)
+    assert(not taken.ok and not waiting.ready and not gone and waiting.status == "not FFA" and said == "not FFA")
 end
 
 return { run = run }

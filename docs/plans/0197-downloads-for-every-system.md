@@ -36,18 +36,21 @@ Choosing a file with an accented name, the title, both names and the first fight
 took its window (the file chooser, Home): fixed in our fork (`Graphics::recreateSwapChain` waits for the app to be back). In the first
 arena a frame takes 18.7 ms on average and one in eight is late, so it is just short of a steady 60.
 
-## Tried as packages, 2026-12-25 (the build before issue 0257)
+## Released: 0.1.0, 2026-12-25
 
-- Windows, under Wine, as a user and from a folder named `Łukasz`: first screen, title, naming, the first fight played and won.
+The released files themselves were tried:
+
+- Windows, under Wine, as a user and from a folder named `Łukasz`: title, naming, into the first fight.
 - Linux AppImage with OpenGL: the same screens, into the first fight.
+- Android, signed, on the tablet: naming by taps, into the arena.
 - macOS: built, never started.
 
 ## Setting a device up from the PC
 
 "Agents should be able to remotely set up the games also on the phone without needing GUI" (the user).
-`tools/release/set_up_android.py DEVICE APK ROM [--start]` installs the APK and leaves the ROM in the app's own folder; the game takes it on
-its next start and removes it there. Tried on the tablet with a fresh install: a wrong file is refused with the reason on the screen, the
-right one is taken, and an update keeps it.
+The shared `android-port` does it for every game: `android_port.py set-up --serial DEVICE --package io.github.someoneisworking.ffa --apk APK
+--file ffa.gb=ROM [--start]` (its `docs/remote-setup.md`). The game takes the ROM on its next start (`love/app/rom_setup.lua`). Version 0.1.0
+looks for `files/ffa.gb` instead of `files/handed/ffa.gb`.
 
 ## Not done
 
