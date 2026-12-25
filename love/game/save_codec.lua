@@ -71,6 +71,15 @@ local function split_numbers(value, count, label)
     return result
 end
 
+-- One number for each place for gear; a save of FFA's twelve places has the rest empty.
+local function split_gear(value, label)
+    local _, commas = value:gsub(",", "")
+    local short = commas == Inventory.GUEST_EQUIPMENT_CAPACITY - 1
+    local result, problem = split_numbers(value, short and Inventory.GUEST_EQUIPMENT_CAPACITY or Inventory.EQUIPMENT_CAPACITY, label)
+    for place = #(result or {}) + 1, result and Inventory.EQUIPMENT_CAPACITY or 0 do result[place] = 0 end
+    return result, problem
+end
+
 local function validate_status(status)
     if type(status) ~= "table" or not is_u8(status.flags) or status.flags > PlayerStatus.EFFECT_MASK then
         return failure("save status flags must be an unsigned byte")
@@ -417,8 +426,7 @@ function SaveCodec.decode(encoded)
     local inventory_magic, magic_error = split_numbers(fields.inventory_magic or "", Inventory.MAGIC_CAPACITY,
         "save magic slots")
     if not inventory_magic then return failure(magic_error) end
-    local inventory_equipment, equipment_error = split_numbers(fields.inventory_equipment or "", Inventory.EQUIPMENT_CAPACITY,
-        "save equipment slots")
+    local inventory_equipment, equipment_error = split_gear(fields.inventory_equipment or "", "save equipment slots")
     if not inventory_equipment then return failure(equipment_error) end
     -- wEquipmentInventoryPowers ($d6b3) sits below the saved block: loadSRAMInitGame's .loop_equipment
     -- recomputes all twelve from wEquipmentInventory. A save therefore carries none, and the owner
@@ -426,8 +434,7 @@ function SaveCodec.decode(encoded)
     local inventory_powers = {}
     if fields.inventory_powers ~= nil then
         local powers_error
-        inventory_powers, powers_error = split_numbers(fields.inventory_powers, Inventory.EQUIPMENT_CAPACITY,
-            "save equipment powers")
+        inventory_powers, powers_error = split_gear(fields.inventory_powers, "save equipment powers")
         if not inventory_powers then return failure(powers_error) end
     end
     local equipped, equipped_error = split_numbers(fields.equipped or "", 6, "save equipped IDs")

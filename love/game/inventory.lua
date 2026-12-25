@@ -2,7 +2,8 @@ local Inventory = {}
 Inventory.__index = Inventory
 Inventory.ITEM_CAPACITY = 16
 Inventory.MAGIC_CAPACITY = 8
-Inventory.EQUIPMENT_CAPACITY = 12
+-- FFA's pack holds twelve pieces of gear; this one has room for one of each of the game's forty and some twice (plan 0195).
+Inventory.EQUIPMENT_CAPACITY, Inventory.GUEST_EQUIPMENT_CAPACITY = 48, 12
 Inventory.EMPTY_ID = 0
 Inventory.MULTI_USE_MASK = 0x80
 -- Things of a kind share a slot, up to this many uses (plan 0195); FFA gives each its own.

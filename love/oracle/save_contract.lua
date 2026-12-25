@@ -108,7 +108,7 @@ for offset = 0, Inventory.MAGIC_CAPACITY - 1 do
     DURABLE[#DURABLE + 1] = { address = 0xD6D5 + offset, guest = "wMagicInventory+" .. offset,
         role = "magic_slot", save_field = "inventory.magic_slots[" .. (offset + 1) .. "]", slot = offset + 1 }
 end
-for offset = 0, Inventory.EQUIPMENT_CAPACITY - 1 do
+for offset = 0, Inventory.GUEST_EQUIPMENT_CAPACITY - 1 do
     DURABLE[#DURABLE + 1] = { address = 0xD6DD + offset, guest = "wEquipmentInventory+" .. offset,
         role = "equipment_slot", save_field = "inventory.equipment_slots[" .. (offset + 1) .. "]", slot = offset + 1 }
 end
@@ -418,7 +418,7 @@ function SaveContract.write(output_path)
         .. json_string("script_flag_bytes") .. ':' .. tostring(Progression.SCRIPT_FLAG_BYTES) .. ","
         .. json_string("item_capacity") .. ':' .. tostring(Inventory.ITEM_CAPACITY) .. ","
         .. json_string("magic_capacity") .. ':' .. tostring(Inventory.MAGIC_CAPACITY) .. ","
-        .. json_string("equipment_capacity") .. ':' .. tostring(Inventory.EQUIPMENT_CAPACITY) .. ","
+        .. json_string("equipment_capacity") .. ':' .. tostring(Inventory.GUEST_EQUIPMENT_CAPACITY) .. ","
         .. json_string("status_order_bytes") .. ':' .. tostring(#PlayerStatus.STATUS_ORDER) .. ","
         .. json_string("captures_via") .. ':'
         .. json_string("SessionSnapshot.capture+SaveCodec.encode") .. "}\n")

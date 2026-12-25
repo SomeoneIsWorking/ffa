@@ -12,6 +12,7 @@ ShopWindow.__index = ShopWindow
 
 ShopWindow.OPTIONS, ShopWindow.BUY, ShopWindow.SELL = "options", "buy", "sell"
 ShopWindow.CONFIRM_SELL, ShopWindow.NOTICE, ShopWindow.CLOSED = "confirm_sell", "notice", "closed"
+ShopWindow.ROWS = 7 -- a vendor's own seven goods
 ShopWindow.GREETING = "Hello! May I help you?"
 ShopWindow.OPTION_LABELS = { "Buy", "Sell", "Exit" }
 ShopWindow.CONFIRM_LABELS = { "Sell", "No" }
@@ -156,8 +157,11 @@ function ShopWindow:view()
             rows[index] = string.format("%-8s x%-3d %5d GP", entry.name, entry.quantity, entry.price)
         end
     end
-    for index, label in ipairs(rows) do
-        labels[index] = { label = label, icon = goods[index] and goods[index].icon, selected = self.state ~= ShopWindow.NOTICE and index == self.cursor }
+    -- A pack may hold more than the window: the list goes along with the pointer.
+    local first = math.max(0, math.min(self.cursor - ShopWindow.ROWS, #rows - ShopWindow.ROWS))
+    for index = first + 1, math.min(first + ShopWindow.ROWS, #rows) do
+        local label = rows[index]
+        labels[index - first] = { label = label, icon = goods[index] and goods[index].icon, selected = self.state ~= ShopWindow.NOTICE and index == self.cursor }
     end
     local message = self.state == ShopWindow.NOTICE and self.notice
         or self.state == ShopWindow.CONFIRM_SELL and string.format("Sell %s for %d GP?", self.selling.name, self.selling.price)

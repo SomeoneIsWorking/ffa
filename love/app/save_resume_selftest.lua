@@ -3,6 +3,7 @@
 local Activation = require("love.app.room_story_activation_selftest")
 local App = require("love.app")
 local Follower = require("love.app.follower")
+local Inventory = require("love.game.inventory")
 local MapArt = require("love.assets.map_art")
 local RoomFlow = require("love.app.room_flow")
 local RoomTileMutation = require("love.game.room_tile_mutation")
@@ -139,6 +140,17 @@ local function assert_armed(app)
     assert(inventory.equipped_item_id % 0x80 == CURE and amount() == held, "the item in hand comes back with another amount")
     assert(inventory.equipped_weapon_id == AXE and combat.weapon_id == AXE, "a loaded hero swings another weapon")
     assert(inventory.equipped_armor_id == IRON and combat.armor_id == IRON, "a loaded hero wears other armour")
+    -- A save with FFA's twelve places for gear loads with the rest empty (plan 0195).
+    local _, now = saved(app)
+    local old = now:gsub("checksum=.*$", ""):gsub("(inventory_equipment=)([%d,]+)", function(key, list)
+        local kept = {}
+        for id in list:gmatch("%d+") do if #kept < Inventory.GUEST_EQUIPMENT_CAPACITY then kept[#kept + 1] = id end end
+        return key .. table.concat(kept, ",")
+    end)
+    local decoded = SaveCodec.decode(old .. "checksum=" .. string.format("%08x", SaveCodec.hash(old)) .. "\n")
+    assert(decoded.ok and #decoded.snapshot.inventory.equipment_slots == Inventory.EQUIPMENT_CAPACITY, decoded.error)
+    load_save(app, decoded.snapshot)
+    assert(inventory.equipped_weapon_id == AXE)
 end
 
 function Selftest.run(filesystem, rom)
