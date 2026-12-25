@@ -1,7 +1,7 @@
 ---
 id: 92
 title: Native projectile paths are source-family bounded
-status: open
+status: fixed
 symptom: The native session stopped at NPC action $02 instead of adapting the FFA projectile spawn and movement path
 tags: native-game,combat,projectile,assets
 created: 2026-08-29
@@ -40,3 +40,9 @@ class is silently treated as a `$62` cardinal, `$72` free-direction, or `$60` me
 `love/game/npc_projectile.lua`, `projectile_runtime.lua`, `projectile_damage.lua` and `player_hit_damage.lua` own the `$60`/`$62`/`$72` families; the remaining source families are still unported.
 
 The retired implementation went with the archived tree; the analysis above is kept because it describes FFA, not that host. `scripts/verify.py` (which runs `tools/check_structure.py`) is the gate over this entry, and `tools/re_frontier.py` is the gate over `docs/re-frontier.md`. This note previously cited two shared-harness tools by a repository-relative path; neither exists in this repository, so the citation named a gate that was never run here.
+
+## Closed (2026-12-26)
+
+Settled in LÖVE: `love/assets/projectile.lua` decodes the rows and `love/game/projectile_runtime.lua` flies them, for enemies and bosses
+(the story is played through with them; not every row was tried by itself). The files named above are
+of the Godot version, which is gone.

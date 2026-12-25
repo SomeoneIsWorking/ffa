@@ -1,7 +1,7 @@
 ---
 id: 161
 title: Map $00 is mostly unauthored; its 61 authored rooms are AoM drafts in three unlinked regions
-status: open
+status: fixed
 symptom: 61 of map $00's 256 rooms have terrain, all drafted from AoM's collision; as in AoM, the New Game spawn walks to story area (8,7) but not to (3,8) or (7,3), which need map or warp links that do not exist yet.
 tags: love,world,terrain,authoring,aom,S015,S005
 created: 2026-10-08
@@ -99,3 +99,8 @@ walkable 1831, both blocked 1861, AoM only 987, FFA only 201, so 1188 cells (24%
 
 Link the regions the way AoM does (the maps and warps the story uses), then continue drafting
 outward over each region's AoM component.
+
+## Closed (2026-12-26)
+
+Settled another way: the whole overworld is designed by hand in `data/diorama/stages/00-*.stage` (plan 0188), and the drafts this issue
+counts no longer make the world.
