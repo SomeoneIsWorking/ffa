@@ -15,6 +15,14 @@ function StageChasm.daylight(y, ground)
     return math.max(LEAST, math.min(1, 1 - (RIM - y) / FADE))
 end
 
+-- Over lava (`lava=1` on the stage line) the rock glows red from below, up to the ground at 0 that daylight reaches.
+local GLOW, DEEP = { 1, 0.62, 0.42 }, 3.6
+function StageChasm.lava_light(y)
+    local down, light = math.max(0, math.min(1, -y / DEEP)), {}
+    for channel = 1, 3 do light[channel] = 1 - (1 - GLOW[channel]) * down end
+    return light
+end
+
 -- A soft random field from 0 to 1, its lumps `size` pixels wide.
 local function lumps(column, row, size, salt)
     local x, z = column / size, row / size

@@ -110,26 +110,26 @@ plan 0   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan 1   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan 2   ~~~~~~~~~~MMaaa~~~~~~~~~~~~~~~~~~~~~559A3~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 plan 3   ~~~~~~~~~~MMMMMMMMMPQRSUGGG~~~~~~~~~69AB3~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-plan 4   ~~~~~~~~~~5MMMMMMMMPQRSUGGGGGGGGGG~~79ABBB3~~~~~~~~~~~~~~~~~~~~~~~~~~~
-plan 5   ~~~~~~~~~~6MMMMMMMMPQRSUGGGGGGGG21~~79ABBB3~~~~~~~~~~~~~~~~~~~~~~~~~~~
-plan 6   ~~~~~~~~~~6MMM555MM5555UGGGGGgg311~~47AABB3~~~~~~~~~~~~~~~~~~~~~~~~~~A
-plan 7   ~~~~~~~~~~76567775M6666655GGgg3301~~259AABB~~~~~~~~~~~~~~~~~~~~~~~~9AB
-plan 8   ~~~~~~~~~~876hii76M6888676GGGG32d0~~~b37ABBB~~~~~~~~~~~~~~~~~~~~~~~ABB
-plan 9   ~~~~~~~~~~76MMM666MPQR6886GGGG30b~~~~~~58BBB~~~~~~~~~~~~~~~~~~~~~~~ABB
-plan 10  ~~~~~~~~~~66MMMMMMMPQRSUGGGGGG2bb~~~~~~49BBB~~~~~~~~~~~~~~~~~~~~~~9BCC
+plan 4   ~~~~~~~~~~3MMMMMMMMPQRSUGGGGGGGGGG~~79ABBB3~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 5   ~~~~~~~~~~3MMMMMMMMPQRSUGGGGGGGG21~~79ABBB3~~~~~~~~~~~~~~~~~~~~~~~~~~~
+plan 6   ~~~~~~~~~~3MMM222MM3344UGGGGGgg311~~47AABB3~~~~~~~~~~~~~~~~~~~~~~~~~~A
+plan 7   ~~~~~~~~~~32224442M4445555GGgg3301~~259AABB~~~~~~~~~~~~~~~~~~~~~~~~9AB
+plan 8   ~~~~~~~~~~544ggg54M5556676GGGG32d0~~~b37ABBB~~~~~~~~~~~~~~~~~~~~~~~ABB
+plan 9   ~~~~~~~~~~54MMM555MPQR6886GGGG30b~~~~~~58BBB~~~~~~~~~~~~~~~~~~~~~~~ABB
+plan 10  ~~~~~~~~~~44MMMMMMMPQRSUGGGGGG2bb~~~~~~49BBB~~~~~~~~~~~~~~~~~~~~~~9BCC
 plan 11  ~~~~~~~~~~MMMMMMMMMPQRSUGGGGGG1bb~~~~~~38BBB~~~~~~~~~~~~~~~~~~~~~~9BCC
 plan 12  ~~~~~~~~~~MMMMMMMMMPQRSUG55GGG1bbb~~~~b49BBB~~~~~~~~~~~~~~~~~~~~~~9BCC
-plan 13  ~~~~~~~~~~222MMMMMMPQR55577555110bbbb01AEDDDD~~~~~~~~~~~~~~~~~~~~~DDDH
-plan 14  ~~~~~~~~~~~~0MMMMMM55577799765520000112ABDDDDDDDDDDDDDD~~~~~~~~DDDDDDJ
-plan 15  ~~~~~~~~~~~~~MMMMM566698899888841000113ANDDDDDDDDDDDDDDDDDDDDDDDDDDDDJ
-plan 16  ~~~~~~~~~~~~~MMMMM57779978888885ffffff4ENDDDDDDNNDDDDDDDDDDDDDDDDDDNNJ
+plan 13  ~~~~~~~~~~222MMMMMMPQR44477555110bbbb01AEDDDD~~~~~~~~~~~~~~~~~~~~~DDDH
+plan 14  ~~~~~~~~~~~~0MMMMMM33455699765520000112ABDDDDDDDDDDDDDD~~~~~~~~DDDDDDJ
+plan 15  ~~~~~~~~~~~~~MMMMM244598899888841000113ANDDDDDDDDDDDDDDDDDDDDDDDDDDDDJ
+plan 16  ~~~~~~~~~~~~~MMMMM45569978888885ffffff4ENDDDDDDNNDDDDDDDDDDDDDDDDDDNNJ
 plan 17  ~~~~~~~~~~~~~2MMMM556665444468A7ffffff5EFNNDDDNFFNNNDDDDNNDDDDDDDDDFFJ
 plan 18  ~~~~~~~~~~~~~~2MMM333341pppp48A8ffffff7EFFFNlNFFFFFFNDDNFFNNNNDDDNNHHJ
 plan 19  ~~~~~~~~~~~~~~~~~~~~~~~~ppppp8A9hhhhhh9EIHHFlFFIIHFFFDDFHHFFFNDDDFFIIJ
 plan 20  ~~~~~~~~~~~~~~~~~~~~~~~~ppppp8AAhhhhhhAEIIIFlNFIyyIHNDDDDDDDDDDDNHHJJJ
-plan 21  ~~~~~~~~~~~~~ppppppppppppppp4AAAhhhhhhBEIIIFtFFyyyFNDDDDDDDDDDNNFIIJJJ
+plan 21  ~~~~~~~~~~~~~ppppppppppppppp1AAAhhhhhhBEIIIFtFFyyyFNDDDDDDDDDDNNFIIJJJ
 plan 22  ~~~~~~~~~~~dbppppp00000000001AAAjjjjjjBEIIIFtNFIyyFDDDDDDDDNNNNFHJIKKJ
-plan 23  ~~~~~~~~~~~dbbpppp1eeee111215AAAjjjjjjBEIwwFtNNFyyFDDDDDDDDFFFFHIJJKKJ
+plan 23  ~~~~~~~~~~~dbbpppp1eeee111212AAAjjjjjjBEIwwFtNNFyyFDDDDDDDDFFFFHIJJKKJ
 plan 24  ~~~~~~~~~~~dbbpppp133331p1335iABjjjjjjClwwwFuuuuHIHDDDDDDDDHHHHIJJKKJJ
 plan 25  ~~~~~~~~~~~dbbppppp333pppppp5iABllllllllwwwFuuuuHIINDDDDDDNHIIHHJJJJJJ
 plan 26  ~~~~~~~~~~~dbppppppppppppppppiABkkllllllwwwFuuuuHIHNNDNNNNFHHHHHOOOOOI
@@ -245,18 +245,18 @@ wedge 28 -4 ne ~ 27 -3 sw ~ 20 -2 nw ~ 21 -1 se ~ 5 2 sw M
 wedge 26 2 nw ~ 28 2 nw 5 30 2 ne ~ 17 3 sw G 26 3 nw 5 27 3 nw 6
 wedge 28 3 nw 9 26 4 nw 6 31 4 ne 3 32 4 ne ~ 26 5 sw 4 27 5 sw 7
 wedge 29 5 sw A 4 6 nw M 6 6 ne M 9 6 nw P 12 6 ne S 20 6 se 3
-wedge 26 6 sw 2 27 6 sw 5 28 6 sw 9 30 6 sw A 58 6 se A 59 6 nw ~ 1 7 ne 5 3 7 nw 5
-wedge 6 7 ne 5 7 7 ne M 9 7 nw 5 13 7 ne 5 15 7 ne G 21 7 se 2 26 7 sw ~ 27 7 sw 2 28 7 sw 5
-wedge 29 7 sw 9 32 7 ne 3 33 7 sw B 57 7 nw ~ 58 7 nw 9 59 7 nw A 6 8 se 6 7 8 ne 5 9 8 sw P
+wedge 26 6 sw 2 27 6 sw 5 28 6 sw 9 30 6 sw A 58 6 se A 59 6 nw ~
+wedge 6 7 ne 2 7 7 ne M 9 7 nw 3 15 7 ne G 21 7 se 2 26 7 sw ~ 27 7 sw 2 28 7 sw 5
+wedge 29 7 sw 9 32 7 ne 3 33 7 sw B 57 7 nw ~ 58 7 nw 9 59 7 nw A 6 8 se 4 7 8 ne 2 9 8 sw P
 wedge 14 8 ne 6 15 8 ne 5 21 8 se 0 28 8 sw b 29 8 sw 5 30 8 sw 8 33 8 ne ~ 57 8 nw 9 58 8 nw A
 wedge 5 9 sw M 7 9 se M 12 9 sw S 13 9 sw 6 14 9 se 6 15 9 se G 20 9 se 2
-wedge 21 9 se b 23 9 nw 0 29 9 sw 4 0 10 sw 5 1 10 se M 20 10 se 1 29 10 sw 3
+wedge 21 9 se b 23 9 nw 0 29 9 sw 4 1 10 se M 20 10 se 1 29 10 sw 3
 wedge 56 10 nw ~ 57 10 nw A 58 10 nw B 23 11 sw b 15 12 nw G 16 12 ne G
-wedge 24 12 sw b 27 12 se 0 29 12 nw 3 30 12 nw 8 0 13 sw 1 12 13 nw S 15 13 nw 5
+wedge 24 12 sw b 27 12 se 0 29 12 nw 3 30 12 nw 8 12 13 nw S 15 13 nw 5
 wedge 16 13 ne 5 19 13 ne G 21 13 ne 0 22 13 ne b 27 13 nw b 28 13 nw 0 29 13 nw 4 35 13 sw D 55 13 se D
-wedge 59 13 nw D 2 14 sw ~ 9 14 nw P 12 14 nw 5 15 14 nw 7 16 14 ne 7 17 14 ne 6 18 14 ne 5 20 14 ne 2
-wedge 21 14 ne 1 26 14 nw 0 45 14 sw D 52 14 se D 59 14 nw H 8 15 nw M 9 15 nw 5 12 15 nw 7 20 15 ne 5
-wedge 21 15 ne 2 22 15 ne 0 12 16 sw 7 13 16 se 7 15 16 sw 7 21 16 ne 4 29 16 nw A 37 16 nw D 38 16 ne D
+wedge 59 13 nw D 2 14 sw ~ 9 14 nw P 12 14 nw 4 15 14 nw 7 16 14 ne 7 17 14 ne 6 18 14 ne 5 20 14 ne 2
+wedge 21 14 ne 1 26 14 nw 0 45 14 sw D 52 14 se D 59 14 nw H 8 15 nw M 9 15 nw 2 12 15 nw 5 20 15 ne 5
+wedge 21 15 ne 2 22 15 ne 0 12 16 sw 6 13 16 se 7 15 16 sw 7 21 16 ne 4 29 16 nw A 37 16 nw D 38 16 ne D
 wedge 57 16 nw D 3 17 sw ~ 8 17 sw M 10 17 sw 5 12 17 se 5 13 17 se 4 18 17 sw 4 20 17 nw 8
 wedge 28 17 nw 4 30 17 nw N 32 17 ne D 36 17 nw D 37 17 nw N 38 17 ne N 41 17 ne D 46 17 nw D
 wedge 47 17 ne D 57 17 nw N 3 18 ne 2 4 18 sw ~ 13 18 se p 18 18 sw p 28 18 nw 5
@@ -265,7 +265,7 @@ wedge 47 18 ne N 51 18 ne D 55 18 nw D 57 18 nw F 28 19 nw 7 30 19 nw F 37 19 nw
 wedge 50 19 se N 51 19 se D 55 19 nw N 57 19 nw H 13 20 se p 28 20 nw 9 42 20 se D 54 20 nw D 55 20 nw F
 wedge 57 20 nw I 2 21 se b 18 21 nw p 19 21 nw 8 28 21 nw A 41 21 se D 52 21 nw D 54 21 nw N 55 21 nw H
 wedge 1 22 nw ~ 8 22 nw p 32 22 se w 36 22 sw N 37 22 sw F 49 22 nw D 53 22 nw N 55 22 nw I 8 23 nw 0
-wedge 9 23 nw 1 12 23 ne 1 16 23 nw 1 18 23 nw 4 19 23 sw i 37 23 sw u 38 23 sw H 49 23 nw N 53 23 nw F
+wedge 9 23 nw 1 12 23 ne 1 16 23 nw 1 18 23 nw 1 19 23 sw i 37 23 sw u 38 23 sw H 49 23 nw N 53 23 nw F
 wedge 54 23 nw H 58 23 se J 8 24 sw p 9 24 nw e 13 24 se p 15 24 sw p 16 24 sw 1 28 24 nw B 40 24 ne F
 wedge 49 24 nw F 54 24 nw I 57 24 se J 9 25 sw p 11 25 se p 18 25 sw p 41 25 ne D 48 25 nw D 54 25 sw O
 wedge 20 26 sw i 21 26 sw A 24 26 sw k 32 26 se v 38 26 sw v 42 26 ne D 44 26 nw D -4 27 nw ~ 9 27 nw p

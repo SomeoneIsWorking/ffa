@@ -30,7 +30,7 @@ area k jadd-alley        0     $98  -  rock
 area b jadd-bed          2     $05  -  rock face=$55
 area N jadd-high-wall    4     $58  -  rock face=$55
 area M jadd-wall         1.6   $58  -  rock face=$55
-area G jadd-pier         2.6   $58  -  rock face=$55
+area G jadd-pier         2.1   $58  -  rock face=$55
 area ~ jadd-pool        -0.3   $17  -  water
 area P jadd-palace-yard  2     $98  -  rock face=$55
 area a jadd-avenue       0     $98  -  rock

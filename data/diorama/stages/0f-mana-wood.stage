@@ -7,7 +7,7 @@
 # - The Tree is the great trunk in room (5,0), a fall on either side of it. The dark ground south of the falls is the pool they land in.
 #   Its two waters come down past the foot of the stair and end there.
 # - The other trunks are as thick as houses and cut off by hedges: the old giants of the wood.
-# - The brick walls in (7,1) are a ruin: no roof, gaps, paving broken by grass.
+# - The brick walls in (7,1) are a ruin: no roof, gaps, paving broken by grass, but merlons still on the north wall.
 # - The plain circle in (7,3) ($5e) is the way back to map $01.
 # What was decided
 # - The Mana Tree and the old giants are all alive, as in FFA and in the other remake. A giant's trunk is short and its crown no wider than its
@@ -47,7 +47,7 @@ area ~ mana-wood-pool       -0.4  $17 -   water
 area q mana-wood-glade-pool -1.3  $17 -   water
 area m mana-wood-ruin       1.5   $98 -   rock face=$55 growth=rubble
 area n mana-wood-stump-wall 0.6   $98 -   rock face=$55 growth=rubble
-area h mana-wood-high-ruin  3.2   $98 -   rock face=$55 growth=rubble
+area h mana-wood-high-ruin  2.1   $98 -   rock face=$55
 area r mana-wood-edge       -1.4  $41 -   rock growth=rubble
 area s mana-wood-sky        -3.9  $e4 -   rock growth=sky
 area R mana-wood-rock       2.4   $41 -   rock growth=crags
@@ -74,7 +74,7 @@ plan 3   wwwwKKK~GGGGGGGG~RRRaaaaaaaaaaaaaaaRRRRRRRRRRR
 plan 4   wwwwKKK~GGGGGGGG~RwaaaaaaaaaaaaaaaaaRRRRRRRRRR
 plan 5   wwwwKKK~GGGGGGGG~~~~aaaaaaaaaaaaaaaawwwwwwwwww
 plan 6   wwwwKKK~GGGGGGGG~~~~aaaaaaaaaaaaaaaawwwwwwwwww
-plan 7   wwwwKKK~gGGGGGGg~~aaaaaaaaammaammahhhwwwwwwwww
+plan 7   wwwwKKK~gGGGGGGg~~aaaaaaaaammaammammmwwwwwwwww
 plan 8   wwwwwwwaggggggggwaaaaaaaaaaaahhhhahhhwwwwwwwww
 plan 9   wwwwwwwaGggggggGwaaaaaaaaaaamhhhhammmwwwwwwwww
 plan 10  wwwwwwwa~kkwkk~wwawwaaaaaa~mmaaappammwwwwwwwww
@@ -117,7 +117,8 @@ drawn bush $36
 ivy 48 7 11 5
 ivy 61 2 11 4
 ivy 47 7 8 3
-ivy 74 9 3.2 0.2
+# The merlons still on it, as FFA draws them; one has fallen.
+parapet 72 9 74 9 s  77 8 78 8 s
 
 # The Tree, and the old giants.
 giant 55 3 2.5 12 crown=8

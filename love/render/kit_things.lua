@@ -500,19 +500,20 @@ end
 
 -- Things people made ---------------------------------------------------------------------------------------
 
--- A fence of posts and two rails, running on into its neighbours.
+-- A fence of posts and two rails, running on into its neighbours. A piece on its own runs the way of the fence it was left of,
+-- beyond a gap one cell wide; else from west to east.
 function Things.fence(self, x, z, cell_x, cell_z)
     local cz = z + 0.6
-    local east, south = self:kind(cell_x + 1, cell_z) == "fence", self:kind(cell_x, cell_z + 1) == "fence"
-    local west = self:kind(cell_x - 1, cell_z) == "fence"
-    local across = east or west or not (south or self:kind(cell_x, cell_z - 1) == "fence")
-    if south then
-        for _, cx in ipairs({ x + 0.5 }) do
-            local light = self:light(cx, 0.6, cz + 0.5)
-            for _, y in ipairs({ 0.36, 0.68 }) do
-                lie(self, "iron", 3, light, cx - 0.09, cx + 0.09, cz, cz + 1, y)
-                lie(self, "iron", 1, light, cx - 0.05, cx + 0.05, cz, cz + 1, y + LAYER)
-            end
+    local function fenced(dx, dz) return self:kind(cell_x + dx, cell_z + dz) == "fence" end
+    local east, south, west, north = fenced(1, 0), fenced(0, 1), fenced(-1, 0), fenced(0, -1)
+    local lone = not (east or south or west or north)
+    local down = north or south or lone and (fenced(0, 2) or fenced(0, -2)) and not (fenced(2, 0) or fenced(-2, 0))
+    local across = east or west or not down
+    if down then
+        local light, from, to = self:light(x + 0.5, 0.6, cz + 0.5), north and cz or cz - 0.42, south and cz + 1 or cz + 0.34
+        for _, y in ipairs({ 0.36, 0.68 }) do
+            lie(self, "iron", 3, light, x + 0.41, x + 0.59, across and not north and cz or from, across and not south and cz or to, y)
+            lie(self, "iron", 1, light, x + 0.45, x + 0.55, across and not north and cz or from, across and not south and cz or to, y + LAYER)
         end
     end
     if across then

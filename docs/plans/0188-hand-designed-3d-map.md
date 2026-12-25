@@ -225,3 +225,11 @@ where the counts contradict each other, which the climbing bridge already settle
   far "isn't horrible". Splitting the world into separate dioramas with transitions at natural borders was
   proposed and refused. The world stays one continuous place; where FFA contradicts itself, invent the land
   between, as with the lake, the wood and the climbing bridge.
+
+## Doubtful looks put right (2026-12-26)
+
+- Iflyte's hall stands over a lake of lava (`lava=1`, palette `magma`), as deep as the two rows of rock FFA draws under its floor.
+- In the overworld's north-west the rock beside the paths climbs in smaller steps; the ruin in the Mana wood has its merlons again; the sand
+  bowl's two rocks have a point each, as FFA draws them; creepers hung where FFA has none are gone; a lone piece of fence runs the way
+  of the fence it was left of.
+- Looked at in colour: the lava hall, the sand bowl, the north-west and the ruin. The smaller changes to single cells were not.

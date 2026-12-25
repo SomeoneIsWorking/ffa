@@ -97,8 +97,8 @@ vault 3 39
 decided 3 34 the door is entered by touching it
 cave 4 40 width=2
 climb vine 7 40 u g
-ivy 7 39 9 5
-ivy 8 39 9 5
+ivy 7 39 9 8
+ivy 8 39 9 7
 decided 7 32 the vine over the ledge is out of reach
 decided 8 32 the vine over the ledge is out of reach
 decided 8 33 the vine over the ledge is out of reach

@@ -5,9 +5,10 @@
 # - $18 is the paving of a floor that stands on rock ($12, $11) in the dark ($0c). Its edge is broken into teeth, four in the north and four in the south.
 # - A causeway one cell wide, row 21, joins it to the ledge before the cave. $00 is bare ground, and the $11 before the cave are buttresses.
 # What was decided
-# - It is what is left of a great hall over a chasm nine deep, whose floor glows: the fire is Iflyte's. The glow is invented, the dark is FFA's.
-# - Invented: the columns round the floor, broken off, three other pieces of it that still stand lower down, and the chasm's walls.
-stage iflyte-hall map=0e rooms=0,2:1,2 origin=-14,3 colours=hillside apart=1
+# - It is what is left of a great hall over a lake of lava, 3.6 deep, the two rows of rock FFA draws under the floor. FFA only draws the dark
+#   there; the remake has lava, and the hall is a fire spirit's. The lava's crust keeps FFA's black, and it glows in its cracks.
+# - Invented: the columns round the floor, broken off, three other pieces of it that still stand out of the lava, and the walls round the lake.
+stage iflyte-hall map=0e rooms=0,2:1,2 origin=-14,3 colours=hillside apart=1 lava=1
 
 colour char   $11 $12 $21 $31 $41 $42 $51 $64
 colour rock   $88
@@ -25,7 +26,7 @@ area K iflyte-height       5     $41  -  rock growth=scree
 area k iflyte-near-rim    -2.4   $41  -  rock growth=scree
 area i iflyte-fallen      -2.2   $98  -  rock
 area l iflyte-low-fallen  -3     $98  -  rock
-area ~ iflyte-chasm       -9     $41  -  rock
+area ~ iflyte-lava        -3.6   $17  -  water
 
 #        x -14       -4        6         16        26        36        
 #          |         |         |         |         |         |
@@ -101,10 +102,6 @@ column 24 26 1.6 broken
 stone 0.4 28.6 0.3  -4.3 28.7 0.25  15.9 28.6 0.35  12.9 29.6 0.25  -0.4 12.7 0.3  23.4 26.6 0.3
 
 # Piers of rock under and between them, and the crags above.
-stack 4.6 25.6 1.1 6.4  9.6 26.6 0.9 5.6  -7 23 1.2 7.2  5.6 31.6 1.1 6  21 32.6 1 5.8  10.6 13.4 1 6.6  5.4 11.4 1.2 8.2  -7.4 13 1 7  24.6 20.6 1.1 7.6
+stack 4.6 25.6 1.1 1.0  9.6 26.6 0.9 0.5  -7 23 1.2 1.8  5.6 31.6 1.1 0.6  21 32.6 1 0.5  10.6 13.4 1 1.2  5.4 11.4 1.2 2.8  -7.4 13 1 1.6  24.6 20.6 1.1 2.2
 peak 11.6 13.4 1.6 3  18.6 12.6 1.9 3.6  15.4 9.6 2.2 3.4  -11.6 10.6 1.7 3.2  30.6 14.6 1.9 3.4  3.6 4.6 1.9 3  24.6 5 2 3.2  -5.6 5 1.6 2.6
 peak -11.6 33 1.5 1.8  31 30.6 1.6 2  4 38.6 1.7 2  18 38.4 1.5 1.7
-
-# Its fire, far down.
-vapour 4.6 26.5 3.6 0.6  11.5 23.7 2.8 0.5  -4 21 3 0.6  18.4 26.4 3 0.5  8 32.4 3.4 0.6  -6 31.4 2.8 0.5
-vapour 5 13.2 3 0.5  -4.6 10.4 2.2 0.5  25.6 30 2.6 0.6  23.6 15 2 0.5  0.4 34 2.4 0.5  15 33 2.4 0.5

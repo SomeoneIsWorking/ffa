@@ -40,7 +40,7 @@ function Parser.stage(stage, row, where)
     end
     stage.name, stage.map = row[2], assert(tonumber(options.map, 16), where .. ": stage needs map=")
     stage.indoors, stage.apart, stage.colours_of = options.indoors == "1", options.apart == "1", options.colours
-    stage.gloom = options.gloom == "1"
+    stage.gloom, stage.lava = options.gloom == "1", options.lava == "1"
     for part in options.rooms:gmatch("[^+]+") do
         local x0, z0, x1, z1 = part:match("^(%d+),(%d+):(%d+),(%d+)$")
         for room_z = assert(tonumber(z0), where .. ": malformed rooms " .. part), tonumber(z1) do
@@ -464,7 +464,7 @@ function Parser.townhouse(stage, row, where)
     for z = house.z - house.depth + 1, house.z do
         for x = house.x0, house.x1 do
             assert(stage:area_at(x, z) == house.area, where .. ": the house is not on its ground")
-            stage.blocked[key(x, z)] = true
+            stage.blocked[key(x, z)], stage.housed[key(x, z)] = true, house.storeys
         end
     end
     assert(not house.door or stage:area_at(house.door, house.z + 1), where .. ": the house's door has no ground before it")

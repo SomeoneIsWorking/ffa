@@ -92,6 +92,8 @@ palette spark    #fffae2 #f8d452 #c46a1a #321a0a
 palette parchment #fbf8ee #c8c4b2 #5a5a62 #121420
 # Iron and steel: blue-grey with a cold light.
 palette steel    #e6ecf2 #98a6b4 #525e6e #1a1e28
+# Lava: a dark red crust over what glows, yellow where it is hottest.
+palette magma    #fff2a8 #ffb03c #d8481c #64160e
 # Bone, marble and glazed clay.
 palette ivory    #fffaee #ddd0b8 #9c8c78 #3a302c
 # The diorama's wooden base and the table under it.
@@ -133,7 +135,7 @@ map * castle=masonry slate=slate snow=drift
 map * glaze=glaze thatch=thatch char=char
 map * bloom=bloom sedge=sedge marshleaf=bogleaf strand=strand nacre=nacre
 map * lawn=lawn fire=spark ivy=ivy shrub=shrub village=village hut=board hut-face=log desert=dune crystal=crystal bone=ivory unseen=meadow
-map 0e path=village
+map 0e path=village lava=magma
 map 0f sky=azure cloud=cumulus bark=bark flags=flags cobble=cobble drain=drain sump=sump vault=vault leaves=shrub
 map 0d rock=cavern path=cavern boulder=cavern
 

@@ -65,6 +65,7 @@ area f northeast-foot 2.5 $41 - rock growth=crags
 area F northeast-step 4 $41 -  rock growth=crags
 area G northeast-shoulder 5.5 $41 - rock growth=crags
 area g northeast-shelf 5.5 $00 - rock
+area d northeast-low-shelf 4 $00 - rock
 area h northeast-crag 7 $41 -  rock growth=crags
 area k northeast-wall 9.5 $41 - rock growth=crags
 area r northeast-ridge 13.2 $41 - rock growth=crags
@@ -110,7 +111,7 @@ plan 21  mm~~~~~~~~AACSSSSSAAAASSSSSSAAhfXXXXXXXtttXXXX~~~~~~~NNN~~~~~~~~~~~~~~
 plan 22  m~~~~~~~~~CCSSSSSSSSSSSSSSSSSChFtttttttttttXXX~~~~~~~~~~~~~~~~~~~~~~~~
 plan 23  ...jUUUUUUCSSSSSSSSSSSSSSSSSSChFyyyyyyyyyytXXX~~~~~~~~~~~~~~~~~~~~~~~~
 plan 24  ...jUUUUUUCSSSSSSSSSSSSSSSSSSCChuuuuuuuFFFfXXX~~~~~~~~~~~~~~~~~~~~~~~~
-plan 25  ...UUUUUUUCSSSSSSSSSSSSSSSSSSCChgggggggGFfXXXX~~~~~~~~~~~~~~~~~ww~~~~~
+plan 25  ...UUUUUUUCSSSSSSSSSSSSSSSSSSCChdddddddGFfXXXX~~~~~~~~~~~~~~~~~ww~~~~~
 plan 26  ...UUUUUUUCCSSSSSSSccSSSSSCCCCCCggggggggFXXXXXXXXXXXX~~~~~~~~~~~~~~~~~
 plan 27  ..........CCSSSSSSCCCCCCCCCCCCCChhhhhhhhFXXXXXXXXXXXXXXX~~~~~~~~~~~~~~
 plan 28  ..............................CCkkkkkkkkhttXXXXXXXXXXXXXX~~~~~~~~~~~~~

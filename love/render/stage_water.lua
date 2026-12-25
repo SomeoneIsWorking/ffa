@@ -223,6 +223,11 @@ end
 
 StageWater.FORMAT = FORMAT
 
+-- Lava (`lava=1`) is this water in other colours, one shade darker each: a dark crust, as black as FFA draws it, cracked by what
+-- glows under it, brightest where it laps at the rock. It creeps.
+StageWater.LAVA_PACE = 0.3
+function StageWater.molten(ramp) return { ramp[2], ramp[3], ramp[4], ramp[4] } end
+
 -- `colors` is the water ramp resolved through the scene's shade table; `time` is in seconds, `sun` the frame's
 -- love/render/sun_shadow.lua with its matrix for this view.
 function StageWater:draw(meshes, projection, colors, time, sun, sun_matrix)

@@ -109,6 +109,7 @@ end
 -- How light a point is, as a colour, before the sun and its shadows (love/render/sun_shadow.lua): open sky and corners.
 function Builder:light(x, y, z)
     if self.stage.indoors then return StageFurniture.light(self, x, y, z) end
+    if self.stage.lava then return StageChasm.lava_light(y) end
     if self.stage.gloom then return StageHeights.gloom(self, x, y, z) end
     y = y + self.stage:rise(x, z)
     if self:summit(math.floor(x), math.floor(z)) <= y + 0.3 then

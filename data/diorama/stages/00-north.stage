@@ -72,10 +72,10 @@ plan 9   bbDDDDDDDDDDDDDDDDDDDDDDDbBBb~~~~eSSSSSS
 plan 10  hhaaDDDDDDDDDDDDDDDDDDDDDbbbhhh~~~eSSSSS
 plan 11  hhbbDDDDDDDDDDDDDDDDDDDDDDDDhhh~~~~ee~ee
 plan 12  BBbbDDDDDDDDDDDDDDDDDDDDDDDDDhh~~~~~~~~~
-plan 13  kkBBDDDDDDDDDDDDDDDDDDDDDDDDDbh~~~~~~~~~
+plan 13  kABBDDDDDDDDDDDDDDDDDDDDDDDDDbh~~~~~~~~~
 plan 14  kmBBDDDDDDDDDDDDDDDDDDDDDDDDDbb~~~~~~~~~
 plan 15  kkAAaaaDDDDDDDDDDDDDDDDDDDDDDab~~~~~~~~~
-plan 16  kkkAaaaaDDDDDDDDDDDDDDDDDDDDDbiii~~~~~~~
+plan 16  kkAAaaaaDDDDDDDDDDDDDDDDDDDDDbiii~~~~~~~
 plan 17  kkmAbbbgaaDDDDDDDDDDDDDDDDDDDbiiiaaa~~~~
 plan 18  kkmAhhhbggaDDDDDDDDDDDDDDDDDDbiiBBBBaaaa
 plan 19  kmmmBBBibbgDDDDDDDDDDDDDDDDDDbbbBBBBBbbb
@@ -86,7 +86,7 @@ plan 23  GGAAmmAABBbaDDDDDDDDDDDDDDDDDDDDDDDDDDDb
 plan 24  ..............................DDDDDDDDDb
 plan 25  ..............................DDDDDDDDDb
 plan 26  ..............................DDDDDDDDDb
-plan 27  ..............................DDDDDDDDbb
+plan 27  ..............................DDDDDDDDab
 
 # The shore of the bay, then the feet of the mountain, the crags and the ridge, as FFA draws them.
 wedge 66 6 ne ~

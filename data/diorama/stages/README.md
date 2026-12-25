@@ -55,7 +55,7 @@ opening in masonry; a door needs a `decided`), `stairwell x z down|up`, `torch x
 `plug x z $xx` (a block of wall on a walked cell while the room shows picture $xx there) and `planks x0 x1 z area $xx` (a landing a story lays over water).
 `creeper z height x row0 row1 …` is ivy the player climbs about in, up, down and sideways, on the face of the rock at z (`height` is that of FFA's picture row 0), and
 `perch x0 x1 row` a turfed shelf in it that stands out over whatever is below; walked ground before the rock at its row's height is a ledge of it too.
-`growth=sky` is open sky, for ground no lower than -3.9; `growth=crags` (`love/render/stage_crag.lua`) grows peaks out of high rock (`snowcrags`: with snow on their heads) and `growth=rubble` low blocks with moss between; `gloom=1` on the stage line lights a place by its torches alone, its water dark.
+`growth=sky` is open sky, for ground no lower than -3.9; `growth=crags` (`love/render/stage_crag.lua`) grows peaks out of high rock (`snowcrags`: with snow on their heads) and `growth=rubble` low blocks with moss between; `gloom=1` on the stage line lights a place by its torches alone, its water dark. `lava=1` makes its water lava, which lights the rock from below.
 What was built on the ground (`love/world/stage_masonry.lua`), as `KIND x0 x1 z name=value…`; `y=` lifts one off its ground, `high=` is its height:
 halls `pillar` (as deep as it is wide, its front at z; `engaged=1` keeps only its front cells), `entablature` (the beam on columns), `rail` (a balustrade), `cornice` (a raised
 floor's southern edge), `emblem` (FFA's star), `lattice|window|pennon|pilaster|doorway` (on the wall whose cell is z), `stairhead`, `steps` (over `climb stairs` of the same cells, `drop=` `runs=`);

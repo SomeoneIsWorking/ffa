@@ -46,8 +46,8 @@ plan 48  KKKKKKKKMMMMMMMMMMMMMMMMMMMMMMMMVuuUuuVMMMMKKKKKKKK
 plan 49  KKKKKKKKMMMMMMMMMMMMMMMMM~~MMMMMMMMrMMMMMMMMKKKKKKK
 plan 50  KKKKKKKKMMMMMMMMMMMMM~~~~~~~~MMMMMGGGMMMMMMMKKKKKKK
 plan 51  KKKKKKKKMMMMMGGGMMMMM~~~~~~~~~MMMGGGGGMMMMMMKKKKKKK
-plan 52  KKKKKKKMMMMMGGGGGGGGG~~~~~~~~GGGGGGGGGMMMMMMKKKKKKK
-plan 53  KKKKKKKMMMMGGGGGGGGGk~~~~~~~~kGGGGGGGMNNMMMKKKKKKKK
+plan 52  KKKKKKKMMMMMGGGGGGGGG~~~~~~~~GGGGGGGGGrMMMMMKKKKKKK
+plan 53  KKKKKKKMMMMGGGGGGGGGk~~~~~~~~kGGGGGGGrNNMMMKKKKKKKK
 plan 54  KKKKKKKMMMNNGGGGGGGkk~~~~~~~~kkkkkkkkNNNMMMKKKKKKKK
 plan 55  NNNNNNNNkkNNNkkkkkkkk~~~~~~~~kkkkkkkkkNNkkkNNNNNNNN
 plan 56  NNNNNNNNNkkkkkkkkkkkkk~~~~~~kkkkkkkkkkkkkkkkNNNNNNN
@@ -75,7 +75,7 @@ wedge 58 40 se K  60 40 sw K  61 40 se K  28 41 sw K  30 41 sw K  37 41 sw K  38
 wedge 47 41 se K  54 41 sw K  56 41 sw K  57 41 se K  31 44 se M  34 44 sw M  41 44 se M  44 44 sw M
 wedge 48 44 se M  50 44 sw M  61 44 se M  28 45 se M  30 45 sw M  37 45 sw M  38 45 se M  47 45 sw M
 wedge 52 47 ne u  58 47 nw u  27 48 ne M  63 48 sw M  44 49 se ~  47 49 sw ~  49 50 sw ~  53 50 se G
-wedge 57 50 sw G  27 51 se M  32 51 se G  36 51 sw G  52 51 se G  31 52 se G  57 53 se N  63 53 nw M
+wedge 57 50 sw G  27 51 se M  32 51 se G  36 51 sw G  52 51 se G  31 52 se G  57 53 se N  58 52 se N  63 53 nw M
 wedge 31 54 ne G  39 54 nw G  40 53 nw G  49 53 ne G  57 54 sw k  30 55 sw k  32 55 se k  58 55 sw k  59 55 se k  63 55 sw k
 wedge 28 56 ne k  41 56 se ~  48 56 sw ~  29 58 ne k  31 58 se j  34 58 sw j  41 58 ne ~  50 58 sw j
 wedge 53 58 sw j  58 58 se j  60 58 sw j  61 58 se j  64 58 sw k  28 59 se j  30 59 sw j  37 59 sw j

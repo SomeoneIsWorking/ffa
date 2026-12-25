@@ -74,6 +74,7 @@ area q pond     -1.25  $17  -  water
 area r west     10     $41  -  rock growth=crags
 area A crag     19     $41  -  rock growth=crags
 area B shoulder 17     $41  -  rock growth=crags
+area 2 north-ledge 14  $41  -  rock growth=crags
 area d foot     11     $05  -  rock
 area Y yard     16     $00  -  rock
 area y back     6      $00  -  rock
@@ -87,8 +88,8 @@ area k knoll    1      $41  -  rock growth=crags
 
 #        x 60        70        80
 #          |         |         |
-plan 24  AAAAAAAAAABBDDDDDDDDDDDDDDDDDD
-plan 25  AAAAAAAAAABBDDDDDDDDDDDDDDDDDD
+plan 24  AAAAAAAAAAB2DDDDDDDDDDDDDDDDDD
+plan 25  AAAAAAAAAAB2DDDDDDDDDDDDDDDDDD
 plan 26  AAAAAYYYYBBBDDDDDDDDDDDDDDDDDD
 plan 27  AATTTTTTTBBBDDDDDDDDDDDDDDDDDD
 plan 28  AATTTTTTTBBBDDDDDDDDDDDDDDDDDD

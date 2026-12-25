@@ -279,7 +279,9 @@ function StageGpu:draw_view(view, scheme, shades, sun)
     end
     if #waters > 0 then
         local class = self.kit and self.kit.colours.water or self.field.stage.gloom and "sump" or "water"
-        self.water:draw(waters, projection, self:ramp(scheme, class, shades), love.timer.getTime(), sun, sun_matrix)
+        local ramp, now = self:ramp(scheme, class, shades), love.timer.getTime()
+        if self.field.stage.lava then ramp, now = StageWater.molten(self:ramp(scheme, "lava", shades)), now * StageWater.LAVA_PACE end
+        self.water:draw(waters, projection, ramp, now, sun, sun_matrix)
     end
     if #fires + #hearths > 0 then
         local class = self.kit and self.kit.colours.fire or "fire"

@@ -25,7 +25,7 @@ area g wendel-bed        0     $24  -  rock
 area p wendel-paving     0     $98  0  walk
 area q wendel-road       0     $98  -  rock
 area M wendel-wall       1.5   $58  -  rock face=$55
-area G wendel-pier       2.3   $58  -  rock face=$55
+area G wendel-pier       1.9   $58  -  rock face=$55
 area c wendel-court      0     $58  -  rock face=$23
 area W wendel-wild       0     $00  -  rock growth=bracken
 area ~ wendel-moat      -0.4   $17  -  water
