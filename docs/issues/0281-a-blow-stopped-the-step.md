@@ -21,4 +21,4 @@ so: the user does not want the original's difficulty matched tick by tick.
 
 The step that now runs out brought the story player (`tools/play_story.lua`) right up to a tree in 02 (0,6), from where its axe also killed
 the caged creature it has to freeze. It chops from half a step further back (`Skills:freeze_behind`). With that, and with the changes of
-0282 to 0284, it plays all 53 chapters to The End (chapters 1 to 12 and 47 to 53 run again on 2026-12-26).
+0282 to 0284, it plays all 53 chapters to The End (run again on 2026-12-26: chapters 1 to 12 before the changes of 0270 to 0279, 13 to 53 with them).

@@ -55,6 +55,16 @@ The speed work of issue 0259, the title music, landscape, the new naming screen 
 - Android, signed, over 0.1.0 on the tablet: title, naming by taps, into the arena.
 - macOS: built, never started.
 
+## Released: 0.1.2, 2026-12-26
+
+Spells of light, hits and falls, Expert difficulty, the bigger pack, and the issues found by playing by hand (0261 to 0284). The whole
+project check passed, and the released files were tried:
+
+- Windows, under Wine with Vulkan, as `Łukasz`: title, naming, the first fight won.
+- Linux AppImage, with Vulkan: through the first fight to Willy in the cell.
+- Android, signed, over 0.1.1 on the tablet: title, naming by taps, into the first fight.
+- macOS: built, never started.
+
 ## Setting a device up from the PC
 
 "Agents should be able to remotely set up the games also on the phone without needing GUI" (the user).
