@@ -543,7 +543,9 @@ function StageGeometry.chunks(field)
             local chunk = assert(chunk_at(math.floor(thing[x]), math.floor(thing.z or thing.z0)), "a thing stands off the plan")
             table.insert(chunk.standing, { model = models[kind or thing.kind], thing = thing })
             -- What is wider or taller than its chunk is drawn as long as any of it shows.
-            if thing.y1 then chunk.x1, chunk.high = math.max(chunk.x1, thing.x1 + 1), math.max(chunk.high, thing.y1) end
+            if thing.x1 then chunk.x1 = math.max(chunk.x1, thing.x1 + 1) end
+            if thing.z1 then chunk.z1 = math.max(chunk.z1, thing.z1 + 1) end
+            chunk.high = math.max(chunk.high, thing.y1 or thing.y or -math.huge)
             if thing.kind == "pool" then
                 chunk.x0, chunk.x1 = math.min(chunk.x0, thing.x - thing.width), math.max(chunk.x1, thing.x + thing.width)
                 chunk.z0, chunk.z1 = math.min(chunk.z0, thing.z - thing.length), math.max(chunk.z1, thing.z + thing.length)
@@ -622,6 +624,17 @@ end
 
 -- Fills a chunk: its solid vertices, water_tops and water_falls. `pause` is called between cells, for a
 -- caller that spreads the work over frames.
+-- A chunk is drawn as long as its box shows: it holds all that was built from vertex `first` on, clouds and sails that reach far out too.
+local function hold(chunk, first)
+    local solid = chunk.solid
+    for at = first, #solid do
+        local x, y, z = solid[at][1], solid[at][2], solid[at][3]
+        if x < chunk.x0 then chunk.x0 = x elseif x > chunk.x1 then chunk.x1 = x end
+        if y < chunk.low then chunk.low = y elseif y > chunk.high then chunk.high = y end
+        if z < chunk.z0 then chunk.z0 = z elseif z > chunk.z1 then chunk.z1 = z end
+    end
+end
+
 function StageGeometry.build(chunk, pause)
     local stage = chunk.stage
     chunk.solid, chunk.water_tops, chunk.water_falls, chunk.pools_wet, chunk.flames, chunk.hearths = {}, {}, {}, {}, {}, {}
@@ -636,6 +649,7 @@ function StageGeometry.build(chunk, pause)
         if thing.x and thing.z and not thing.x1 then
             chunk:stand_on(chunk.solid, first, math.floor(thing.x) + 0.5, math.floor(thing.z) + 0.5)
         end
+        hold(chunk, first)
         if pause then pause() end
     end
     return chunk

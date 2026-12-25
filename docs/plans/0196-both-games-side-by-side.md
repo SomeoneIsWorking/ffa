@@ -53,4 +53,8 @@ Both films are whole: the original 100 minutes, ours 177, 53 chapters to The End
 times, given 1008 gold, its magic filled twice and a save loaded 3 times, so the run proves the way through and not the fairness of the fights.
 677 rooms have both films. The room pictures show today's game; the films show the game as it was when each chapter was filmed.
 
+Every room of all sixteen maps has been laid beside the original, and beside the remake where it has one; what was wrong is in issues 0251 and
+0253. Eight squares have no room of ours, `$01` (6,6) and `$0F` (0,7), (1,6), (1,7), (2,7), (4,5), (5,5), (7,4): in the ROM they are blank or
+hold the makers' leftover tiles.
+
 The original's run is prieR57's (TASVideos, CC BY 2.0).

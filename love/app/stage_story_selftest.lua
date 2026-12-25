@@ -72,6 +72,17 @@ local function assert_top_meadow(app)
     assert(reaches_pass(), "the top meadow has no way north")
 end
 
+-- The Kraken's bridge is as wide as its cavern and stands in the chunk of its west end, which the picture leaves behind halfway over.
+local function assert_bridge_shows(entry, outdoor)
+    local stage = stage_of(entry, 3, 59)
+    for _, chunk in ipairs(StageGeometry.chunks(StageGeometry.field(stage, StageArt.of(stage, entry.room_art_runtime:current(), outdoor)))) do
+        for _, standing in ipairs(chunk.standing) do
+            if standing.thing.kind == "span" then assert(chunk.x1 >= standing.thing.x1 + 1, "the bridge's east end is out of its chunk") return end
+        end
+    end
+    error("the Kraken's cavern has no bridge")
+end
+
 function Selftest.run(filesystem, rom)
     local app = Activation.new_session(filesystem, rom)
     for _, landing in ipairs(LANDINGS) do
@@ -100,6 +111,7 @@ function Selftest.run(filesystem, rom)
         elseif change.flat then assert(more == FLAT, where .. " is not drawn on its ground")
         else assert(more > FLAT, where .. " has no model") end
     end
+    assert_bridge_shows(entry, outdoor)
     assert_desert_cave(app)
     assert_top_meadow(app)
     print(string.format("map $01's stories: %d landings and %d changed tiles hold on its designed ground", #LANDINGS, #TILES))
