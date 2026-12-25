@@ -1,0 +1,180 @@
+# The packages a player downloads, for Linux, Windows, macOS and Android. Started by hand; it needs no game file and reads no secret.
+# Each job builds LÖVE by LÖVE's own recipe for that system (kept in the cache until a pin below changes) and tools/release/package.py
+# puts the game in. The files stay artifacts of the run: the APK is signed, all are tried, and the release is made on the maintainer's PC.
+name: release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+env:
+  LOVE: aaef11c2682b06074f5860f0dbf8dad235f83a79
+  MEGASOURCE: 14937cda16712142223af85301d261153a35719b
+  LOVE_ANDROID: 1c89bb0b2e35ac497e6b8f3f159c73df32cd5cb4
+  LOVE_APPIMAGE: 801b4c0f736b1605d6e46ac82b42827a1b35bc18
+  LOVE_APPLE: a5522634f1e581a1ebab73bf3ab4bd7a853b7a3e
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: ffa, persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: engine
+        with:
+          path: engine
+          key: linux-1-${{ env.LOVE }}-${{ env.LOVE_APPIMAGE }}
+      - name: Install the build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --assume-yes build-essential git make cmake autoconf automake libtool pkg-config patchelf zsync \
+            desktop-file-utils libasound2-dev libpulse-dev libjack-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxfixes-dev libxi-dev libxinerama-dev libxxf86vm-dev libxss-dev libxtst-dev libgl1-mesa-dev libdbus-1-dev \
+            libudev-dev libgles2-mesa-dev libegl1-mesa-dev libibus-1.0-dev libsamplerate0-dev libwayland-dev libxkbcommon-dev \
+            libdrm-dev libgbm-dev libcurl4-openssl-dev libpipewire-0.3-dev libdecor-0-dev liburing-dev libvulkan-dev
+      - name: Fetch LÖVE's AppImage recipe
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: love2d/love-appimage-source, ref: "${{ env.LOVE_APPIMAGE }}", path: recipe, persist-credentials: false }
+      - name: Fetch LÖVE
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: SomeoneIsWorking/love, ref: "${{ env.LOVE }}", path: recipe/love2d-ours, persist-credentials: false }
+      - name: Build LÖVE
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          for try in 1 2 3 4 5; do make -C recipe getdeps LOVE_BRANCH=ours && break; sleep 20; done
+          make -C recipe appimage-prepare LOVE_BRANCH=ours
+          mv recipe/installdir2 engine
+      - name: Package
+        run: |
+          curl -fLo "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $RUNNER_TEMP/appimagetool" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          PATH="$RUNNER_TEMP:$PATH" python ffa/tools/release/package.py linux engine out
+          newest=$(find engine/bin engine/lib -type f -exec objdump -T {} + 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "newest glibc symbol: $newest"
+          test "$(printf '%s\n' "$newest" GLIBC_2.35 | sort -V | tail -1)" = GLIBC_2.35
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: linux, path: out/, if-no-files-found: error, retention-days: 5 }
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: ffa, persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: engine
+        with:
+          path: engine
+          key: windows-1-${{ env.LOVE }}-${{ env.MEGASOURCE }}-${{ hashFiles('ffa/packaging/icons/icon.ico') }}
+      - name: Fetch LÖVE's dependencies
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: love2d/megasource, ref: "${{ env.MEGASOURCE }}", path: megasource, persist-credentials: false }
+      - name: Fetch LÖVE
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: SomeoneIsWorking/love, ref: "${{ env.LOVE }}", path: megasource/libs/love, persist-credentials: false }
+      - name: Build LÖVE
+        if: steps.engine.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
+          # Its compiler would be found first (github.com/actions/runner-images/issues/6627).
+          if (Test-Path C:\Strawberry) { Rename-Item C:\Strawberry C:\Strawberry_off }
+          Copy-Item ffa/packaging/icons/icon.ico megasource/libs/love/extra/windows/love.ico
+          cmake -B build -S megasource -A x64 --install-prefix "$PWD/install"
+          cmake --build build --config Release --target install
+          New-Item -ItemType Directory engine
+          Copy-Item install/love.exe, install/*.dll engine
+          Copy-Item megasource/libs/love/license.txt engine
+          Get-ChildItem engine
+      - name: Package
+        run: python ffa/tools/release/package.py windows engine out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: windows, path: out/, if-no-files-found: error, retention-days: 5 }
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: ffa, persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: engine
+        with:
+          path: engine
+          key: macos-1-${{ env.LOVE }}-${{ env.LOVE_APPLE }}
+      - name: Fetch LÖVE
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: SomeoneIsWorking/love, ref: "${{ env.LOVE }}", path: love, persist-credentials: false }
+      - name: Fetch LÖVE's dependencies
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: love2d/love-apple-dependencies, ref: "${{ env.LOVE_APPLE }}", path: dependencies, persist-credentials: false }
+      - name: Build LÖVE
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          mv dependencies/macOS/Frameworks love/platform/xcode/macosx
+          mv dependencies/shared love/platform/xcode
+          xcodebuild clean archive -quiet -project love/platform/xcode/love.xcodeproj -scheme love-macosx -configuration Release \
+            -destination generic/platform=macOS -archivePath love.xcarchive
+          xcodebuild -exportArchive -archivePath love.xcarchive -exportPath engine \
+            -exportOptionsPlist love/platform/xcode/macosx/macos-copy-app.plist
+      - name: Package
+        run: |
+          python ffa/tools/release/package.py macos engine out
+          mkdir check && unzip -q out/*.zip -d check && codesign --verify --deep --strict check/ffa.app
+          lipo -archs check/ffa.app/Contents/MacOS/love
+          ! find check -type f -perm -u+x -exec otool -L {} + | grep -E '^[[:space:]]' | grep -vE '^[[:space:]]+(/usr/lib|/System|@)'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: macos, path: out/, if-no-files-found: error, retention-days: 5 }
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4G"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: ffa, persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - name: Fetch LÖVE for Android
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: love2d/love-android, ref: "${{ env.LOVE_ANDROID }}", path: wrapper, submodules: false, persist-credentials: false }
+      - name: Fetch LÖVE's dependencies
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: love2d/megasource, ref: "${{ env.MEGASOURCE }}", path: wrapper/app/src/main/cpp/megasource, persist-credentials: false }
+      - name: Fetch LÖVE
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: SomeoneIsWorking/love, ref: "${{ env.LOVE }}", path: wrapper/app/src/main/cpp/love, persist-credentials: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - name: Build
+        run: |
+          sudo apt-get update
+          sudo apt-get install --assume-yes ninja-build cmake
+          python ffa/tools/release/package.py android wrapper
+          bash wrapper/gradlew -p wrapper --no-daemon assembleEmbedNoRecordRelease
+          mkdir out
+          cp wrapper/app/build/outputs/apk/embedNoRecord/release/*-unsigned.apk out/ffa-android-unsigned.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: android, path: out/, if-no-files-found: error, retention-days: 5 }
