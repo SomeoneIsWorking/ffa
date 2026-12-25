@@ -145,7 +145,7 @@ local function assert_moogle_pose_family()
         assert(PlayerRender.pose(pose_set, moogled) == poses[8 + index],
             "the Moogle pose must resolve to its own decoded set entry")
     end
-    local walking = { facing = "south", walking = true, status = PlayerStatus.new(PlayerStatus.MOOGLE) }
+    local walking = { facing = "south", walking = true, position = { x = 0.25, z = 0 }, status = PlayerStatus.new(PlayerStatus.MOOGLE) }
     assert(PlayerRender.pose_index(walking) == 16,
         "the Moogle walking phase must be the last of the sixteen poses")
 end
@@ -160,9 +160,9 @@ local function assert_stone_changes_nothing()
             local normal = PlayerRender.animation_index(index - 1, walking, 0)
             assert(stone == normal,
                 "Stone must not change the animation the sprite routine forms")
-            local subject = { facing = face, walking = walking, status = PlayerStatus.new(PlayerStatus.STONE) }
+            local subject = { facing = face, walking = walking, position = { x = 0.25, z = 0 }, status = PlayerStatus.new(PlayerStatus.STONE) }
             assert(PlayerRender.pose_index(subject) == PlayerRender.pose_index(
-                    { facing = face, walking = walking, status = PlayerStatus.new(0) }),
+                    { facing = face, walking = walking, position = { x = 0.25, z = 0 }, status = PlayerStatus.new(0) }),
                 "Stone must keep the normal pose, standing or walking")
         end
     end

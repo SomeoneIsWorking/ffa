@@ -332,7 +332,7 @@ local function assert_moogle_pose_family(rom)
     simulation.poses = pose_set
     for index, facing in ipairs(DIRECTIONS) do
         for _, walking in ipairs({ false, true }) do
-            simulation.facing, simulation.walking = facing, walking
+            simulation.facing, simulation.walking, simulation.position.x = facing, walking, walking and 0.25 or 0
             player_with(simulation, 0)
             local normal = assert(PlayerRender.pose(pose_set, simulation),
                 "a clear status must resolve a normal pose")

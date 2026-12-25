@@ -25,7 +25,17 @@ function Selftest.run()
     assert(#pose.tiles == 2 and #pose.tiles[1] == 128 and pose.tiles[1][65] == 3 and pose.tiles[1][66] == 0,
         "8x16 OBJs: OAM tile 0's column shows VRAM slot 1 under slot 0, not beside it")
     assert(PlayerRender.pose_index({ facing = "east", walking = false }) == 1
-        and PlayerRender.pose_index({ facing = "south", walking = true }) == 8)
+        and PlayerRender.pose_index({ facing = "south", walking = true, position = { x = 0, z = 0.25 } }) == 8)
+    -- The legs swing by the place: eight pixels along the grid show the second picture in their middle four.
+    for _, axis in ipairs({ "x", "z" }) do
+        local steps = {}
+        for pixel = 0, 7 do
+            local position = { x = 3, z = 5 }
+            position[axis] = position[axis] + pixel / 16
+            steps[pixel + 1] = PlayerRender.mid_step({ walking = true, position = position }) and "1" or "0"
+        end
+        assert(table.concat(steps) == "00111100")
+    end
     assert(PlayerRender.pose({ forms = { chocobo = { poses = { pose } } } },
         { form = PlayerForm.CHOCOBO, facing = "east", walking = false }) == pose)
     return true

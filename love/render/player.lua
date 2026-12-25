@@ -34,13 +34,21 @@ function PlayerRender.animation_index(direction, walking, special_flags)
     return PlayerAssets.animation_index(direction, walking == true, moogle)
 end
 
+-- Whether the walk's second picture shows. gameStateNormal 01:49F6 asks 00:0C0C, which reads it off the place: the two
+-- change every four pixels of Y + X, and a line of the 8px grid, where the player comes to rest, has the first.
+function PlayerRender.mid_step(player)
+    if not player.walking then return false end
+    local along = (math.floor(player.position.x * 16 + 0.5) + math.floor(player.position.z * 16 + 0.5)) % 8
+    return along >= 2 and along < 6
+end
+
 function PlayerRender.pose_index(player)
     local direction = DIRECTIONS[PlayerRender.facing(player)]
     if direction == nil then return nil end
     local special_flags = PlayerRender.special_flags(player)
     if special_flags == nil then return nil end
     return PlayerAssets.pose_set_index(
-        PlayerRender.animation_index(direction, player.walking, special_flags))
+        PlayerRender.animation_index(direction, PlayerRender.mid_step(player), special_flags))
 end
 
 function PlayerRender.draw_fallback(simulation, screen_x, screen_y, scale)

@@ -368,6 +368,10 @@ function Movement:_pump(slot, object_id)
     if type(source) ~= "table" or not is_byte(source.x) or not is_byte(source.y) then
         return failure(string.format("script NPC runtime record %d has no source-pixel position", index))
     end
+    if actor.step_pose then
+        local stepped = actor:step_pose(action, source)
+        if not stepped.ok then return failure(stepped.error) end
+    end
     local result = NpcAction.dispatch(action, direction, self.state[index] or 0, entry.position,
         function(from, destination) return self.floor_query(from, destination) end,
         { actor_source = source, object_speed = entry.object_speed,

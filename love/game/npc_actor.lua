@@ -73,14 +73,20 @@ function NpcActor:refresh_pose(direction)
     local pose_direction = selected.value
     local animation = self.entry.pose_animation or 0
     if self.entry.pose and self.entry.pose_direction == pose_direction
-        and self.entry.pose_animation == animation then
+        and self.entry.pose.animation == animation then
         return { ok = true, pose_direction = pose_direction, pose_animation = animation }
     end
-    local pose, pose_error = Npc.decode_pose(self.entry.definition, pose_direction, animation)
-    if not pose then
-        return failure("NPC presentation pose decode failed: " .. pose_error)
+    -- A walk goes back and forth between two pictures.
+    local key = animation * 4 + pose_direction
+    if self.posed ~= self.entry.definition then self.posed, self.poses = self.entry.definition, {} end
+    if not self.poses[key] then
+        local pose, pose_error = Npc.decode_pose(self.entry.definition, pose_direction, animation)
+        if not pose then
+            return failure("NPC presentation pose decode failed: " .. pose_error)
+        end
+        self.poses[key] = pose
     end
-    self.entry.pose = pose
+    self.entry.pose = self.poses[key]
     self.entry.pose_direction = pose_direction
     self.entry.pose_animation = animation
     return { ok = true, pose_direction = pose_direction, pose_animation = animation }
@@ -99,6 +105,23 @@ function NpcActor:land()
         entry.position = { x = entry.position.x, y = floor, z = entry.position.z }
         entry.y = floor
     end
+end
+
+-- Whether a walk's second picture shows at this place, on FFA's screen (00:0C0C): the two change every four pixels of
+-- Y + X, and an object at rest on the 8px grid has the first.
+function NpcActor.mid_step(source)
+    local along = (source.x + source.y) % 8
+    return along >= 2 and along < 6
+end
+
+-- getNpcPose 03:425B for a tick that runs `action` with no picture asked for: a jump and a wait have their own.
+function NpcActor:step_pose(action, source)
+    local definition = self.entry.definition
+    if not definition or not definition.unknown_bytes then return { ok = true } end
+    local family = math.floor(action / 0x20)
+    local selector = family == 3 and 2 or action == 2 and 4 or NpcActor.mid_step(source) and 1 or 0
+    self.entry.pose_animation = definition.unknown_bytes:byte(selector + 1)
+    return self:refresh_pose()
 end
 
 function NpcActor:consume_pose_override()
@@ -213,6 +236,10 @@ function NpcActor:tick(player_position, player_hp, due)
             if filtered.suppressed then self.current_action = 0 end
         end
         self.action_phase = 0
+    end
+    if not pose_result.consumed then
+        local stepped = self:step_pose(self.current_action, actor_source)
+        assert(stepped.ok, stepped.error)
     end
     local result = NpcAction.dispatch(self.current_action, self.entry.direction, self.action_phase,
         self.entry.position, NpcActor.stride_query(self:medium()), {

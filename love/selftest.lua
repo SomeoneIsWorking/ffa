@@ -572,6 +572,10 @@ local turned_pose = presentation_actor:refresh_pose(1)
 assert(turned_pose.ok and turned_pose.pose_direction == 0
     and presentation_entry.pose.direction == 0
     and presentation_entry.pose.animation == presentation_entry.pose_animation)
+for _, case in ipairs({ { 0x20, 0, 0 }, { 0x20, 4, 1 }, { 0x20, 6, 0 }, { 0x60, 4, 2 }, { 2, 0, 4 } }) do
+    assert(presentation_actor:step_pose(case[1], { x = 16, y = case[2] }).ok
+        and presentation_entry.pose.animation == presentation_entry.definition.unknown_bytes:byte(case[3] + 1))
+end
 presentation_entry.pending_pose_selector = 6
 local invalid_pose_override = presentation_actor:consume_pose_override()
 assert(not invalid_pose_override.ok and invalid_pose_override.error:find("outside NPC_DATA", 1, true))
