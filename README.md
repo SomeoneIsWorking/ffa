@@ -4,7 +4,19 @@ A remake of *Final Fantasy Adventure* (Game Boy, 1991) as a miniature diorama: F
 3D, with cliffs, vines, waterfalls and rooms you look down into. The rules, enemies, bosses, spells, dialogue, music and sound
 follow the original, whose picture and data are read from your own copy of the game.
 
-**Bring your own ROM.** The repository holds no ROM, patch, graphics, music or dialogue of the game. You need your own copy of
+![The Game Boy room turns into the same room in 3D](docs/media/from-game-boy-to-3d.webp)
+
+| | |
+|---|---|
+| ![A walk under a waterfall](docs/media/waterfall.webp) | ![The Mana Tree](docs/media/mana-tree.webp) |
+| ![A fight in a lava cave](docs/media/fight.webp) | ![Fire cast at a dragon](docs/media/dragon.jpg) |
+| ![A town in colour](docs/media/town.jpg) | ![The same town in the Game Boy's shades](docs/media/town-game-boy-shades.jpg) |
+| ![Hills, vines and a hut above a lake](docs/media/hills.jpg) | ![A bridge over the clouds](docs/media/viaduct.jpg) |
+| ![An underground waterway](docs/media/vault.jpg) | ![On a ship's deck](docs/media/ship.jpg) |
+
+All pictures are from the remake as it runs now. It is still in development.
+
+**Bring your own ROM.** Apart from the screenshots above, the repository holds no ROM, patch, graphics, music or dialogue of the game. You need your own copy of
 *Final Fantasy Adventure (USA)*: 256 KiB, SHA-1 `8b93c55e…`. The game asks for it on the first start (a ROM or a ZIP), checks it and
 keeps it in its private folder.
 

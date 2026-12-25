@@ -48,7 +48,7 @@ workers at once and will look at it when it is done, so nothing waits for approv
 - The machine has little free memory. Anything over 1 GB goes through `~/repo/shared/re-harness/tools/build_turn.py --memory MB PROJECT COMMAND`.
   Run `tools/check_love_project.py` before you finish a place, not after every edit.
 - `cd` is blocked; use absolute paths, `git -C` and `env -C`. Stage by explicit path. A `feat` or `fix` commit carries a line in a plan, an issue or
-  the stages README. No ROM-derived picture in git. No attribution lines in commits. Kill only what you started, by its id.
+  the stages README. No asset taken out of the ROM in git; screenshots of our game are fine (`docs/media/`). No attribution lines in commits. Kill only what you started, by its id.
 - Files stay under 700 lines.
 
 ## The dungeons (maps $02-$06, $08-$0D)
