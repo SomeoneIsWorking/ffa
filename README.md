@@ -25,8 +25,8 @@ keeps it in its private folder.
 ## State
 
 All of FFA's rooms are built, on the overworld, in the towns and in the castles and caves, and every story script, boss, weapon and
-spell is in. A scripted player has played the story from New Game to the fight with Vampire Lee so far; the rest has not been played
-through yet. [docs/project-state.md](docs/project-state.md) lists what is verified and what is missing.
+spell is in. A scripted player has played the story from New Game to The End, in
+stages and with help (it was healed, given some gold, and loaded a save a few times). No person has played it from start to end yet. [docs/project-state.md](docs/project-state.md) lists what is verified and what is missing.
 
 It differs from the original on purpose in a few places: items stack, locked doors ask before they use a Key, special keys work from
 the pack, and there are wheels for weapons and magic ([docs/plans/0195](docs/plans/0195-handier-than-the-original.md)). The options menu switches
