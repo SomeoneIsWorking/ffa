@@ -21,6 +21,7 @@ VisualEffects.FADE_WHITE_OBP = {
     0x40, 0x50, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x00, 0x40, 0x00,
 }
 VisualEffects.FADE_CALLS, VisualEffects.FLASH_CALLS, VisualEffects.SHAKE_CALLS = 66, 10, 64
+VisualEffects.FLARE = 0.4
 -- The shutter's two LCDC-effect scanlines over the 128-line room view (lcdcShutterEffectClose 01:40FC,
 -- lcdcShutterEffectOpen 01:4109); each call moves both by two lines (01:41D6, 01:4205).
 VisualEffects.SHUTTER_CLOSE_TOP, VisualEffects.SHUTTER_CLOSE_BOTTOM = 0x00, 0x7C
@@ -220,7 +221,12 @@ function VisualEffects:draw_overlay(width, height)
         love.graphics.setColor(1, 1, 1, self.white_alpha)
         love.graphics.rectangle("fill", 0, 0, width, height)
     end
-    local alpha = math.max(self.fade_alpha, self.flash_alpha)
+    -- scriptOpCodeFlashScreen 00:0FE0 turns the palettes round for a moment; here a light flares up and goes out.
+    if self.active and self.active.kind == "flash_screen" then
+        love.graphics.setColor(1, 1, 1, VisualEffects.FLARE * (1 - (self.active.calls - 1) / VisualEffects.FLASH_CALLS))
+        love.graphics.rectangle("fill", 0, 0, width, height)
+    end
+    local alpha = self.fade_alpha
     if alpha <= 0 then return end
     love.graphics.setColor(0, 0, 0, alpha)
     love.graphics.rectangle("fill", 0, 0, width, height)

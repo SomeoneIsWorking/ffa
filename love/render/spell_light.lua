@@ -355,7 +355,7 @@ end
 -- A blow, a death's puff or a dying boss's burst, `age` in seconds, about the middle of what stands at `anchor`.
 function SpellLight:blow(event, anchor, age)
     local kind = event.kind == "hit" and HIT or event.kind == "death" and PUFF or BLAZE
-    local toward, half = self.toward, kind == HIT and 1.75 or 1.4
+    local toward, half = self.toward, kind == HIT and 1.75 or REACH[kind] or 1.4
     local heading = math.atan2(-event.way[2], event.way[1])
     self:_sheet(kind, kind == HIT and BLOW or kind == PUFF and DUST or FIRE, anchor.x + toward[1] * STRUCK,
         anchor.y + MIDDLE * Projection.UPRIGHT + toward[2] * STRUCK, anchor.z + toward[3] * STRUCK, half, age, event.born * 0.618 % 1, heading)

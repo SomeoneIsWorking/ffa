@@ -123,6 +123,18 @@ local function boss(boss_id, ticks, falling)
     end
 end
 
+-- The hero `ticks` after something struck them from the east.
+local function hurt(ticks)
+    return function(rom)
+        local app = new_game(rom)
+        for _ = 1, 30 do app:update(app.FIXED_STEP_SECONDS) end
+        local at = app.simulation.position
+        require("love.app.player_contact").wound(app, { damage = 1 }, { x = at.x + 1, y = at.y, z = at.z }, 2)
+        for _ = 1, ticks do app:update(app.FIXED_STEP_SECONDS) end
+        return app
+    end
+end
+
 -- `ticks` into the ending, every message answered at once.
 local function ending(ticks)
     return function(rom)
@@ -368,7 +380,7 @@ end
 -- `view-X-ROW-WIDTH` shows WIDTH cells of the hand-designed world around it. `place-MAP-X-ROW` and
 -- `place-MAP-X-ROW-WIDTH` do the same on another guest map; `dungeon-NAME` and `dungeon-NAME-PAGE` show a dungeon's
 -- rooms side by side; `boss-ID-TICKS` is a boss that long into its fight and
--- `attack-WEAPON-TICKS` a swing that long after the button, or a spell for 100 and its number; `spell-N-TICKS` one cast at an enemy; `fall-TICKS` one that falls, `bossfall-ID-TICKS` a boss that does; `ride-FORM-X-ROW` is
+-- `attack-WEAPON-TICKS` a swing that long after the button, or a spell for 100 and its number; `spell-N-TICKS` one cast at an enemy; `fall-TICKS` one that falls, `hurt-TICKS` the hero struck, `bossfall-ID-TICKS` a boss that does; `ride-FORM-X-ROW` is
 -- the player on a mount; `ending-TICKS` is the ending that far in; `felling-X-ROW-FACING-TICKS` is a tree under the axe
 -- and `cutting-…` a plant under the sickle.
 function RenderCapture.scene(name)
@@ -383,6 +395,8 @@ function RenderCapture.scene(name)
     if spell_id then return spell(tonumber(spell_id), tonumber(spell_ticks)) end
     local fall_ticks = name:match("^fall%-(%d+)$")
     if fall_ticks then return fall(tonumber(fall_ticks)) end
+    local hurt_ticks = name:match("^hurt%-(%d+)$")
+    if hurt_ticks then return hurt(tonumber(hurt_ticks)) end
     local attack_id, attack_ticks = name:match("^attack%-(%d+)%-(%d+)$")
     if attack_id then return attack(tonumber(attack_id), tonumber(attack_ticks)) end
     local ending_ticks = name:match("^ending%-(%d+)$")

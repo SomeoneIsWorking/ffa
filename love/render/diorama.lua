@@ -160,10 +160,11 @@ local function gather_sparks(world, sparks, player_anchor, stage, light)
 end
 
 -- The blows that show now go to the light; answers the fallen, whose pieces are still about.
-local function gather_blows(world, blows, stage, light)
-    local fallen = {}
+local function gather_blows(world, blows, stage, light, figures)
+    local fallen, stands = {}, {}
+    for _, figure in ipairs(blows and figures or {}) do stands[figure.item] = figure.anchor end
     for _, event in ipairs(blows and blows.events or {}) do
-        event.anchor = event.anchor or Diorama.sprite_anchor(world, event.position, stage)
+        event.anchor = event.anchor or stands[event.item] or event.item.stood or Diorama.sprite_anchor(world, event.position, stage)
         event.age = (blows.clock - event.born) / 60
         if event.anchor then
             light:blow(event, event.anchor, event.age)
@@ -187,6 +188,7 @@ local function gather_boss(figures, world, runtime, colors, anchors, stage)
         function(position) return Diorama.sprite_anchor(world, position, stage) end)
     for _, sprite in ipairs(sprites) do
         sprite.colors = colors
+        if runtime.since then sprite.item.stood = sprite.anchor end -- where its pieces fly from when it is gone
         figures[#figures + 1] = sprite
     end
     for _, anchor in ipairs(feet) do anchors[#anchors + 1] = anchor end
@@ -292,21 +294,25 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
     gather(figures, world, actors, npc_colors, anchors, stage, art)
     gather(figures, world, chests, npc_colors, anchors, stage, art)
     if presentation.boss then
-        -- A struck boss flickers through the Dark status's own object palette, $bf (00:04BE).
-        gather_boss(figures, world, presentation.boss, StatusPalette.object_colors(registers,
-            presentation.boss:flickers(), scheme:sprite_ramp("npc")), anchors, stage)
+        gather_boss(figures, world, presentation.blows and presentation.blows:shown_boss(presentation.boss) or presentation.boss,
+            StatusPalette.object_colors(registers, false, scheme:sprite_ramp("npc")), anchors, stage)
     end
     gather(figures, world, projectiles, projectile_colors, nil, stage, art)
     spell_light = spell_light or SpellLight.new()
     spell_light:begin(projection)
     local light = not settings:get("drawn_spells") and spell_light or nil
     if light then gather_sparks(world, presentation.sparks, player_anchor, stage, light) end
-    local fallen = gather_blows(world, presentation.blows, stage, spell_light)
+    local fallen = gather_blows(world, presentation.blows, stage, spell_light, figures)
     reel(figures, presentation.blows, scheme:sprite_ramp("npc"))
     gather_attacks(figures, world, presentation.attacks, player_anchor, player_ground, projectile_colors, stage, art, light, scheme)
     local pose = PlayerRender.pose(player.poses, player)
     local shows = pose and not PlayerRender.hidden(player)
     if shows then
+        if presentation.blows then
+            local ramp, white, aside, pale = scheme:sprite_ramp("player"), presentation.blows:hero()
+            if white or pale then player_colors = StatusPalette.base_colors((white and StatusPalette.glare or StatusPalette.pale)(ramp)) end
+            if aside ~= 0 then player_anchor = { x = player_anchor.x + aside, y = player_anchor.y, z = player_anchor.z } end
+        end
         figures[#figures + 1] = { item = player, pose = pose, colors = player_colors, anchor = player_anchor, foot = player_ground }
     end
     if not sprite_gpu then sprite_gpu = SpriteGpu.new() end

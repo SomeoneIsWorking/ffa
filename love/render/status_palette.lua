@@ -63,6 +63,13 @@ function StatusPalette.glare(ramp)
     return glaring[ramp]
 end
 
+-- One shade lighter inside the same outline: a figure nothing can touch.
+local paling = setmetatable({}, { __mode = "k" })
+function StatusPalette.pale(ramp)
+    paling[ramp] = paling[ramp] or { ramp[1], ramp[1], ramp[2], ramp[4] }
+    return paling[ramp]
+end
+
 -- The colour each source colour number shows: the ramp's colour for the shade the register gives it.
 function StatusPalette.colors(ramp, shades)
     ramp = ramp or Palette.GB_RAMP

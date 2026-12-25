@@ -58,9 +58,9 @@ function PlayerRender.draw_fallback(simulation, screen_x, screen_y, scale)
     love.graphics.circle("line", screen_x, screen_y - scale * 0.2, math.max(5, scale * 0.22))
 end
 
--- A blinking player is drawn from sprite base $30, whose tiles are blank.
+-- FFA draws a hurt player every other moment from blank tiles; here they stay and pale (love/app/blow_effects.lua).
 function PlayerRender.hidden(player)
-    return player.out_of_view == true or player.hurt_hidden == true and player.script_pose == nil
+    return player.out_of_view == true
 end
 
 function PlayerRender.pose(pose_set, player)

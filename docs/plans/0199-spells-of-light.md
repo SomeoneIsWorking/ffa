@@ -24,6 +24,12 @@ The user: "Enemy hurt and enemy death effects".
 
 - A struck creature or boss is white for a moment, shakes, and throws a spiked flash and splinters the way the blow drives it.
 - A creature that falls lets go of its own pixels, white hot, which fly off, drop and lie a moment (`love/render/shatter.lua`), in a
-  breath of light. A falling boss bursts into flame here and there until it is gone.
+  breath of light.
+- The user: "Don't copy what the game does because it renders pixels missing when getting damaged and dying, you can make better
+  effects". So no figure loses a part of itself. The hero no longer blinks out of sight: a blow turns them white, shakes them and throws
+  sparks, and they pale in turns while nothing can touch them. A dying boss stands whole in its last living pose, shakes harder and
+  harder, bursts into flame here and there, and then every part flies to pieces at once. The level-up window waits for the pieces.
+- A script's screen flash is a light that flares up and goes out, for FFA's reversed palettes.
 - `love/app/blow_effects.lua` only watches the fight; how long an enemy recoils and when it dies do not change.
-- Looked at in colour and in Game Boy shades with the capture scenes `spell-N-TICKS`, `fall-TICKS` and `bossfall-ID-TICKS`.
+- Looked at in colour and in Game Boy shades with the capture scenes `spell-N-TICKS`, `fall-TICKS`, `hurt-TICKS` and
+  `bossfall-ID-TICKS` (bosses 0, 5, 9 and 14 fallen).

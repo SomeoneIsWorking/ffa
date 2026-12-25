@@ -274,7 +274,7 @@ function App:update(delta_seconds)
         -- the decoded voice renders a frame of PCM per advance.
         assert(self.audio_session:tick())
         self.random_state:next_byte() -- VBlankInterruptHandler 00:0074 draws once a frame, whatever goes on
-        if self.tree_felling then self.tree_felling:tick() end
+        GameplayTick.go_on(self)
         self.accumulator = self.accumulator - App.FIXED_STEP_SECONDS
         ticks = ticks + 1
     end

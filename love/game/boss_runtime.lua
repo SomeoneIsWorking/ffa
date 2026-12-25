@@ -130,11 +130,6 @@ function BossRuntime:tick()
     if self.timer == 0 then self:_run_logic() end
 end
 
--- wVideoOBP1 swaps while bit 3 of the flicker is set (00:04BA).
-function BossRuntime:flickers()
-    return math.floor(self.iframes / 8) % 2 == 1
-end
-
 function BossRuntime:hittable()
     return not self.gone and self.iframes == 0
 end

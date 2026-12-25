@@ -1,6 +1,8 @@
 -- Films shots of the shipping App for a trailer: a scene (love/app/render_capture.lua), a camera that glides between keyframes and no
 -- menus or numbers. Each picture is a sixtieth of a second of the game's time, however long it takes to draw. tools/film_teaser.py
 -- drives it; the shots stand in a Lua file it is given.
+local AudioSession = require("love.game.audio_session")
+local AudioSink = require("love.game.audio_sink")
 local CameraLean = require("love.app.camera_lean")
 local Live = require("tools.story.live")
 local Projection = require("love.render.projection")
@@ -69,7 +71,14 @@ function Teaser:stage()
         self.asked = (self.asked or 0) + 1
         return 500 + self.clock + self.asked * 1e-7
     end
+    -- A sound made on this thread, where it can be written down.
+    local plain = AudioSession.new
+    AudioSession.new = function(options)
+        options.apart, options.sink = nil, assert(AudioSink.new({ device = self:recorder() }))
+        return plain(options)
+    end
     local app = assert(RenderCapture.scene(shot.scene), "unknown scene " .. shot.scene)(rom.bytes)
+    AudioSession.new = plain
     -- A place for itself, without those who walk in it.
     if shot.empty then app.actors, app.targets = {}, {} end
     if shot.prepare then shot.prepare(app) end
@@ -111,8 +120,37 @@ function Teaser:look()
     self.lean = lean
 end
 
+-- What the game plays while it is filmed goes beside the film instead of to the loudspeaker.
+function Teaser:recorder()
+    local path = self.folder .. "/" .. self.shot.name .. ".pcm"
+    local file = assert(io.open(path, "wb"))
+    local sound = { path = path, file = file }
+    self.sound = sound
+    local function nothing() return { ok = true } end
+    return { reason = function() return "" end, enqueue = nothing, free_buffer_count = function() return 8 end, is_playing = function() return true end,
+        set_volume = nothing, stop = nothing, release = nothing,
+        queue = function(_, data)
+            if (self.frame or 0) > 0 and sound.file then
+                sound.form = string.format("-f s16le -ar %d -ac %d", data:getSampleRate(), data:getChannelCount())
+                file:write(data:getString())
+            end
+            return { ok = true, queued = 1 }
+        end }
+end
+
 function Teaser:finish()
     if self.pipe then self.pipe:close() self.pipe = nil end
+    if self.sound then
+        self.sound.file:close()
+        self.sound.file = nil
+        local film = self.folder .. "/" .. self.shot.name
+        if self.sound.form and not self.stills then
+            assert(os.execute(string.format("ffmpeg -v error -y -i '%s.mp4' %s -i '%s' -c:v copy -c:a aac -b:a 160k -shortest '%s-sound.mp4' && mv '%s-sound.mp4' '%s.mp4'",
+                film, self.sound.form, self.sound.path, film, film, film)))
+        end
+        os.remove(self.sound.path)
+        self.sound = nil
+    end
     print(self.shot.name)
     self.at = self.at + 1
     -- The last one is still drawn once more before the program ends.

@@ -105,4 +105,10 @@ function GameplayTick.run(app, frame)
     PlayerContact.check_death(app)
 end
 
+-- What goes on whoever has the word: a tree that falls, sparks that fly.
+function GameplayTick.go_on(app)
+    if app.tree_felling then app.tree_felling:tick() end
+    if app.blow_effects then app.blow_effects:advance() end
+end
+
 return GameplayTick

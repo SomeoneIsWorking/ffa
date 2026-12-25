@@ -63,6 +63,8 @@ end
 
 function ModalLadder.advance_level_up(app, frame)
     if not app.level_up then return false end
+    -- The window would hide a boss flying to pieces.
+    if app.blow_effects and app.blow_effects:scattering() and not app.level_up:is_active() then return false end
     local result = app.level_up:handle(frame.newly_pressed_buttons, app.player_stats.values,
         app.player_vitals, app.player_mana, app.player_effects.stat_buff,
         function() return PlayerCombat.refresh(app.player_combat, app.player_stats.values) end)
