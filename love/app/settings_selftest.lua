@@ -30,6 +30,10 @@ function Selftest.run()
     assert(reloaded:toggle("ffa_vines") == true and Settings.load(store):get("ffa_vines"),
         "the toggle switches and persists FFA's own vines")
     assert(reloaded:toggle("drawn_fire") == true and Settings.load(store):get("drawn_fire"), "the toggle switches and persists the drawn fires")
+    for _, tree in ipairs({ "ancient", "hanging", "ffa" }) do
+        assert(reloaded:toggle("mana_tree") == tree and Settings.load(store):get("mana_tree") == tree, "the Mana Tree goes through its three pictures")
+    end
+    assert(reloaded:toggle("mana_tree", true) == "hanging", "and back again")
 
     assert(not pcall(Settings.load, Settings.memory_store("colour_mode sepia\n")), "an unknown mode is refused")
     assert(not pcall(Settings.load, Settings.memory_store("brightness 3\n")), "an unknown setting is refused")

@@ -43,7 +43,7 @@ local function stage_scene_for(stage, art, outdoor, settings)
         stage_scenes[stage] = cached
     end
     cached.scene:dress(art)
-    cached.scene:choose(settings:get("ffa_vines"), settings:get("drawn_fire"))
+    cached.scene:choose(settings:get("ffa_vines"), settings:get("drawn_fire"), settings:get("mana_tree"))
     if shown[1] ~= stage then
         for index = #shown, 1, -1 do if shown[index] == stage then table.remove(shown, index) end end
         table.insert(shown, 1, stage)
@@ -174,7 +174,7 @@ function Diorama.sliding_focus(stage, anchor, now)
 end
 
 -- `presentation` holds the overworld's art (`outdoor_art`), the active colour scheme, the settings (tilt_shift, contact_shadows,
--- diorama_base, ffa_vines, drawn_fire), the voxel tree standing where AoM has trees, the boss being fought, the player's attack objects and
+-- diorama_base, ffa_vines, drawn_fire, mana_tree), the voxel tree standing where AoM has trees, the boss being fought, the player's attack objects and
 -- the camera's `lean` (love/render/projection.lua).
 function Diorama.draw(world, player, width, height, props, actors, projectiles, chests, art, visual_effects,
     presentation)

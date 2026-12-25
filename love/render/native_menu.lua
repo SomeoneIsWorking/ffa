@@ -11,6 +11,12 @@ local COLUMNS, LINES, MOST = 34, 6, 46
 -- Lines of choices stand one and a half letters apart.
 local PITCH = 1.5
 
+-- A hint as the hand at play knows it: the keys, or the buttons on the glass (`on_glass`).
+function NativeMenuRender.hint(text)
+    if not NativeMenuRender.on_glass then return text end
+    return (text:gsub("%f[%w]Z%f[%W]", "A"):gsub("%f[%w]X%f[%W]", "B"):gsub("ARROWS", "PAD"))
+end
+
 -- What the window holds: its size in letters and every text's place in it. Pure, for the test.
 function NativeMenuRender.layout(view)
     local columns = COLUMNS
@@ -41,7 +47,7 @@ function NativeMenuRender.layout(view)
         end
     end
     local row = 3.5 + math.max(LINES, #view.options) * PITCH + 0.5
-    for _, footer in ipairs({ view.message or "", view.note or "", view.hint or DEFAULT_HINT }) do
+    for _, footer in ipairs({ view.message or "", view.note or "", NativeMenuRender.hint(view.hint or DEFAULT_HINT) }) do
         if footer ~= "" then
             for _, line in ipairs(Window.wrap(footer, inner)) do centred(line, row) row = row + 1.25 end
         end

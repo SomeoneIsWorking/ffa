@@ -106,12 +106,13 @@ local function drop(chunk)
     chunk.built, chunk.dressed, chunk.dressing_name = nil, nil, nil
 end
 
--- The player's choices of how things look: FFA's own vines or the twining ones, drawn fires or burning ones. What is built is
+-- The player's choices of how things look: FFA's own vines or the twining ones, drawn fires or burning ones, which Mana Tree. What is built is
 -- built anew when one changes.
-function StageGpu:choose(ffa_vines, drawn_fire)
+function StageGpu:choose(ffa_vines, drawn_fire, mana_tree)
     local field = self.field
-    if (field.ffa_vines or false) == ffa_vines and (field.drawn_fire or false) == drawn_fire then return end
-    field.ffa_vines, field.drawn_fire, self.work = ffa_vines, drawn_fire, nil
+    if (field.ffa_vines or false) == ffa_vines and (field.drawn_fire or false) == drawn_fire
+        and (field.mana_tree or "ffa") == mana_tree then return end
+    field.ffa_vines, field.drawn_fire, field.mana_tree, self.work = ffa_vines, drawn_fire, mana_tree, nil
     for _, chunk in ipairs(self.chunks) do drop(chunk) end
 end
 

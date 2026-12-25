@@ -10,6 +10,7 @@ OptionsMenu.ROWS = {
     { key = "colour_mode", label = "Colours", names = { gb = "Game Boy", colour = "Full colour" } },
     { key = "ffa_vines", label = "Vines", names = { [false] = "Twining", [true] = "FFA's own" } },
     { key = "drawn_fire", label = "Fire", names = { [false] = "Burning", [true] = "Drawn" } },
+    { key = "mana_tree", label = "Mana Tree", names = { ffa = "FFA's own", ancient = "Ancient", hanging = "Hanging" } },
     { key = "tilt_shift", label = "Miniature blur" },
     { key = "contact_shadows", label = "Shadows" },
     { key = "camera_lean", label = "Camera leans" },
@@ -38,7 +39,7 @@ function OptionsMenu:handle(newly_pressed, settings)
         self.cursor = self.cursor % #OptionsMenu.ROWS + 1
     elseif Input.pressed(newly_pressed, Input.A) or Input.pressed(newly_pressed, Input.LEFT)
         or Input.pressed(newly_pressed, Input.RIGHT) then
-        settings:toggle(OptionsMenu.ROWS[self.cursor].key)
+        settings:toggle(OptionsMenu.ROWS[self.cursor].key, Input.pressed(newly_pressed, Input.LEFT))
     end
 end
 

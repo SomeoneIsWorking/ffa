@@ -338,6 +338,8 @@ function RenderCapture.from_arguments(arguments)
         colour_mode = argument_value(arguments, "--capture-colour") or Settings.DEFAULTS.colour_mode,
         ffa_vines = argument_value(arguments, "--capture-vines") == "ffa",
         drawn_fire = argument_value(arguments, "--capture-fire") == "drawn",
+        mana_tree = argument_value(arguments, "--capture-tree") or Settings.DEFAULTS.mana_tree,
+        touch = argument_value(arguments, "--capture-touch") == "on",
         moments = tonumber(argument_value(arguments, "--capture-moments") or 1),
         frames = 0,
         lean = lean and { math.rad(tonumber(lean:match("^[^,]+"))), math.rad(tonumber(lean:match("[^,]+$"))) } or nil,
@@ -346,7 +348,7 @@ function RenderCapture.from_arguments(arguments)
 end
 
 -- The App standing in the scene. The ROM is read and validated, never installed into the player's
--- storage, and the settings are the defaults with the asked colour mode, vines and fire, never the player's file.
+-- storage, and the settings are the defaults with the asked colour mode, vines, fire and Mana Tree, never the player's file.
 function RenderCapture:stage()
     local validation = RomSource.read_path(self.rom_path)
     assert(validation.ok, validation.error)
@@ -355,9 +357,10 @@ function RenderCapture:stage()
     local size = self.size or app.whole_view and WHOLE
     if size then assert(love.window.setMode(size[1], size[2], { depth = true })) end
     if app.whole_view then app.whole_view.height = app.whole_view.width * size[2] / size[1] end
+    app.glass.controls.shown = self.touch
     if self.lean then app.camera_lean = CameraLean.fixed(self.lean[1], self.lean[2]) end
     app.settings = Settings.load(Settings.memory_store("colour_mode " .. self.colour_mode .. "\nffa_vines " .. tostring(self.ffa_vines)
-        .. "\ndrawn_fire " .. tostring(self.drawn_fire) .. "\n"))
+        .. "\ndrawn_fire " .. tostring(self.drawn_fire) .. "\nmana_tree " .. tostring(self.mana_tree) .. "\n"))
     return app
 end
 

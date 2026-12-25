@@ -84,16 +84,19 @@ function love.draw()
 end
 
 function love.keypressed(key)
+    -- Android's own way back.
+    if key == "appback" then key = "escape" else app.glass:rest() end
     app:keypressed(key)
 end
 
 function love.keyreleased(key)
-    app.input:keyreleased(key)
+    app.input:keyreleased(key == "appback" and "escape" or key)
 end
 
 -- A controller plays by the keys its buttons stand for (love/input.lua).
 function love.gamepadpressed(_, button)
     local key = Input.PAD_KEYS[button]
+    app.glass:rest()
     if key then app:keypressed(key) end
 end
 
@@ -104,6 +107,15 @@ end
 
 function love.gamepadaxis(_, axis, value)
     app.input:stick(axis, value)
+end
+
+function love.touchpressed(id, x, y) app.glass:pressed(id, x, y) end
+function love.touchmoved(id, x, y) app.glass:moved(id, x, y) end
+function love.touchreleased(id) app.glass:released(id) end
+
+-- The first screen has one thing to click; the game itself has none.
+function love.mousepressed(_, _, _, is_touch)
+    if not is_touch and not app.rom_ready then app.rom_setup:open_picker() end
 end
 
 function love.textinput(text)

@@ -32,13 +32,17 @@ between the Game Boy's four shades and a colour palette made for this remake.
 
 ## Playing
 
-You need [uv](https://docs.astral.sh/uv/) and a build of the [maintained LÖVE fork](https://github.com/SomeoneIsWorking/love), either in
-`../../love/build/love` or named by `LOVE_BIN`.
+Download it from the [latest release](https://github.com/SomeoneIsWorking/ffa/releases/latest):
 
-```sh
-git clone --recurse-submodules https://github.com/SomeoneIsWorking/ffa
-./run.sh
-```
+| system | file | how to start it |
+|---|---|---|
+| Windows (64-bit) | `ffa-…-windows-x64.zip` | unpack it and open `ffa.exe`. It is not signed, so Windows may ask: More info, then Run anyway |
+| macOS | `ffa-…-macos.zip` | unpack it and open `ffa.app`. It is not notarised, so the first time allow it in System Settings, Privacy & Security, Open Anyway |
+| Linux (x86-64) | `ffa-…-x86_64.AppImage` | make it executable and open it |
+| Android 7 or newer | `ffa-…-android.apk` | open it on the phone or tablet and allow the install |
+
+On the first start, choose your copy of the game: the `.gb` file or a ZIP with it. On a phone or tablet, buttons appear on the screen; they
+step aside when a controller is used.
 
 | action | key | gamepad |
 |---|---|---|
@@ -52,6 +56,16 @@ git clone --recurse-submodules https://github.com/SomeoneIsWorking/ffa
 | magic wheel | hold D | left trigger |
 | menu, saving | M | start |
 | options | Escape | back |
+
+### From the source
+
+You need [uv](https://docs.astral.sh/uv/) and a build of the [maintained LÖVE fork](https://github.com/SomeoneIsWorking/love), either in
+`../../love/build/love` or named by `LOVE_BIN`.
+
+```sh
+git clone --recurse-submodules https://github.com/SomeoneIsWorking/ffa
+./run.sh
+```
 
 A ROM can also be given with `--rom`, with `FFA_ROM` in `.env`, or as `rom.gb` in the project folder.
 

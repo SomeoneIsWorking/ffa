@@ -19,7 +19,16 @@ local function default_hash(bytes)
 end
 
 local function read_path_bytes(path)
-    local file, open_error = io.open(path, "rb")
+    local file, open_error
+    -- LÖVE's own way opens what a phone's file chooser names, and names with any letter on Windows.
+    if love and love.filesystem and love.filesystem.openNativeFile then
+        file, open_error = love.filesystem.openNativeFile(path, "r")
+        if file then
+            local bytes, read_error = file:read()
+            file:close()
+            return bytes, read_error
+        end
+    else file, open_error = io.open(path, "rb") end
     if not file then
         return nil, string.format("could not open FFA source selected by the user: %s",
             open_error or path)

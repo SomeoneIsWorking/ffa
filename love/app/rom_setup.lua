@@ -1,6 +1,7 @@
 local RomStore = require("love.assets.rom_store")
 
 local RomSetup = {}
+local FILTERS = { ["FFA ROM or ZIP"] = "*.gb;*.gbc;*.sgb;*.zip" }
 RomSetup.__index = RomSetup
 
 -- The one explicit ROM selection the product accepts on its command line. Reading it here keeps
@@ -42,7 +43,7 @@ end
 
 function RomSetup.new(on_ready, store)
     return setmetatable({ on_ready = on_ready, store = store or RomStore.new(), path_text = "",
-        status = "Select a validated FFA ROM or a ZIP containing exactly one.", dialog_open = false,
+        status = "Final Fantasy Adventure (USA), as a .gb file or in a ZIP.", dialog_open = false,
         ready = false }, RomSetup)
 end
 
@@ -98,7 +99,9 @@ function RomSetup:open_picker()
             self.status = "No ROM was selected."
         end
     end, { title = "Select Final Fantasy Adventure ROM or ZIP", acceptlabel = "Use file",
-        cancellabel = "Cancel", filters = { ["FFA ROM or ZIP"] = "*.gb;*.gbc;*.sgb;*.zip" },
+        cancellabel = "Cancel", 
+        -- Android knows no kind of file called .gb and would let none be chosen.
+        filters = love.system.getOS() ~= "Android" and FILTERS or nil,
         multiselect = false, attachtowindow = true })
     return { ok = true, opened = true }
 end
@@ -116,7 +119,7 @@ function RomSetup:keypressed(key)
     end
     if key == "escape" then
         self.path_text = ""
-        self.status = "Select a validated FFA ROM or a ZIP containing exactly one."
+        self.status = "Final Fantasy Adventure (USA), as a .gb file or in a ZIP."
         return { ok = true, edited = true }
     end
     return { ok = true, handled = false }

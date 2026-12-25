@@ -2,6 +2,7 @@
 -- FFA draws a trunk as a bundle of pillars, light in the west and dark in the east, black between them, and every pillar bends at its
 -- foot into a long root.
 local StageModels = require("love.render.stage_models")
+local StageManaTree = require("love.render.stage_mana_tree")
 
 local StageGiants = {}
 
@@ -149,7 +150,10 @@ local function crown(builder, tree)
     for _, mass in ipairs(masses) do clump(builder, mass[1], mass[2], mass[3], mass[4], mass[5]) end
 end
 
+-- The Mana Tree is the one with the great crown; the player may ask for another shape of it (setting `mana_tree`).
 function StageGiants.giant(builder, tree)
+    local shape = tree.crown > 5 and StageManaTree.SHAPES[builder.mana_tree]
+    if shape then return StageManaTree.tree(builder, tree, shape) end
     trunk(builder, tree)
     crown(builder, tree)
 end

@@ -58,6 +58,7 @@ local MODULES = {
     "love.render.sun_shadow_selftest",
     "love.app.settings_selftest",
     "love.app.options_menu_selftest",
+    "love.app.touch_controls_selftest",
     "love.app.camera_lean_selftest",
 }
 

@@ -15,6 +15,7 @@ local OffstageRender = require("love.render.offstage")
 local RomSetupRender = require("love.render.rom_setup")
 local StatusRender = require("love.render.status")
 local TitleArtRender = require("love.render.title_art")
+local TouchControlsRender = require("love.render.touch_controls")
 local QuickWheelRender = require("love.render.quick_wheel")
 local WorldMaps = require("love.world.world_maps")
 
@@ -101,7 +102,7 @@ function FrameView.draw(app)
     if app.error_message then
         love.graphics.clear(0.035, 0.047, 0.075, 1)
         love.graphics.setColor(1, 0.45, 0.4, 1)
-        love.graphics.printf("LÖVE2D migration could not load authored terrain:\n" .. tostring(app.error_message),
+        love.graphics.printf("The game could not be read:\n" .. tostring(app.error_message),
             32, height * 0.4, width - 64, "center")
         return
     end
@@ -109,6 +110,8 @@ function FrameView.draw(app)
         RomSetupRender.draw(app.rom_setup:view(), width, height)
         return
     end
+    -- A hand on the glass has no Z and X.
+    NativeMenuRender.on_glass = app.glass.controls.shown
     -- The title screen is the whole presentation until there is a session to draw, and the session
     -- cannot exist without a decision, so the gameplay view is unreachable from here.
     if not app.simulation then
@@ -117,6 +120,7 @@ function FrameView.draw(app)
         draw_session(app, width, height)
     end
     NativeMenuRender.draw(app.options_menu:view(app.settings), width, height, app.hud_font)
+    if app.glass.controls.shown then TouchControlsRender.draw(app.glass.controls, (app.glass:layout())) end
 end
 
 return FrameView

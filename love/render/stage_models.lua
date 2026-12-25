@@ -64,15 +64,16 @@ local function polygon(builder, id, light, corners, vertices)
 end
 StageModels.polygon = polygon
 
--- The middle of a pixel of picture `id` holding a colour number, for a plainly coloured part.
+-- The middle of a pixel of picture `id` holding a colour number, or the nearest one it has, for a plainly coloured part.
 local function ink(builder, id, number)
     builder.inks = builder.inks or {}
     local key = id * 4 + number
     if not builder.inks[key] then
+        local nearest = math.huge
         for pixel, value in ipairs(builder.metatiles[id + 1]) do
-            if value == number then
+            if math.abs(value - number) < nearest then
+                nearest = math.abs(value - number)
                 builder.inks[key] = { ((pixel - 1) % 16 + 0.5) * PIXEL, (math.floor((pixel - 1) / 16) + 0.5) * PIXEL }
-                break
             end
         end
     end

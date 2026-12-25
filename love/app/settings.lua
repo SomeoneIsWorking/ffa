@@ -5,8 +5,15 @@ Settings.__index = Settings
 
 Settings.PATH = "settings.txt"
 Settings.DEFAULTS = { colour_mode = "gb", tilt_shift = true, contact_shadows = true, diorama_base = true, camera_lean = true, ffa_vines = false,
-    drawn_fire = false }
-Settings.COLOUR_MODES = { gb = "colour", colour = "gb" }
+    drawn_fire = false, mana_tree = "ffa" }
+-- The settings that are more than a switch, each with its values in the order the menu goes through them.
+Settings.CHOICES = { colour_mode = { "gb", "colour" }, mana_tree = { "ffa", "ancient", "hanging" } }
+
+local function place_of(key, value)
+    for place, choice in ipairs(Settings.CHOICES[key]) do
+        if choice == value then return place end
+    end
+end
 
 local function love_store()
     return {
@@ -36,7 +43,7 @@ local function parse_value(key, text)
         assert(text == "true" or text == "false", string.format("setting %s must be true or false, not %s", key, text))
         return text == "true"
     end
-    assert(Settings.COLOUR_MODES[text], string.format("setting %s must be gb or colour, not %s", key, text))
+    assert(place_of(key, text), string.format("setting %s must be %s, not %s", key, table.concat(Settings.CHOICES[key], " or "), text))
     return text
 end
 
@@ -69,12 +76,14 @@ function Settings:encode()
     return table.concat(lines, "\n") .. "\n"
 end
 
-function Settings:toggle(key)
+-- The next value of a setting, or with `back` the one before; it is kept at once.
+function Settings:toggle(key, back)
     local value = self:get(key)
     if type(value) == "boolean" then
         self.values[key] = not value
     else
-        self.values[key] = Settings.COLOUR_MODES[value]
+        local choices = Settings.CHOICES[key]
+        self.values[key] = choices[(place_of(key, value) - 1 + (back and -1 or 1)) % #choices + 1]
     end
     assert(self.store.write(Settings.PATH, self:encode()), "could not write " .. Settings.PATH)
     return self.values[key]

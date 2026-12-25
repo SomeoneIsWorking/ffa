@@ -12,6 +12,7 @@
 -- palette change in the guest cannot silently leave this drawing a different colour. The page's four colours
 -- are the interface's (ColourScheme:hud_ramp).
 
+local NativeMenuRender = require("love.render.native_menu")
 local Window = require("love.render.ffa_window")
 
 local TitleArtRender = {}
@@ -201,12 +202,16 @@ function TitleArtRender:draw(view, screen_width, screen_height, font, ramp)
             Window.pointer(font, left - 1.75 * TILE * scale, y, scale)
         end
     end
-    -- A refusal has words FFA's letters may lack.
+    -- The lines at the foot are half as large as the choices. A refusal has words FFA's letters may lack.
     local refused = view.message ~= nil and view.message ~= ""
     love.graphics.setColor(ink[1], ink[2], ink[3], refused and 1 or 0.7)
     local size = love.graphics.getFont():getHeight()
-    for up, text in pairs({ [NOTE] = refused and view.message or view.note, [HINT] = view.hint }) do
-        love.graphics.printf(text, 0, math.floor(page.top + (144 - up) * scale + (HINT * scale - size) / 2), screen_width, "center")
+    local small = math.max(1, math.floor(scale / 2))
+    for up, text in pairs({ [NOTE] = refused and view.message or view.note, [HINT] = NativeMenuRender.hint(view.hint) }) do
+        local y = page.top + (144 - up) * scale
+        if not font:draw_text(text, math.floor(middle - #text * TILE * small / 2), math.floor(y + (HINT * scale - TILE * small) / 2), small) then
+            love.graphics.printf(text, 0, math.floor(y + (HINT * scale - size) / 2), screen_width, "center")
+        end
     end
     love.graphics.setColor(1, 1, 1, 1)
 end
