@@ -34,6 +34,11 @@ function Codes.icon_tile(name)
     return icon_tiles[name]
 end
 
+-- The text byte that draws an item's icon.
+function Codes.icon_text(name)
+    return string.char(0x80 + assert(icon_tiles[name], "no icon " .. name))
+end
+
 -- The port's own words as FFA text; a line break is $1A.
 function Codes.encode_lines(words)
     return (words:gsub(".", function(character)

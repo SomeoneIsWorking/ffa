@@ -86,14 +86,14 @@ function Inventory:give_item(item_id)
     local held = definition.default_amount > 0 and self:_find_masked(self.item_slots, item_id)
     if held then
         if self.item_amounts[held] + definition.default_amount > Inventory.STACK_LIMIT then
-            return { ok = true, added = false, reason = "capacity" }
+            return { ok = true, added = false, reason = "capacity", definition = definition, kind_full = true }
         end
         self.item_amounts[held] = self.item_amounts[held] + definition.default_amount
         return { ok = true, added = true, slot = held, stored_id = self.item_slots[held], amount = self.item_amounts[held] }
     end
     local slot = self:_first_empty(self.item_slots)
     if not slot then
-        return { ok = true, added = false, reason = "capacity" }
+        return { ok = true, added = false, reason = "capacity", definition = definition }
     end
     local stored_id = definition.multi_use and item_id + Inventory.MULTI_USE_MASK or item_id
     self.item_slots[slot] = stored_id
@@ -108,7 +108,7 @@ function Inventory:give_magic(spell_id)
     end
     local slot = self:_first_empty(self.magic_slots)
     if not slot then
-        return { ok = true, added = false, reason = "capacity" }
+        return { ok = true, added = false, reason = "capacity", definition = self.spell_definitions[spell_id] }
     end
     self.magic_slots[slot] = spell_id
     return { ok = true, added = true, slot = slot }
@@ -120,7 +120,7 @@ function Inventory:give_equipment(equipment_id)
     end
     local slot = self:_first_empty(self.equipment_slots)
     if not slot then
-        return { ok = true, added = false, reason = "capacity" }
+        return { ok = true, added = false, reason = "capacity", definition = self.equipment_definitions[equipment_id] }
     end
     self.equipment_slots[slot] = equipment_id
     self.equipment_powers[slot] = self.equipment_definitions[equipment_id].power
