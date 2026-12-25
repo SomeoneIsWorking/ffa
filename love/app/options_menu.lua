@@ -11,6 +11,7 @@ OptionsMenu.ROWS = {
     { key = "hud", label = "Status bar", names = { ffa = "FFA's own", minimal = "Minimal" } },
     { key = "ffa_vines", label = "Vines", names = { [false] = "Twining", [true] = "FFA's own" } },
     { key = "drawn_fire", label = "Fire", names = { [false] = "Burning", [true] = "Drawn" } },
+    { key = "drawn_spells", label = "Spells", names = { [false] = "Light", [true] = "FFA's own" } },
     { key = "mana_tree", label = "Mana Tree", names = { ffa = "FFA's own", ancient = "Ancient", hanging = "Hanging" } },
     { key = "tilt_shift", label = "Miniature blur" },
     { key = "contact_shadows", label = "Shadows" },

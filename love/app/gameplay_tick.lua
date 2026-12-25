@@ -1,6 +1,7 @@
 -- One fixed-step gameplay tick, from the input frame to the player's move: status and buff timers, the
 -- attack, item or spell and its state, NPCs and projectiles, the door check, the move and its
 -- object touch, the shield contact pass, area activation and the touch triggers.
+local BlowEffects = require("love.app.blow_effects")
 local BossFight = require("love.app.boss_fight")
 local BossTick = require("love.app.boss_tick")
 local LiveTiles = require("love.app.live_tiles")
@@ -15,6 +16,7 @@ local RoomTouch = require("love.app.room_touch")
 local PushObject = require("love.app.push_object")
 local ShieldContactSession = require("love.game.player_shield_contact_session")
 local Simulation = require("love.game.simulation")
+local SpellSparks = require("love.app.spell_sparks")
 
 local GameplayTick = {}
 
@@ -89,6 +91,10 @@ function GameplayTick.run(app, frame)
     -- gameStateNormal 01:49D1 and gameStateAttack 01:4EA9 move the creatures and the boss before the player strikes.
     tick_actors(app)
     PlayerAttack.tick(app, frame)
+    app.spell_sparks = app.spell_sparks or SpellSparks.new()
+    app.spell_sparks:tick(app)
+    app.blow_effects = app.blow_effects or BlowEffects.new()
+    app.blow_effects:tick(app)
     RoomTouch.start_waiting(app)
     move_player(app, PlayerAttack.movement(app, frame.actions))
     RoomTouch.start_queued(app)

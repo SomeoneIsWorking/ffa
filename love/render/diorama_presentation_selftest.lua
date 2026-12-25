@@ -117,6 +117,9 @@ local function assert_colour_scheme()
 
     local minimal = "palette a #000000 #111111 #222222 #333333\nmap * grass=a unseen=a\n"
         .. "sprite player a\nsprite npc a\nsprite projectile a\nhud a\nbase a\n"
+    for class in pairs(ColourScheme.SPRITE_CLASSES) do
+        if not minimal:find("sprite " .. class, 1, true) then minimal = minimal .. "sprite " .. class .. " a\n" end
+    end
     assert(pcall(ColourScheme.parse, minimal, "minimal"), "a complete minimal scheme parses")
     assert(not pcall(ColourScheme.parse, minimal .. "map 00 water=missing\n", "dangling"),
         "a reference to an undefined palette is refused")

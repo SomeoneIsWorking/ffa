@@ -76,7 +76,7 @@ local function draw_session(app, width, height)
             app.projectile_runtime.projectiles, app.chests, app.room_art_runtime:current(),
             app.room_story_visual_effects, { scheme = app:colour_scheme(), settings = app.settings,
                 tree = app.world_maps.tree, boss = app.boss_fight and app.boss_fight.runtime,
-                attacks = AttackView.list(app), felling = app.tree_felling, view = app.whole_view, scale = not app.whole_view and Pace.scale(height) or 1,
+                attacks = AttackView.list(app), sparks = app.spell_sparks, blows = app.blow_effects, felling = app.tree_felling, view = app.whole_view, scale = not app.whole_view and Pace.scale(height) or 1,
                 lean = app.settings:get("camera_lean") and app.camera_lean:angles() or nil,
                 outdoor_art = app.world_maps:entry(WorldMaps.START_MAP).room_art_runtime.base })
     end

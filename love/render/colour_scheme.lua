@@ -9,7 +9,8 @@ local ColourScheme = {}
 ColourScheme.__index = ColourScheme
 
 ColourScheme.PATH = "data/palettes/colour.txt"
-ColourScheme.SPRITE_CLASSES = { player = true, npc = true, projectile = true }
+ColourScheme.SPRITE_CLASSES = { player = true, npc = true, projectile = true, cure = true, heal = true, mute = true, sleep = true,
+    fire = true, ice = true, lightning = true, nuke = true, blow = true, dust = true }
 -- The palette of a picture no authored cell shows.
 ColourScheme.UNSEEN = "unseen"
 
@@ -115,6 +116,19 @@ end
 function ColourScheme:sprite_ramp(class)
     if self.mode == "gb" then return Palette.GB_RAMP end
     return self:_named(assert(self.sprites[class], "unknown sprite class " .. tostring(class)))
+end
+
+-- The colours of the eight spells, a blow and what is left of the fallen, in a row, four each.
+local SPELLS = { "cure", "heal", "mute", "sleep", "fire", "ice", "lightning", "nuke", "blow", "dust" }
+function ColourScheme:spell_ramps()
+    if not self.spells then
+        local row = {}
+        for _, spell in ipairs(SPELLS) do
+            for shade = 1, 4 do row[#row + 1] = self:sprite_ramp(spell)[shade] end
+        end
+        self.spells = row
+    end
+    return self.spells
 end
 
 function ColourScheme:hud_ramp()

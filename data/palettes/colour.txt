@@ -12,7 +12,7 @@
 # upright; a picture no authored cell shows is `unseen`.
 #   `map MM CLASS=PALETTE...`   the palette of each class on map MM; `map *` fills what a map omits, and
 #                               an upright class falls back to its class
-#   `sprite CLASS PALETTE`      player, npc, projectile
+#   `sprite CLASS PALETTE`      player, npc, projectile, the eight spells, a blow and its dust
 #   `hud PALETTE`               the status bar and windows
 #   `base PALETTE`              the diorama base and the table it stands on
 
@@ -112,6 +112,18 @@ palette drain    #c4ccc4 #8a9a94 #4e5e64 #161e28
 # The dark tops of walls the earth lies on.
 palette vault    #767c84 #4c525e #2c303c #10141c
 palette sump     #cfe8dc #5fa49c #2c6470 #0c2430
+# The spells, each with a light of its own (love/render/spell_light.lua): heart, light, body, edge.
+palette cure      #fbffe0 #b8f078 #3fb45c #12603c
+palette heal      #ffffff #fff0a0 #e8b83c #96601c
+palette mute      #f6e4ff #cf9cf0 #8450c0 #35205e
+palette sleep     #fff0f8 #f0b4dc #9c7cd8 #403078
+palette fire      #fff6c0 #ffc23c #f0601c #8c1c10
+palette ice       #ffffff #b4ecff #48a8ec #1c4c9c
+palette lightning #ffffff #fff27c #f0b828 #7a4cc0
+palette nuke      #ffffff #ffd0f4 #e454b8 #58208c
+# A blow that lands, and the puff a fallen creature leaves.
+palette blow      #ffffff #fff2b0 #f8a048 #a83c28
+palette dust      #ffffff #ece6fa #b4a4d8 #64508c
 
 map * grass=meadow path=tilled rock=stone vine=pine water=lake lava=clay bridge=timber stairs=stone
 map * floor=hearth wall=timber tree=pine bush=meadow boulder=stone house=clay house-face=timber fixture=timber
@@ -128,5 +140,15 @@ map 0d rock=cavern path=cavern boulder=cavern
 sprite player hero
 sprite npc folk
 sprite projectile spark
+sprite cure cure
+sprite heal heal
+sprite mute mute
+sprite sleep sleep
+sprite fire fire
+sprite ice ice
+sprite lightning lightning
+sprite nuke nuke
+sprite blow blow
+sprite dust dust
 hud parchment
 base walnut

@@ -56,6 +56,13 @@ end
 -- Interned per ramp and shade list, so a render cache can key on table identity.
 local interned = setmetatable({}, { __mode = "k" })
 
+-- A ramp two shades lighter, white hot: what a struck figure flashes in.
+local glaring = setmetatable({}, { __mode = "k" })
+function StatusPalette.glare(ramp)
+    glaring[ramp] = glaring[ramp] or { ramp[1], ramp[1], ramp[1], ramp[3] }
+    return glaring[ramp]
+end
+
 -- The colour each source colour number shows: the ramp's colour for the shade the register gives it.
 function StatusPalette.colors(ramp, shades)
     ramp = ramp or Palette.GB_RAMP

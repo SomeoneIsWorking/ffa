@@ -11,6 +11,8 @@ local Projection = require("love.render.projection")
 local Shaders = require("love.render.shaders")
 local StaticSceneGpu = require("love.render.static_scene_gpu")
 local RoundWorld = require("love.world.round_world")
+local Shatter = require("love.render.shatter")
+local SpellLight = require("love.render.spell_light")
 local SpriteGpu = require("love.render.sprite_gpu")
 local StageGpu = require("love.render.stage_gpu")
 local StageWorkshop = require("love.render.stage_workshop")
@@ -25,7 +27,7 @@ local stage_scenes = {}
 local KEPT, shown = 9, {}
 -- A step through a door from room to room slides the frame across, as FFA's screen does: { from, to, since }.
 local SLIDE_SECONDS, slide, last_stage = 0.4, nil, nil
-local sprite_gpu, contact_shadow, tilt_shift, sun
+local sprite_gpu, contact_shadow, tilt_shift, sun, spell_light, shatter
 -- The place that last showed whole, and whether the game waits for one now. A place come to anew shows once all of it is there.
 local whole, waits = nil, false
 local NEAR = 4
@@ -121,10 +123,24 @@ function Diorama.held_anchor(player_anchor, held)
         z = player_anchor.z + math.max(0, held.z) + 1 / 32 }
 end
 
-local function gather_attacks(figures, world, list, player_anchor, player_ground, colors, stage, art)
+-- `light` takes the spells' part, or is nil where FFA's own pictures of them are wanted.
+local function gather_attacks(figures, world, list, player_anchor, player_ground, colors, stage, art, light, scheme)
     local flying = {}
     for _, item in ipairs(list or {}) do
-        if not item.held then
+        local shown = item.spell and light
+        if shown and not item.out_of_view then
+            local anchor, ground
+            if item.held then anchor, ground = Diorama.held_anchor(player_anchor, item.held), player_ground
+            else anchor, ground = Diorama.jump_anchors(world, item, stage, art) end
+            if anchor then
+                light:add(item.spell, anchor, ground)
+                if SpellLight.figure(item.spell) then
+                    figures[#figures + 1] = { item = item, pose = item.pose, anchor = anchor, foot = ground,
+                        colors = StatusPalette.base_colors(scheme:sprite_ramp(SpellLight.NAMES[item.spell.spell])) }
+                end
+            end
+        elseif shown then -- past the picture's edge
+        elseif not item.held then
             flying[#flying + 1] = item
         elseif not item.out_of_view and item.pose then
             figures[#figures + 1] = { item = item, pose = item.pose, colors = colors, foot = player_ground,
@@ -132,6 +148,38 @@ local function gather_attacks(figures, world, list, player_anchor, player_ground
         end
     end
     gather(figures, world, flying, colors, nil, stage, art)
+end
+
+local function gather_sparks(world, sparks, player_anchor, stage, light)
+    for _, spark in ipairs(sparks and sparks.sparks or {}) do
+        if not spark.anchor then
+            spark.anchor = spark.held and Diorama.held_anchor(player_anchor, spark.held) or Diorama.sprite_anchor(world, spark.position, stage) or false
+        end
+        if spark.anchor then light:mote(spark, spark.anchor, (sparks.clock - spark.born) / sparks.LIFE) end
+    end
+end
+
+-- The blows that show now go to the light; answers the fallen, whose pieces are still about.
+local function gather_blows(world, blows, stage, light)
+    local fallen = {}
+    for _, event in ipairs(blows and blows.events or {}) do
+        event.anchor = event.anchor or Diorama.sprite_anchor(world, event.position, stage)
+        event.age = (blows.clock - event.born) / 60
+        if event.anchor then
+            light:blow(event, event.anchor, event.age)
+            if event.kind == "death" then fallen[#fallen + 1] = event end
+        end
+    end
+    return fallen
+end
+
+-- A struck figure is white for a moment and shakes.
+local function reel(figures, blows, ramp)
+    for _, figure in ipairs(blows and figures or {}) do
+        local white, aside = blows:reeling(figure.item)
+        if white then figure.colors = StatusPalette.base_colors(StatusPalette.glare(ramp)) end
+        if aside ~= 0 then figure.anchor = { x = figure.anchor.x + aside, y = figure.anchor.y, z = figure.anchor.z } end
+    end
 end
 
 local function gather_boss(figures, world, runtime, colors, anchors, stage)
@@ -249,7 +297,13 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
             presentation.boss:flickers(), scheme:sprite_ramp("npc")), anchors, stage)
     end
     gather(figures, world, projectiles, projectile_colors, nil, stage, art)
-    gather_attacks(figures, world, presentation.attacks, player_anchor, player_ground, projectile_colors, stage, art)
+    spell_light = spell_light or SpellLight.new()
+    spell_light:begin(projection)
+    local light = not settings:get("drawn_spells") and spell_light or nil
+    if light then gather_sparks(world, presentation.sparks, player_anchor, stage, light) end
+    local fallen = gather_blows(world, presentation.blows, stage, spell_light)
+    reel(figures, presentation.blows, scheme:sprite_ramp("npc"))
+    gather_attacks(figures, world, presentation.attacks, player_anchor, player_ground, projectile_colors, stage, art, light, scheme)
     local pose = PlayerRender.pose(player.poses, player)
     local shows = pose and not PlayerRender.hidden(player)
     if shows then
@@ -294,6 +348,13 @@ function Diorama.draw(world, player, width, height, props, actors, projectiles, 
             PlayerRender.draw_fallback(player, px, py, projection.scale)
         end
         sprite_gpu:end_frame()
+        if #fallen > 0 then
+            shatter = shatter or Shatter.new()
+            for _, event in ipairs(fallen) do
+                shatter:draw(event, npc_colors, event.anchor, event.age, projection, scheme:sprite_ramp("npc")[1])
+            end
+        end
+        if spell_light.count > 0 then spell_light:draw(scheme:spell_ramps(), scheme.mode == "gb") end
         if not stage and settings:get("contact_shadows") then
             if not contact_shadow then contact_shadow = ContactShadow.new() end
             contact_shadow:draw(anchors, projection, base_ramp[4])
@@ -331,10 +392,12 @@ function Diorama.release()
     if sprite_gpu then sprite_gpu:release() end
     if contact_shadow then contact_shadow:release() end
     if tilt_shift then tilt_shift:release() end
+    if spell_light then spell_light:release() end
+    if shatter then shatter:release() end
     if sun then sun:release() end
     Shaders.release()
     StageWorkshop.close()
-    cached_key, cached_scene, sprite_gpu, contact_shadow, tilt_shift, sun = nil, nil, nil, nil, nil, nil
+    cached_key, cached_scene, sprite_gpu, contact_shadow, tilt_shift, sun, spell_light, shatter = nil, nil, nil, nil, nil, nil, nil, nil
 end
 
 return Diorama

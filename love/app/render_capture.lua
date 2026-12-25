@@ -104,13 +104,20 @@ local function place(map, cell_x, cell_row, width)
     return width and wide(cell_x, cell_row, width, map) or visit(map, cell_x, cell_row)
 end
 
--- One of the 21 bosses, `ticks` after it was put into the New Game room.
-local function boss(boss_id, ticks)
+-- One of the 21 bosses, `ticks` after it was put into the New Game room, or after its last blow there.
+local function boss(boss_id, ticks, falling)
     return function(rom)
         local app = new_game(rom)
         local spawned = require("love.app.boss_fight").spawn(app, boss_id)
         assert(spawned.ok, spawned.error)
         app.player_hurt = require("love.app.room_story_activation_selftest").unharmed(app).player_hurt
+        if falling then
+            for _ = 1, 150 do app:update(app.FIXED_STEP_SECONDS) end
+            local runtime = app.boss_fight.runtime
+            runtime.hp = 1
+            runtime:hit(50)
+            app.casting = true
+        end
         for _ = 1, ticks do app:update(app.FIXED_STEP_SECONDS) end
         return app
     end
@@ -138,6 +145,52 @@ local function attack(id, ticks)
         app.simulation.facing = "east"
         app.input:keypressed(key)
         for _ = 1, ticks do app:update(app.FIXED_STEP_SECONDS) end
+        return app
+    end
+end
+
+-- A spell, 1 to 8, `ticks` after the button, at an enemy three cells before the player on open ground.
+local function spell(id, ticks)
+    return function(rom)
+        local app = new_game(rom)
+        local at = app.simulation.position
+        local home = { x = at.x + 1, z = at.z + 3 }
+        home.y = assert(app.world:floor_at(home), "nothing to cast from there")
+        assert(app.simulation:place(home))
+        -- The room comes with its own creatures, and ends what was cast before.
+        for _ = 1, 20 do app:update(app.FIXED_STEP_SECONDS) end
+        app.simulation.facing, app.player_effects.npc_status.sleep_remaining_ticks = "west", 6000
+        app.inventory.equipped_magic_id, app.player_mana.current_mana = 0x80 + id, 99
+        local foe
+        for _, target in ipairs(app.targets) do
+            if target.active ~= false and (target.current_hp or 0) > 0 then foe = target end
+        end
+        assert(foe, "nobody here to cast at")
+        foe.current_hp, foe.stats = 9999, setmetatable({ immunity_mask = 0 }, { __index = foe.stats })
+        app.input:keypressed("v")
+        for _ = 1, ticks do
+            foe.position = { x = home.x - 3, y = home.y, z = home.z }
+            app:update(app.FIXED_STEP_SECONDS)
+        end
+        app.casting = true
+        return app
+    end
+end
+
+-- A creature the sword fells, `ticks` after the swing began.
+local function fall(ticks)
+    return function(rom)
+        local app = new_game(rom)
+        local at = app.simulation.position
+        assert(app.simulation:place({ x = at.x + 1, y = at.y, z = at.z + 3 }))
+        for _ = 1, 20 do app:update(app.FIXED_STEP_SECONDS) end
+        app.simulation.facing = "west"
+        local foe = assert(app.targets[#app.targets], "nobody here to fell")
+        local stands = app.simulation.position
+        foe.current_hp, foe.position = 1, { x = stands.x - 1.25, y = stands.y, z = stands.z }
+        app.input:keypressed("z")
+        for _ = 1, ticks do app:update(app.FIXED_STEP_SECONDS) end
+        app.casting = true
         return app
     end
 end
@@ -315,7 +368,7 @@ end
 -- `view-X-ROW-WIDTH` shows WIDTH cells of the hand-designed world around it. `place-MAP-X-ROW` and
 -- `place-MAP-X-ROW-WIDTH` do the same on another guest map; `dungeon-NAME` and `dungeon-NAME-PAGE` show a dungeon's
 -- rooms side by side; `boss-ID-TICKS` is a boss that long into its fight and
--- `attack-WEAPON-TICKS` a swing that long after the button, or a spell for 100 and its number; `ride-FORM-X-ROW` is
+-- `attack-WEAPON-TICKS` a swing that long after the button, or a spell for 100 and its number; `spell-N-TICKS` one cast at an enemy; `fall-TICKS` one that falls, `bossfall-ID-TICKS` a boss that does; `ride-FORM-X-ROW` is
 -- the player on a mount; `ending-TICKS` is the ending that far in; `felling-X-ROW-FACING-TICKS` is a tree under the axe
 -- and `cutting-…` a plant under the sickle.
 function RenderCapture.scene(name)
@@ -324,6 +377,12 @@ function RenderCapture.scene(name)
     if map then return place(tonumber(map, 16), tonumber(at_x), tonumber(at_row), tonumber(across)) end
     local boss_id, ticks = name:match("^boss%-(%d+)%-(%d+)$")
     if boss_id then return boss(tonumber(boss_id), tonumber(ticks)) end
+    boss_id, ticks = name:match("^bossfall%-(%d+)%-(%d+)$")
+    if boss_id then return boss(tonumber(boss_id), tonumber(ticks), true) end
+    local spell_id, spell_ticks = name:match("^spell%-(%d)%-(%d+)$")
+    if spell_id then return spell(tonumber(spell_id), tonumber(spell_ticks)) end
+    local fall_ticks = name:match("^fall%-(%d+)$")
+    if fall_ticks then return fall(tonumber(fall_ticks)) end
     local attack_id, attack_ticks = name:match("^attack%-(%d+)%-(%d+)$")
     if attack_id then return attack(tonumber(attack_id), tonumber(attack_ticks)) end
     local ending_ticks = name:match("^ending%-(%d+)$")
@@ -434,6 +493,8 @@ function RenderCapture:after_draw()
         -- What moves by the clock moves by the picture instead, however long one takes.
         local now = 100 + self.frames / 30
         love.timer.getTime = function() return now end
+        -- A spell flies on between its pictures.
+        if self.app.casting then for _ = 1, 2 do self.app:update(self.app.FIXED_STEP_SECONDS) end end
         if self.frames > RenderCapture.SETTLE_FRAMES and self.frames <= RenderCapture.SETTLE_FRAMES + self.moments then
             local moment = self.frames - RenderCapture.SETTLE_FRAMES
             love.graphics.captureScreenshot(function(image_data) self.shots[moment] = image_data end)

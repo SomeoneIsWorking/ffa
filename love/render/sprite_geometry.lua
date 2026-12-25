@@ -42,6 +42,7 @@ local function each_pixel(pose, visit)
         end
     end
 end
+SpriteGeometry.each_pixel = each_pixel
 
 -- `colors` is the OBJ surface's shade-resolved colour table (love/render/status_palette.lua). Nil
 -- resolves to the Game Boy ramp's base.
